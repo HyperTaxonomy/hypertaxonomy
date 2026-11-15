@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 715 400" width="715" height="400" role="img" aria-labelledby="t d">
+  <title id="t">How a search for Service animals traverses the term graph</title>
+  <desc id="d">The search starts at the term Service animals. It follows the synonym to Assistance animals, the inclusions to Dog and Mini pony, the included group Mobility helpers to its member Capuchin monkey, and the redirect from Seeing-eye dog to Dog. It does not follow the custom relationship Dog can live with Cat, or go up from Dog to its parent Canines. The search therefore finds posts tagged Dog, Seeing-eye dog, Mini pony, Capuchin monkey and Assistance animals, though no post is tagged Service animals.</desc>
+  <style>
+    text { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 12px; fill: #14222e; text-anchor: middle; }
+    .title { font-size: 13px; font-weight: 600; fill: #0a7fb8; }
+    .node { fill: #e8f2f8; stroke: #1c78a1; stroke-width: 1.5; }
+    .root { fill: #1c78a1; stroke: #1c78a1; }
+    .rootText { fill: #ffffff; font-weight: 600; }
+    .group { fill: #fdf1e6; stroke: #c45f12; stroke-width: 1.5; }
+    .groupText { fill: #9a4a0e; font-weight: 600; }
+    .off { fill: #ffffff; stroke: #b4c0c9; stroke-width: 1.5; }
+    .offText { fill: #7a8c99; }
+    .walk { stroke: #1c78a1; stroke-width: 2; fill: none; }
+    .skip { stroke: #b4c0c9; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+    .lbl { font-size: 10.5px; fill: #4a5a66; }
+    .lblOff { font-size: 10.5px; fill: #93a1ac; }
+    .sep { stroke: #d5dde3; stroke-width: 1; }
+    .post { fill: #ffffff; stroke: #c9d8e4; stroke-width: 1; }
+    .postTitle { text-anchor: start; font-size: 11.5px; font-weight: 600; }
+    .chip { fill: #e8f2f8; }
+    .chipText { text-anchor: start; font-size: 10.5px; fill: #1c78a1; }
+    .legend { text-anchor: start; fill: #4a5a66; font-size: 11px; }
+  </style>
+  <defs>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1c78a1"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b4c0c9"/>
+    </marker>
+  </defs>
+
+  <!-- Graph -->
+  <text class="title" x="235" y="22">A search for Service animals follows the graph</text>
+
+  <!-- Edges the query follows -->
+  <path class="walk" d="M90 158 V92" marker-start="url(#aw)" marker-end="url(#aw)"/>
+  <text class="lbl" x="60" y="129">synonym</text>
+  <path class="walk" d="M147 168 C190 150 195 122 203 122" marker-end="url(#aw)"/>
+  <text class="lbl" x="166" y="140">includes</text>
+  <path class="walk" d="M147 182 C185 190 190 197 203 197" marker-end="url(#aw)"/>
+  <text class="lbl" x="172" y="214">includes</text>
+  <path class="walk" d="M90 190 V268" marker-end="url(#aw)"/>
+  <text class="lbl" x="133" y="233">includes group</text>
+  <path class="walk" d="M157 285 H193" marker-end="url(#aw)"/>
+  <text class="lbl" x="175" y="269">member</text>
+  <path class="walk" d="M383 60 C340 60 325 85 312 105" marker-end="url(#aw)"/>
+  <text class="lbl" x="372" y="94">redirects to</text>
+
+  <!-- Edges it doesn't follow -->
+  <path class="skip" d="M318 122 H403" marker-end="url(#as)"/>
+  <text class="lblOff" x="360" y="140">can live with</text>
+  <path class="skip" d="M260 64 V103" marker-end="url(#as)"/>
+  <text class="lblOff" x="226" y="88">parent of</text>
+
+  <!-- Nodes -->
+  <rect class="node" x="30" y="60" width="120" height="30" rx="6"/><text x="90" y="79">Assistance animals</text>
+  <rect class="node root" x="30" y="160" width="120" height="30" rx="6"/><text class="rootText" x="90" y="179">Service animals</text>
+  <rect class="group" x="25" y="270" width="130" height="30" rx="15"/><text class="groupText" x="90" y="289">Mobility helpers</text>
+  <rect class="node" x="205" y="107" width="110" height="30" rx="6"/><text x="260" y="126">Dog</text>
+  <rect class="node" x="205" y="182" width="110" height="30" rx="6"/><text x="260" y="201">Mini pony</text>
+  <rect class="node" x="195" y="270" width="130" height="30" rx="6"/><text x="260" y="289">Capuchin monkey</text>
+  <rect class="node" x="385" y="45" width="110" height="30" rx="6"/><text x="440" y="64">Seeing-eye dog</text>
+  <rect class="off" x="205" y="32" width="110" height="30" rx="6"/><text class="offText" x="260" y="51">Canines</text>
+  <rect class="off" x="405" y="107" width="80" height="30" rx="6"/><text class="offText" x="445" y="126">Cat</text>
+
+  <!-- Legend -->
+  <line class="walk" x1="30" y1="340" x2="62" y2="340" marker-end="url(#aw)"/>
+  <text class="legend" x="70" y="344">followed by this search</text>
+  <line class="skip" x1="210" y1="340" x2="242" y2="340" marker-end="url(#as)"/>
+  <text class="legend" x="250" y="344">recorded, not followed</text>
+  <rect class="group" x="30" y="358" width="32" height="18" rx="9"/>
+  <text class="legend" x="70" y="371">term group</text>
+
+  <line class="sep" x1="510" y1="35" x2="510" y2="385"/>
+
+  <!-- Results -->
+  <text class="title" x="612" y="22">Search results</text>
+  <g>
+    <rect class="post" x="525" y="40" width="180" height="52" rx="6"/>
+    <text class="postTitle" x="535" y="60">Training a guide dog</text>
+    <rect class="chip" x="535" y="68" width="34" height="16" rx="8"/><text class="chipText" x="542" y="80">Dog</text>
+  </g>
+  <g>
+    <rect class="post" x="525" y="100" width="180" height="52" rx="6"/>
+    <text class="postTitle" x="535" y="120">Seeing-eye dogs in history</text>
+    <rect class="chip" x="535" y="128" width="88" height="16" rx="8"/><text class="chipText" x="542" y="140">Seeing-eye dog</text>
+  </g>
+  <g>
+    <rect class="post" x="525" y="160" width="180" height="52" rx="6"/>
+    <text class="postTitle" x="535" y="180">Mini ponies as guides</text>
+    <rect class="chip" x="535" y="188" width="62" height="16" rx="8"/><text class="chipText" x="542" y="200">Mini pony</text>
+  </g>
+  <g>
+    <rect class="post" x="525" y="220" width="180" height="52" rx="6"/>
+    <text class="postTitle" x="535" y="240">Capuchins that help at home</text>
+    <rect class="chip" x="535" y="248" width="100" height="16" rx="8"/><text class="chipText" x="542" y="260">Capuchin monkey</text>
+  </g>
+  <g>
+    <rect class="post" x="525" y="280" width="180" height="52" rx="6"/>
+    <text class="postTitle" x="535" y="300">Assistance animals in law</text>
+    <rect class="chip" x="535" y="308" width="110" height="16" rx="8"/><text class="chipText" x="542" y="320">Assistance animals</text>
+  </g>
+  <text class="legend" x="525" y="356">No post is tagged Service animals,</text>
+  <text class="legend" x="525" y="371">yet the search finds each one.</text>
+</svg>

@@ -27,28 +27,43 @@ Term links, external posts, feeds, the peer post shortcodes, and link types belo
 
 Public API + plugin lifecycle functions. Does not contain internal utilities — those live in helpers.php.
 
-- `htax_health_check()` - Plugin health diagnostics
-- `htax_get_setting( string $key, $default = null )` - Read one value from the `htax_settings` option, with a default when unset
-- `htax_is_taxonomy_enabled()` - Check if taxonomy is enabled in settings AND currently registered via `taxonomy_exists()`; returns false for unregistered taxonomies even if the setting says enabled, suspending HyperTaxonomy features without losing stored data
+- `htax_health_check()` - Problems shown under Settings → Advanced → Health Check, translated: HT tables missing (`HyperTaxonomy_Activator::get_missing_tables()`), Term Groups taxonomy not registered
 - `htax_get_available_taxonomies()` - Get all public taxonomies usable with HyperTaxonomy
 - `htax_get_taxonomy_info()` - Get taxonomy object with metadata
-- `htax_get_enabled_taxonomies()` - Get list of enabled taxonomy slugs; filters out any slugs that are no longer registered (`taxonomy_exists()` check), so callers always receive a clean list safe to pass to WordPress taxonomy functions
 - `htax_get_indexed_post_types()` - Get post types included in the search index (default: `['post', 'page']`)
-- `htax_get_taxonomy_features()` - Get feature configuration for a taxonomy
-- `htax_taxonomy_has_feature()` - Check if specific feature is enabled for taxonomy
-- `htax_get_cache_duration($type)` - Get cache duration from settings; types: `term` (default 2 hours), `search` (default 30 min), `autocomplete` (default 5 min), `relationship` (default 0 = never expire, explicit invalidation), `sticky` (default 0), `shortcode` (default 1 hour)
-- `htax_generate_transient_key()` - Safe transient key generation
 - `htax_get_current_taxonomy()` - Get current taxonomy from screen or request
+
+**Settings (includes/core/settings-store.php)**
+
+Every setting's default, and the one way to read the `htax_settings` option. Reads fill in the default for anything never saved, so no caller keeps a fallback of its own; the settings screen shows the same values.
+
+- `htax_get_default_settings(): array` - The default value of every setting
+- `htax_get_settings(): array` - All settings with the defaults filled in; cached for the request and cleared when the option is added or updated
+- `htax_get_setting( string $key )` - One setting, or its default when never saved
+- `htax_merge_settings_defaults( $saved ): array` - Fill the defaults into an `htax_settings` value: missing top-level settings, and missing keys at any level of `taxonomy_features`, `cache_settings` and `relevance_multipliers`
+- `htax_fill_array_defaults( array $values, array $defaults ): array` - Add every key an array lacks from a defaults array, at every level
+- `htax_clear_settings_request_caches()` - Drop the per-request copy of the settings and the `htax_hidden_terms` transient; runs first on `add_option_htax_settings` and `update_option_htax_settings`
+- `htax_get_configured_taxonomies( ?array $settings = null ): string[]` - Taxonomies enabled in the settings, Term Groups included, whether or not they're registered yet
+- `htax_is_taxonomy_enabled()` - Enabled in the settings and registered (`taxonomy_exists()`); an unregistered taxonomy's features are suspended without losing its data
+- `htax_get_enabled_taxonomies()` - The registered taxonomies HyperTaxonomy is enabled for, Term Groups last
+- `htax_get_taxonomy_features( $taxonomy, ?array $settings = null ): array` - A taxonomy's feature flags as saved, with the defaults; doesn't check whether the taxonomy is enabled
+- `htax_taxonomy_has_feature()` - Whether a feature is in effect for a taxonomy: HyperTaxonomy is enabled for it and the feature is on
+- `htax_get_taxonomies_with_feature( string $feature, ?array $settings = null ): string[]` - Taxonomies where a feature is in effect according to the settings alone, for data cached between requests
+- `htax_get_relevance_weight_defaults( bool $hierarchical ): array` - Default `explicit`, `text` and `description` weights per relationship kind, for flat or hierarchical taxonomies
+- `htax_get_relevance_weights( string $taxonomy, ?array $settings = null ): array` - A taxonomy's weights: the defaults, then (for taxonomies other than tags and categories) the custom taxonomy subtab's text and description weights, then the taxonomy's own saved weights
+- `htax_get_default_icon_settings(): array` / `htax_get_icon_settings( string $taxonomy ): array` - Icon settings defaults, and a taxonomy's icon settings with them filled in
+- `htax_get_contributing_terms_template(): string` / `htax_get_default_contributing_terms_template(): string` - The archive title's contributing terms text; an empty setting means the translated default
 
 **Compatibility (includes/core/compatibility.php)**
 - `htax_can_load()` - Master check before loading plugin
 
 **Activation (includes/core/activation.php)**
-- `htax_repair_hierarchy_conflicts(): int` - Activation-time scan; removes direct inclusion, container, and exclusion rows that place an ancestor or descendant of a term in its relationship sets
 
 **Activator Class (includes/classes/class-activator.php)**
-- `HyperTaxonomy_Activator::activate()` - Creates DB tables, adds indexes, sets version option
-- `HyperTaxonomy_Activator::schedule_index_rebuild()` - Schedules `htax_rebuild_indexes` cron event 30 seconds in the future; idempotent (skips if already scheduled); called from `htax_activate_single_site()` after repair scans complete so the rebuild starts from clean data. The rebuild repopulates both `wp_htax_search_terms` and `wp_htax_post_text` — `wp_htax_post_text` is truncated and rebuilt first so that strength scores in `wp_htax_search_terms` are derived from fresh post content; `wp_htax_search_terms` is cleared by `clear_search_terms_for_rebuild()`, which keeps external strength models' scores for posts that will be reindexed (see [Data Storage → Custom Database Tables](data-storage.html#custom-database-tables), `model`). All rebuild paths (`rebuild_indexes()`, `rebuild_post_text_table()`, `ajax_bulk_rebuild()`) select posts with the private `get_indexable_post_ids()`, which reads `wp_posts` directly: going through `WP_Query` would run `pre_get_posts` handlers, including HyperTaxonomy's own hidden-term exclusion, which applies in WP Cron (no privileged user) and would otherwise drop posts with hidden terms from cron rebuilds.
+- `HyperTaxonomy_Activator::activate()` - Records `htax_version` and calls `install_schema()`
+- `HyperTaxonomy_Activator::install_schema(): bool` - Creates or updates the custom tables with `dbDelta()`, adds the FULLTEXT indexes on native tables, and records `htax_db_version` only when every table exists afterwards (`get_missing_tables()`); otherwise logs the missing tables and returns false. `HyperTaxonomy_Upgrader::check_upgrades()` (`admin_init`) calls it while `htax_db_version` is unset, so a failed install is retried
+- `HyperTaxonomy_Activator::get_missing_tables(): array` - Full names of the custom tables (`HyperTaxonomy_Activator::TABLES`) that don't exist
+- `HyperTaxonomy_Activator::schedule_index_rebuild()` - Schedules `htax_rebuild_indexes` cron event 30 seconds in the future; idempotent (skips if already scheduled); called from `htax_activate_single_site()` after repair scans complete so the rebuild starts from clean data. The rebuild repopulates both `wp_htax_search_terms` and `wp_htax_post_text` — `wp_htax_post_text` is truncated and rebuilt first so that strength scores in `wp_htax_search_terms` are derived from fresh post content; `wp_htax_search_terms` is cleared by `clear_search_terms_for_rebuild()`, which keeps external strength models' scores for posts that will be reindexed (see [Data Storage&nbsp;→ Custom Database Tables](data-storage.html#custom-database-tables), `model`). All rebuild paths (`rebuild_indexes()`, `rebuild_post_text_table()`, `ajax_bulk_rebuild()`) select posts with the private `get_indexable_post_ids()`, which reads `wp_posts` directly: going through `WP_Query` would run `pre_get_posts` handlers, including HyperTaxonomy's own hidden-term exclusion, which applies in WP Cron (no privileged user) and would otherwise drop posts with hidden terms from cron rebuilds.
 
 **Unregistered Taxonomy Handling**
 
@@ -68,7 +83,7 @@ When a third-party plugin that registered a custom taxonomy is deactivated, Word
 - `htax_get_redirect_target()` validates the target's taxonomy at resolution time. For an **unregistered** target taxonomy it returns false without overwriting the cache, so the redirect resumes automatically the next request after the taxonomy is re-registered. For a **disabled in settings** (registered but off in settings) target taxonomy it caches `'none'`; `on_taxonomy_enabled_state_changed` clears all caches on re-enable so the redirect recovers then too.
 
 **Resumption:**
-No action required after the third-party plugin is reactivated. `htax_is_taxonomy_enabled()` and `htax_get_enabled_taxonomies()` will return the correct results on the first request after the taxonomy is registered again. Stale index rows are cleaned up incrementally; a manual rebuild via Settings → HyperTaxonomy → Search → General produces a fully clean state immediately.
+No action required after the third-party plugin is reactivated. `htax_is_taxonomy_enabled()` and `htax_get_enabled_taxonomies()` will return the correct results on the first request after the taxonomy is registered again. Stale index rows are cleaned up incrementally; a manual rebuild via Settings&nbsp;→ HyperTaxonomy&nbsp;→ Search&nbsp;→ General produces a fully clean state immediately.
 
 **`includes/classes/class-capabilities.php`**
 
@@ -88,21 +103,36 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 
 **Term Validation:**
 - `htax_get_valid_term(int $term_id)` - Safely get and validate a term; no taxonomy parameter (WP term IDs are globally unique); per-request cache (`htax_request_cache( 'valid_term' )`) capped at 500 entries (FIFO eviction) to prevent unbounded memory growth in long-running requests; entries are dropped on WordPress's `clean_term_cache` action, so a term updated or deleted earlier in the request is never returned stale
-- `htax_is_per_object_transient( string $key ): bool` - Whether a transient is a per-term cache stored with autoload off (the key carries a term ID; not group member lists; false with an external object cache). See [Caching → Autoloading](caching.html)
-- `htax_prime_transients( array $keys ): void` / `htax_prime_term_transients( int[] $term_ids, string[] $prefixes ): void` - Load many per-object transients in one query (`wp_prime_option_caches()`), absent ones included, so the reads that follow don't query one by one. Do nothing with an external object cache
+- `htax_is_per_object_transient( string $key ): bool` - Whether a transient is a per-term cache stored with autoload off (the key carries a term ID; not group member lists; false with an external object cache). See [Caching&nbsp;→ Autoloading](caching.html)
+- `htax_prime_transients( array $keys ): void` / `htax_prime_term_transients( int[] $term_ids, string[] $prefixes ): void` - Load many per-object transients at once (`wp_prime_option_caches()`, one query per 200 keys), absent ones included, so the reads that follow don't query one by one. Do nothing with an external object cache
 - `htax_cached_media_library_months( $months )` / `htax_clear_media_library_months()` (term-icons.php) - Serve the media modal's month list from the `htax_media_months` transient; cleared on `add_attachment` / `delete_attachment`
 - `htax_clear_term_inclusion_caches( int $term_id ): void` - Clear what an inclusion change on the other side affects: the term's `htax_inc_` / `htax_cont_`, contributing terms, count and post lists (not its redirect, groups or exclusions); used by the relationship cache handler for the terms in an action's old and new lists
 - `htax_clear_term_archive_caches( int $term_id ): void` - Clear what a change of the term's own inclusions affects: its `htax_inc_`, contributing terms, count and post lists (not its containers); used where only that side of a relationship changed
-- `htax_get_term_data_cache_version(): int` / `htax_bump_term_data_cache_version(): void` - The `htax_term_data_version` option in the search widget's cached term data keys, and its bump (hooked to term, membership, visibility, icon, archive and settings changes)
+- `htax_get_term_data_cache_version(): int` / `htax_bump_term_data_cache_version(): void` - The `htax_term_data_version` option in the search widget's cached term data keys, and its bump (hooked to term, membership, visibility, icon and settings changes; not archive changes, since the cached post counts only order pill suggestions)
 - `htax_prime_term_list_caches( $terms )` - `get_terms` filter (priority 5) on the term list screens (`edit-tags.php`): loads, for all listed terms at once, their redirect and group caches, the terms redirecting to them, their groups' terms and their icon attachments
 - `htax_request_cache( string $group ): array&` / `htax_clear_request_cache( string $group, $key = null )` - Named per-request caches. Used instead of function-level statics wherever the cached data can change later in the same request, so the code that invalidates the data (or its transient) can clear the per-request copy too. Groups: `redirect_target`, `redirect_term_ids`, `valid_term`, `taxonomy_enabled`, `indexed_post_types`, `enabled_taxonomies`.
 
 **Admin Notices:**
 - `htax_display_queued_notices()` - Display notices queued from previous requests
 
+**Changes from overlapping requests:**
+- `htax_acquire_lock( string $name, int $timeout = 5 ): bool` / `htax_release_lock( string $name )` / `htax_lock_name( string $name ): string` - A MySQL user lock (`GET_LOCK`) scoped to the site; a request can take one it already holds (MySQL 5.7+, MariaDB 10.0.2+) and releases it as many times
+- `htax_get_option_fresh( string $option, $default = false )` - An option's value in the database now, not the one `get_option()` cached at the start of the request
+- `htax_update_option_locked( string $option, callable $change, $default = array(), ?bool $autoload = null, string $lock = '' ): bool` - Change an option under its lock, from its current value (`$change` returns the new value, or null for no change); false when the lock couldn't be taken. Used for the search reindex queue (`htax_pending_reindex`), custom relationship types, and changes to `htax_settings` outside the Settings page
+- `htax_lock_option_until_saved( string $option ): bool` - Hold an option's lock until WordPress writes it (or the request ends), for a Settings API save that merges a tab into the stored value; the Settings page's sanitize callback uses it, then merges into the current settings
+
 **Security:**
 - `htax_check_ajax_rate_limit( string $action, int $limit = 0 ): bool` - Per-minute request limit for AJAX handlers, counted per logged-in user or per visitor IP (`htax_rate_limit_client_ip` filter); `$limit = 0` uses the Requests per minute setting (PowerSearch and the search widget), the admin handlers pass their own. Counts live in the object cache when persistent, else in one transient per client and action
-- `htax_verify_term_nonce()` - Verify WordPress term edit/add nonces; accepts three nonce sources: `_wpnonce` (action `update-tag_{id}`, full edit form), `_wpnonce_add-tag` (action `add-tag`, AJAX new-term form), and `_inline_edit` (action `taxinlineeditnonce`, WP Quick Edit). The `htax_save_term_data` early-return guard checks for the presence of any of these three fields before calling this function.
+- `htax_verify_term_nonce()` - Verify the nonce of the WordPress term form named by `$_POST['action']`: `editedtag` → `_wpnonce` (action `update-tag_{id}`, full edit form), `add-tag` → `_wpnonce_add-tag` (action `add-tag`, AJAX new-term form), `inline-save-tax` → `_inline_edit` (action `taxinlineeditnonce`, WP Quick Edit). Any other action, or a missing nonce field, fails.
+
+**Request Input:**
+- `htax_decode_json_request( $raw, ?callable $sanitize_string = null ): ?array` - Decode a JSON request value (pass it through `wp_unslash()` first) and sanitize all of it: string values through `$sanitize_string` (default `sanitize_text_field()`), keys through `sanitize_text_field()`; numbers, booleans and nulls keep their types. Returns null when the value isn't a JSON object or array. Used for every JSON value the plugin reads from `$_POST`
+- `htax_sanitize_decoded_json( array $data, callable $sanitize_string ): array` - The recursive sanitizer behind `htax_decode_json_request()`; also used for nested form arrays (the search widget's `fields`) and restored search-state tokens
+
+**Inline Scripts & Styles:**
+- `htax_add_inline_script( string $name, string $js, array $deps = array( 'jquery' ) )` - Add page-specific JavaScript through the script API: registers a source-less footer handle `htax-{name}-{n}` and attaches the code with `wp_add_inline_script()`. Each call gets its own handle, so each script prints as its own element. Used for short page snippets: admin screens render them into an output buffer and pass them here; longer page scripts are files loaded with `htax_enqueue_page_script()`
+- `htax_enqueue_page_script( string $name, string $js_var, array $data, array $deps = array( 'jquery' ) )` - Enqueue an admin page's script file `admin/js/htax-{name}.js` (handle `htax-{name}`, footer) and print `$data` just before it as `var {js_var} = {...};` (`wp_json_encode()` with `JSON_HEX_TAG | JSON_HEX_AMP`; nothing is printed for empty data). The file holds only fixed code and is cached by the browser; everything that varies per request (nonces, translated strings, current settings and records, flags such as `autoResync`) goes in `$data`. Called while the page renders.
+- `htax_print_inline_style( string $handle, string $css )` - Print CSS generated in `wp_head` / `admin_head` (or while rendering a screen) through the style API: a source-less handle, `wp_add_inline_style()` and `wp_print_styles()`. Prints as `<style id="{handle}-inline-css">`
 
 **Logging & Error Handling:**
 - `htax_log_debug()` - Debug logging (WP_DEBUG + WP_DEBUG_LOG, supports verbose backtrace mode)
@@ -112,7 +142,6 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 - `htax_throw_on_db_error( string $operation ): void` - Check wpdb->last_error after a write inside a transaction; logs and throws `RuntimeException` on error
 
 **Meta Key Helpers:**
-- `htax_get_sticky_assignment_key(int $term_id)` - Get the post meta key for a sticky term assignment (`_htax_sticky_{term_id}`); taxonomy is omitted because WordPress term IDs are globally unique
 
 **Search Query Building (includes/core/search.php):**
 - `htax_parse_search_query( string $query, string $near_country = 'US' ): array` - Parse a free-text search string into structured per-field arrays
@@ -130,13 +159,14 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 - `htax_build_natural_language_query_string( array $field_terms, array $general_terms = [] ): string` - Build a NATURAL LANGUAGE MODE query string (operators stripped, excluded terms omitted; used for post text field scoring)
   - Accepts a flat array of `['term', 'required', 'excluded']` entries
   - Multi-word phrases are wrapped in double quotes; `+`/`-` prefixes applied without modifying term content
-- `htax_build_term_filter_clauses( array $filter_term_ids, array $filter_group_term_sets, array $filter_out_term_ids ): array` - Build SQL AND clauses for post-by-term filtering
+- `htax_build_term_filter_clauses( array $filter_term_ids, array $filter_group_term_sets, array $filter_out_term_ids ): array` - Build SQL AND clauses for post-by-term filtering. A filter term counts through the paths each taxonomy's relationship features enable (`htax_relationship_gate_sql()`), as the list's own terms do. Hidden terms don't satisfy the first two filters for viewers who can't see them, but still exclude posts
   - All clauses use `pt.post_id IN (SELECT post_id FROM wp_htax_search_terms WHERE ...)` subqueries; assumes query uses `wp_htax_post_text AS pt`
   - `$filter_term_ids`: AND across all IDs — each gets its own subquery
   - `$filter_group_term_sets`: array of arrays — AND across groups, OR within each group
   - `$filter_out_term_ids`: NOT IN exclusion — single subquery
   - Returns empty array when all inputs are empty
-- `htax_get_hidden_term_filter_clause()` - Get SQL WHERE clause for filtering hidden terms
+- `htax_filter_terms_subquery( array $term_ids ): string` - Prepared start of a subquery selecting the posts with search index rows (alias `fst`) for the given terms; callers append conditions on `fst` (hidden filter, relationship gate) and close it. Used by `htax_build_term_filter_clauses()` and `htax_build_filter_sql()`
+- `htax_get_hidden_term_filter_clause( $column = 'is_hidden' )` - Get SQL WHERE clause for filtering hidden terms
   - Returns empty string if user can see hidden terms
   - Returns `AND is_hidden = 0` clause otherwise
   - Ensures consistent permission-based filtering across all queries
@@ -155,10 +185,12 @@ Shared internal utilities used throughout the plugin. Not part of the public API
   - `{thumbnail}` / `{thumbnail:size}` — full `<img>` HTML from `get_the_post_thumbnail()` at the specified WP registered size (default `medium`); multiple distinct sizes in the same template each resolve independently
   - Expensive tokens (author meta, excerpt, featured image, thumbnail) are lazy-evaluated via `strpos` / `preg_match` check
   - Output is passed through `wp_kses_post()`
-  - Used by `[ht_post_list]`, `[ht_related_posts]`, and `[ht_search_results]` for `prepend`/`append` attributes and the `meta` template attribute
+  - Used by `[htax_post_list]`, `[htax_related_posts]`, and `[htax_search_results]` for `prepend`/`append` attributes and the `meta` template attribute
 
 ### Cache Management (includes/core/cache.php)
 
+- `htax_get_cache_duration($type)` - Get cache duration from settings; types: `search` (default 30 min), `autocomplete` (default 5 min), `relationship` (default 0 = never expire, explicit invalidation), `sticky` (default 0), `shortcode` (default 1 hour)
+- `htax_generate_transient_key()` - Safe transient key generation
 **Transient wrappers:**
 - `htax_get_transient( $key )` / `htax_set_transient( $key, $value, $expiration )` / `htax_delete_transient( $key )` - Transient API wrappers used for every HyperTaxonomy transient; resolve the storage key via `htax_transient_key()`
 
@@ -168,7 +200,7 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 
 **Per-term invalidation:**
 - `htax_delete_term_transients( int $term_id )` - Delete all transients for a single term: core logical caches (`htax_inc_`, `htax_cont_`, `htax_excl_`, `htax_redir_`, `htax_groups_`), contrib cache, all direct relationship caches for every registered type via `htax_delete_custom_rel_caches_for_term()` (covers `htax_crel_`, `htax_crel_rev_`, `htax_direct_rel_`, `htax_direct_rel_grp_` for each slug including core `'includes'`), and post list shortcode caches. After clearing, calls `htax_queue_term_cache_rebuild()` to schedule async re-warming.
-- `htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $taxonomy = '' )` - Full cache invalidation for a deleted term. Uses a **read-before-clear** pattern: reads T's outgoing direct caches (`htax_direct_rel_includes_T`, `htax_direct_rel_grp_includes_T`, `htax_direct_rel_{slug}_T`, and `htax_direct_rel_grp_{slug}_T` for all non-core slugs) *before* clearing T's own transients. Steps: (1) PRE-CLEAR: if all those caches are warm, the outgoing data is fully available with no DB queries; if any are cold, falls back to a broad `SELECT … WHERE source_term_id = T` query and parses rows into categorized arrays (`$out_inc_ids`, `$out_inc_grp_ids`, `$out_crel_ids[slug]`, `$out_crel_grp_ids[slug]`); (2) clears T's own caches via `htax_delete_term_transients(T)`; (3) surgically updates member-group caches; (4a) for incoming references (A→T rows): calls `htax_reload_term_caches_on_edit(A)` — when A is a group (G→T row), also calls `htax_clear_member_caches_for_groups([G], 'inc')` to clear `htax_inc_M` for members of G and ancestor groups; (4b) for outgoing references, iterates flat pre-read arrays: `$out_inc_ids` → deletes `htax_cont_U` + `htax_reverse_rel_includes_U`; `$out_inc_grp_ids` → deletes G's own `htax_reverse_rel_includes_G` then calls `htax_clear_member_caches_for_groups([G], 'cont')`; `$out_crel_ids[slug]` → deletes `htax_crel_rev_{slug}_U` + `htax_reverse_rel_{slug}_U`; `$out_crel_grp_ids[slug]` → deletes G's own `htax_reverse_rel_{slug}_G` then calls `htax_clear_member_caches_for_groups([G], 'crel_rev', slug)`; (5) clears caches for terms related via T's group memberships
+- `htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $taxonomy = '' )` - Full cache invalidation for a deleted term. Uses a **read-before-clear** pattern: reads T's outgoing direct caches (`htax_direct_rel_includes_T`, `htax_direct_rel_grp_includes_T`, `htax_direct_rel_{slug}_T`, and `htax_direct_rel_grp_{slug}_T` for all non-core slugs) *before* clearing T's own transients. Steps: (1) PRE-CLEAR: if all those caches are warm, the outgoing data is fully available with no DB queries; if any are cold, falls back to a broad `SELECT … WHERE source_term_id = T` query and parses rows into categorized arrays (`$out_inc_ids`, `$out_inc_grp_ids`, `$out_crel_ids[slug]`, `$out_crel_grp_ids[slug]`); (2) clears T's own caches via `htax_delete_term_transients(T)`; (3) surgically updates member-group caches; (4a) for incoming references (A→T rows): calls `htax_reload_term_caches_on_edit(A)` — when A is a group (G→T row), also calls `htax_clear_member_caches_for_groups([G], 'inc')` to clear `htax_inc_M` for members of G and ancestor groups; (4b) for outgoing references, iterates flat pre-read arrays: `$out_inc_ids` →&nbsp;deletes `htax_cont_U` + `htax_reverse_rel_includes_U`; `$out_inc_grp_ids` →&nbsp;deletes G's own `htax_reverse_rel_includes_G` then calls `htax_clear_member_caches_for_groups([G], 'cont')`; `$out_crel_ids[slug]` →&nbsp;deletes `htax_crel_rev_{slug}_U` + `htax_reverse_rel_{slug}_U`; `$out_crel_grp_ids[slug]` →&nbsp;deletes G's own `htax_reverse_rel_{slug}_G` then calls `htax_clear_member_caches_for_groups([G], 'crel_rev', slug)`; (5) clears caches for terms related via T's group memberships
 - `htax_reload_term_caches_on_edit( int|WP_Term $term_id_or_term, int $tt_id )` - Invalidate all caches for a term (no eager reload — lazy-load on next access); used for terms related to a deleted term. Term edits use `htax_handle_term_rename()` instead
 - `htax_handle_term_rename( int $term_id, int $tt_id, string $taxonomy )` - On `edited_term`, when the name changed (pre-edit name from `htax_term_data_{tt_id}`): queues the term's posts for reindexing (built-in strengths score the name), clears the counts and contributing terms of the archives that show its posts, and the `htax_inc_*` / `htax_cont_*` lists that contain it (ordered by name). Skips groups and disabled taxonomies
 - `htax_invalidate_archives_on_visibility_change( int $term_id, string $taxonomy )` - On `htax_term_visibility_changed` (priority 20): clears the counts and contributing terms of the archives that show the term's posts; not for groups
@@ -180,14 +212,18 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 - `htax_delete_transients_by_prefix( string $prefix )` - Delete all transients whose key starts with `$prefix` (both value and timeout rows); used for bulk-clearing type-scoped custom rel caches (`htax_crel_{slug}_` and `htax_crel_rev_{slug}_`), count caches, autocomplete caches, sticky post caches, and similar prefix-keyed groups
 
 **Group-aware invalidation:**
-- `htax_invalidate_group_relationship_caches( array $group_ids ): array` - Invalidate `htax_inc_*`, `htax_crel_{slug}_*`, and `htax_crel_rev_{slug}_*` caches for all terms that include or are container-related to the given groups (and their ancestors/descendants). Runs two SQL queries: (A) inclusions fwd — collect all `source_term_id` values from T→G rows where G is in `groups_with_ancestors`; (B) inclusions rev/container — collect all `target_term_id` values from G→T rows where G is in `groups_all` (ancestors + descendants). The including terms (A) lose their `htax_inc_*`, count, contributing terms and post lists; the container-group targets (B) only their `htax_cont_*` — their other caches are unaffected. Returns both ID lists (`including`, `included`), which `htax_update_group_membership_caches()` uses to clear the joining or leaving term's own container list (when A is not empty) and inclusions and archive caches (when B is not empty). Each family is deleted for all terms in one query (`htax_delete_term_cache_family_batch()`). Custom rel caches (sections C+D) are still cleared per-term via `htax_delete_transient()` since they are slug-keyed and not covered by the batch function. Hooked to `htax_async_group_propagate` cron event (fired by `htax_update_group_membership_caches`); also called directly by `htax_invalidate_caches_on_group_reparent`.
+- `htax_invalidate_group_relationship_caches( array $group_ids ): array` - Invalidate `htax_inc_*`, `htax_crel_{slug}_*`, and `htax_crel_rev_{slug}_*` caches for all terms that include or are container-related to the given groups (and their ancestors/descendants). Runs two SQL queries: (A) inclusions fwd — collect all `source_term_id` values from T→G rows where G is in `groups_with_ancestors`; (B) inclusions rev/container — collect all `target_term_id` values from G→T rows where G is in `groups_all` (ancestors + descendants). The including terms (A) lose their `htax_inc_*`, count, contributing terms and post lists; the container-group targets (B) only their `htax_cont_*` — their other caches are unaffected. Returns both ID lists (`including`, `included`), which `htax_update_group_membership_caches()` uses to clear the joining or leaving term's own container list (when A is not empty) and inclusions and archive caches (when B is not empty). Each family is deleted for all terms in one query (`htax_delete_term_cache_family_batch()`). Custom rel caches (sections C+D) are still cleared per-term via `htax_delete_transient()` since they are slug-keyed and not covered by the batch function. Called directly by `htax_update_group_membership_caches()` and `htax_invalidate_caches_on_group_reparent()`.
 - `htax_clear_member_caches_for_groups( array $group_ids, string $mode, string $cslug = '' ): void` - Clear a specific transient for all members of the given groups. Expands groups upward (`htax_get_group_ancestors`) for `'inc'` mode, or downward (`htax_get_group_hierarchy`) for all other modes, then queries `member_of` rows to find members and deletes the appropriate transient per member. Modes: `'inc'` deletes `htax_inc_M`; `'cont'` deletes `htax_cont_M`; `'crel'` deletes `htax_crel_{cslug}_M`; `'crel_rev'` deletes `htax_crel_rev_{cslug}_M`.
 - `htax_invalidate_caches_on_group_reparent( int $term_id, int $tt_id, string $taxonomy ): void` - On `edited_term` (priority 12), when a group's parent changed: `htax_invalidate_group_relationship_caches()` for the old and new parent chains, then `htax_clear_member_caches_for_groups( …, 'inc' )` for their members
 
 **Frontend / shortcode caches:**
-- `htax_invalidate_contrib_cache( int|int[] $term_id )` - Delete all `htax_contrib_{term_id}_p*` pages and the `htax_tcount_*` counts for one term or several, in one query; deduped per request (`contrib_swept` request cache)
+- `htax_invalidate_contrib_cache( int|int[] $term_id, bool $counts = true )` - Delete all `htax_contrib_{term_id}_p*` pages and, unless `$counts` is false, the `htax_tcount_*` counts for one term or several, in one query; deduped per request (`contrib_swept` request cache)
+- `htax_invalidate_contrib_cache_for_fields( int[] $term_ids, string $letters )` - Clear the contributing-terms caches (counts kept) of the archives among `$term_ids` whose order depends on one of the field letters
+- `htax_term_archive_dependency_letters( int $term_id ): string` - Field letters a term archive's order depends on: its sort order override, or `d` (publication date)
 - `htax_expand_term_ids_for_contrib_invalidation( int[] $term_ids, string $taxonomy ): int[]` - The archives that show posts of the given terms: the terms, their containers, their ancestors and the terms that include an ancestor
-- `htax_invalidate_post_list_cache( int[] $term_ids )` - Pattern-delete `htax_pl_*` shortcode caches for given term IDs; over 100 terms clears all of them
+- `htax_invalidate_post_list_cache( int[] $term_ids, string $changed = '' )` - Pattern-delete `htax_pl_*` shortcode caches for given term IDs; with `$changed` (field letters), only those whose `_k` key segment has one of them. Over 100 terms clears all of them (all that use the fields, with `$changed`)
+- `htax_post_list_dependency_letters( string[] $order_fields, bool $has_search, bool $has_range ): string` - Field letters for a post list's `_k` key segment; see [Post list cache](caching.html#post-list-cache-htax_pl_)
+- `htax_post_changed_letters( WP_Post $before, WP_Post $after ): string` - Field letters for what differs between two versions of a post: `m` modified date, `t` title, `x` content or excerpt, `d` publication date, `a` author
 - `htax_get_post_index_term_ids( int|int[] $post_ids ): int[]` - Distinct term IDs in the search index for one or more posts
 - `HyperTaxonomy_Transient_Batch` - Holds non-expiring transients set during its lifetime and writes them in one statement; created by term shortcode handlers
 
@@ -195,7 +231,6 @@ Shared internal utilities used throughout the plugin. Not part of the public API
 - `htax_trace( string $msg ): void` - Write a timestamped trace line to the debug log when `HTAX_TIMING` is on
 
 **Async cron hooks (registered in includes/hooks/actions.php):**
-- `htax_async_group_propagate` → `htax_invalidate_group_relationship_caches( array $group_ids )` — Kept only for events scheduled by earlier code; `htax_update_group_membership_caches()` now calls `htax_invalidate_group_relationship_caches()` directly.
 - `htax_resync_redirect_term_inclusions( $term_id )` (class-search-index.php) - On `htax_redirect_changed` / `htax_redirect_removed`: clears the caches and re-syncs the container index rows of every term in the redirecting term's stored inclusion set.
 
 **`includes/core/cache.php`**
@@ -215,7 +250,7 @@ Membership CRUD + group taxonomy queries. Handles assigning terms to groups and 
 - `htax_get_all_term_groups(): WP_Term[]` - Every Term Group, as `group_id => WP_Term`, ordered by name. Used externally by As the Crow Flies.
 - `htax_get_term_groups()` - Get groups assigned to a term as WP_Term[] ordered by name; reads the IDs from `htax_get_term_group_ids()` and the groups from the term cache (no term query per call)
 - `htax_get_term_group_ids( int $term_id ): int[]` - Get IDs of groups a term belongs to (cached as `htax_groups_{term_id}`, eager reload)
-- `htax_get_group_hierarchy()` - Expand parent groups to include all descendants; uses `_get_term_hierarchy('group')` (WP object cache) for BFS — no extra DB query after first call per request
+- `htax_get_group_hierarchy()` - Expand parent groups to include all descendants; uses `_get_term_hierarchy('htax_group')` (WP object cache) for BFS — no extra DB query after first call per request
 - `htax_set_term_groups()` - Replace all group assignments for a term
 - `htax_update_group_counts( array $group_ids ): void` - Recount groups' stored counts (direct member terms) through `wp_update_term_count()`, so it honors `wp_defer_term_counting()`. Called on `htax_term_groups_changed` and when a member term is deleted
 - `htax_repair_group_counts(): void` - Recount every group; runs on activation
@@ -225,6 +260,7 @@ Membership CRUD + group taxonomy queries. Handles assigning terms to groups and 
 
 Groups-as-inclusion-sources feature. Handles group-based inclusion and container relationships for term archives.
 
+- `htax_resolve_term_selection( string $taxonomy, string $include_groups, string $exclude_groups, string $include_terms, string $exclude_terms ): array` - Resolve a term selection given as include/exclude groups and terms (IDs or slugs): include groups, then exclude groups, then include terms (overriding group exclusions), then exclude terms (always win). Returns `include_ids`, `exclude_ids`, `include_groups_specified`, `include_terms_specified`. The one resolver behind the term display shortcodes (`resolve_term_ids()`), `htax_expand_shortcode_terms()`, filter panels (`htax_resolve_filter_term_ids()`) and search fields
 - `htax_get_terms_in_groups()` - Get all terms from specified groups (with hierarchy expansion + per-group caching); none for a taxonomy with Group Assignment off (`htax_load_terms_in_groups()` checks it before reading the cache)
 - `htax_get_terms_from_included_groups()` - Get WP_Term[] from a term's included groups
 - `htax_validate_and_filter_group_relationships()` - Validate group relationships (hierarchy conflict detection)
@@ -234,24 +270,33 @@ Groups-as-inclusion-sources feature. Handles group-based inclusion and container
 
 ### Group Taxonomy (includes/core/taxonomies.php)
 
-- `htax_register_group_taxonomy()` - Register the `group` taxonomy
+- `htax_register_group_taxonomy()` - Register the `htax_group` taxonomy
 - `htax_update_group_term_count( $terms, $taxonomy )` - The group taxonomy's `update_count_callback`: a group's count is its number of direct member terms, not posts, in taxonomies that are enabled and have Group Assignment on
 
 ### Term Visibility (includes/core/term-visibility.php)
 
-Hidden term logic: permission checks, write-time cascade, and frontend query filtering. Applies to all taxonomies including `group` when the `visibility` feature is enabled for it (Settings → Features → Term Groups → Enable Term Group visibility options).
+Hidden term logic: permission checks, write-time cascade, and frontend query filtering. Applies to all taxonomies including `htax_group` when the `visibility` feature is enabled for it (Settings&nbsp;→ Features&nbsp;→ Term Groups&nbsp;→ Enable Term Group visibility options).
 
 **Read / permission checks:**
-- `htax_is_term_hidden( $term_id )` - Returns true if the term has `_htax_is_hidden` meta set
+- `htax_is_term_hidden( $term_id )` - Returns true if the term is hidden in effect: marked with `_htax_is_hidden` in a taxonomy where Visibility is on
+- `htax_is_term_marked_hidden( $term_id ): bool` - Whether the term has the `_htax_is_hidden` mark, whether or not Visibility is on for its taxonomy
 - `htax_remove_hidden_term_ids( array $term_ids ): array` - Leaves hidden terms out of a list of term IDs for every viewer; used for relationship data (REST relationship fields), which describes the public vocabulary
 - `htax_can_see_hidden_terms( $taxonomy = '' )` - Whether the current user can see hidden terms. In admin requests (`htax_is_admin_request()`), `manage_term_visibility` or `manage_term_relationships` grants access, so relationship editors always see the terms their changes affect. Otherwise, and for anyone without either, the `hidden_terms_visibility` setting decides: `all`, `post_editors` (`edit_posts`), or `none`. So `none` hides terms from Administrators on the front end.
-- `htax_get_all_hidden_term_ids()` - Returns all hidden term IDs from the DB; cached via persistent transient; invalidated on any visibility change
+- `htax_is_admin_screen_request(): bool` - Whether the request is someone working in wp-admin, where post terms are never hidden: a wp-admin screen, or an AJAX request sent from one by a user with `edit_posts`. False for visitors' `admin-ajax.php` requests, for which `is_admin()` is true
+- `htax_get_all_hidden_term_ids()` - Returns the IDs of all terms hidden in effect (marked, in a taxonomy where Visibility is on); cached via persistent transient; invalidated on any visibility change and settings save
+- `htax_get_unhide_blocker( int $term_id, array $becoming_visible = array() ): string` - `'parent'` while a marked ancestor, or `'redirect'` while a hidden redirect target, keeps the term hidden, ignoring terms in `$becoming_visible`; `''` otherwise. `htax_get_unhide_blocker_message( string $blocker ): string` gives the matching message
+- `htax_get_terms_to_make_visible( array $term_ids, bool $with_dependents ): int[]` - The marked terms that would be made visible: the given ones, plus their marked descendants and redirect sources with `$with_dependents`, leaving out those blocked by a term outside the set
+- `htax_get_terms_hidden_in_request(): int[]` - Terms marked as hidden so far in the request, cascades included; `htax_add_also_hidden_notice( array $exclude )` and `htax_get_also_hidden_message( int $count )` report the others
 - `htax_get_visible_term_ids( $term_ids )` - Filters an array of term IDs, removing hidden ones for unprivileged users
 - `htax_get_visible_wp_descendants( int $term_id, string $taxonomy )` - Returns WP descendants of a term excluding those marked hidden; relies on write-time cascade for completeness
 **Cascade writes:**
-- `htax_set_descendant_visibility( int $term_id, string $taxonomy, bool $hide )` - Marks all WP descendants hidden or visible; fires `htax_term_visibility_changed` per changed descendant
+- `htax_hide_term( int $term_id, string $taxonomy )` - Marks the term and all its WP descendants as hidden; fires `htax_term_visibility_changed` per newly marked term, which hides their redirects too. Works where Visibility is off; the marks take effect when it's turned on
+- `htax_make_terms_visible( array $term_ids, bool $with_dependents = false ): int[]` - Unmarks the set from `htax_get_terms_to_make_visible()`, then fires `htax_term_visibility_changed` for each; returns their IDs
 **Hook callbacks:**
-- `htax_repair_visibility_cascade(): int` - Activation-time scan; re-cascades hidden status to any descendants of hidden terms that drifted out of sync while the plugin was inactive; returns count of corrected terms
+- `htax_repair_visibility_cascade(): void` - Re-cascades hidden status to descendants and redirect sources of hidden terms that drifted out of sync; runs on activation and when Visibility or Redirects is turned on or off
+- `htax_cascade_hidden_to_redirects( $term_id )` - `htax_term_visibility_changed` priority 5: hides the terms redirecting to a term that is now hidden
+- `htax_hide_redirect_to_hidden_term( $term_id, $taxonomy, $target_id )` - `htax_redirect_changed` priority 5: hides a term set to redirect to a hidden term, where Redirects is on for its taxonomy
+- `htax_update_hidden_terms_on_feature_change( $old_value, $new_value )` - `update_option_htax_settings` priority 20: when Visibility or Redirects changes for a taxonomy, runs the repair, and after a Visibility change updates every index row's `is_hidden` flag
 - `htax_hide_terms_in_tax_query( WP_Query $query )` - `parse_tax_query` hook (runs after WordPress converts every taxonomy query var — `tag`, `cat`, `tag__in`, `taxonomy`/`term`, `tax_query`, REST filters — into tax clauses); for users who cannot see hidden terms, removes hidden terms from every positive (`IN`/`AND`) clause via `htax_strip_hidden_terms_from_tax_clauses()`, so hidden terms behave as if they did not exist: a clause left empty or an `AND` requiring a hidden term matches nothing, `include_children` expands to visible descendants only, `NOT IN`/`EXISTS` clauses are untouched. Posts carrying hidden terms are never excluded — they stay discoverable through their other terms and in unfiltered lists. The sticky fetch (`post__in`, no tax clauses) is unaffected, so the `htax_sticky_*` cache is viewer-independent
 **Admin save:**
 - (`admin/term-edit.php`) `htax_save_hidden_term( $term_id )` - Save term visibility setting (called by orchestrator)
@@ -261,8 +306,9 @@ Hidden term logic: permission checks, write-time cascade, and frontend query fil
 Moves terms between taxonomies, natively or by detecting conversions made by other plugins.
 
 - `htax_convert_term( int $term_id, string $target_taxonomy, bool $create_redirect = true )` - Convert one term; returns a result array or `WP_Error`. With a redirect, the original term stays as a stub in the old taxonomy; without one, it is replaced and the new term claims its slug. Returns `WP_Error`, removing the new term, if moving posts fails.
-- `htax_convert_terms_batch( array $term_ids, string $from_taxonomy, string $to_taxonomy, bool $create_redirect = true ): array` - Convert several terms, parents first, and return a summary
-- `htax_create_redirect_term( $name, $old_taxonomy, $target_term_id, $target_taxonomy, $old_term_data = null )` - Create a redirect stub pointing to the converted term
+- `htax_convert_terms_batch( array $term_ids, string $from_taxonomy, string $to_taxonomy, bool $create_redirect = true, array $options = array() ): array` - Convert several terms, parents first, and return a summary. Fires `htax_before_convert_terms` and `htax_after_convert_terms`, passing `$options` (choices made on the Convert Terms page's check step)
+- `htax_transfer_term_concept( int $old_term_id, string $old_taxonomy, int $new_term_id, string $new_taxonomy )` - Give the new term the old one's hidden status and icon (when `htax_should_transfer_icon()` allows it), and move its sticky pins. Every conversion path calls it while the old term still exists
+- `htax_create_redirect_term( $name, $old_taxonomy, $target_term_id, $target_taxonomy, $old_term_data = null )` - Create a redirect stub pointing to a term; with `$old_term_data` (`parent`, `children`), in a hierarchical taxonomy the stub takes that parent and those children. Used by `htax_merge_terms()`
 
 **`includes/core/term-conversion.php`**
 
@@ -270,8 +316,24 @@ Moves terms between taxonomies, natively or by detecting conversions made by oth
 
 ### Term Merge (includes/core/term-merge.php)
 
-- `htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, bool $create_redirect = false )` - Move post assignments, group memberships, inclusions, exclusions, custom relationship types, and sticky pins to the target in a transaction, then delete the sources and optionally create redirect stubs. A source's icon and hidden status aren't transferred. Returns `{posts_reassigned, terms_deleted, redirects_created, target_id}`, or `WP_Error` after rolling back if a write fails. Fires `htax_before_merge_terms` and `htax_after_merge_terms`.
+- `htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, bool $create_redirect = false, array $options = array() )` - Move post assignments, group memberships, inclusions, exclusions, custom relationship types, and sticky pins to the target in a transaction, then delete the sources and optionally create redirect stubs. A source's icon and hidden status aren't transferred. Terms redirecting to a source are pointed at the target (`htax_move_incoming_redirects()`) before the sources are deleted. Term Groups are refused (`htax_group_merge`). Stubs are created parents first, each in its source's place in the hierarchy. Returns `{posts_reassigned, terms_deleted, redirects_created, redirect_stubs, target_id}` (`redirect_stubs`: stub term ID by source term ID), or `WP_Error` after rolling back if a write fails. Fires `htax_before_merge_terms` and `htax_after_merge_terms`, passing `$options` (choices made on the Merge Terms page's check step). Doesn't check permissions; callers do (`htax_user_can_restructure_taxonomy()`, `htax_user_can_change_terms()`).
 
+
+### Merge and conversion permissions and options (includes/core/term-operations.php)
+
+Who may merge and convert terms:
+
+- `htax_user_can_restructure_taxonomy( string $taxonomy, int $user_id = 0 ): bool` - The taxonomy is enabled in HyperTaxonomy and isn't Term Groups, and the user (default: current) has its `edit_terms`, `delete_terms` and `assign_terms` capabilities
+- `htax_restructurable_taxonomies(): string[]` - The enabled taxonomies the current user may restructure; the taxonomy options on the Merge Terms and Convert Terms pages
+- `htax_user_can_change_terms( array $delete_ids, array $edit_ids = array() ): bool` - The current user may delete each of `$delete_ids` (terms merged away or converted) and edit each of `$edit_ids` (a merge's target), per WordPress's `delete_term` / `edit_term` meta capabilities, which refuse a taxonomy's default term
+- `htax_map_restructure_terms_cap()` - On `map_meta_cap`: the `htax_restructure_terms` capability, required by both pages, their AJAX handlers and the TaxoPress merge notice, is granted when the user may restructure at least one taxonomy
+
+
+The shared choice that plugins offer on the Merge Terms and Convert Terms check step for data a redirect stub, the target (or new term), or both could keep. See [Actions & Filters&nbsp;→ Check step before a merge or conversion](../developer-reference/actions-filters.html#check-step-before-a-merge-or-conversion).
+
+- `htax_carry_values(): string[]` - The choice's values: `stub`, `move`, `copy`, `drop`
+- `htax_carry_field( array $args ): array` - A check step field with the four choices (`stub` and `drop` only when `movable` is false), HyperTaxonomy's labels for them, the plugin's `name`, `label` and `descriptions`, and the defaults (`stub` with stubs; `move`, or `drop` when nothing can move, without)
+- `htax_carry_choice( array $options, string $section, string $field, bool $has_stub, bool $movable = true ): string` - The choice that applies to one term's data: the plugin's field, else the operation-wide preference `$options['htax']['carry']`, else the default, fitted to whether the term has a stub and the data can move
 ### Term Meta (includes/core/term-meta.php)
 
 **Stored keys:**
@@ -298,10 +360,11 @@ Manages the in-memory registry of built-in and user-defined relationship types. 
 - `htax_relationship_type_sql_in( string $core_type_slug ): string` - Return e.g. `"relationship_type IN ('includes','wrote')"` — safe to interpolate into `$wpdb->prepare()` strings; slugs come from the registry and are passed through `esc_sql()`
 
 **Persistence (user-defined types):**
-- `htax_set_custom_relationship_type( string $slug, array $args, bool $is_new = false ): true|WP_Error` - Persist a new or updated user-defined type to `wp_options` and sync the in-memory registry. `$is_new = true` requires the slug to be unused (returns `WP_Error('slug_exists')` if it already exists as a custom type); `$is_new = false` requires the slug to already exist as a custom type (returns `WP_Error('not_found')` otherwise). Additional validations: slug format; prevents overwriting core types; validates `core_type` mappability; **locks `core_type` on edit** (passed value is ignored, existing value is preserved — no conversion between inclusion-based and custom after creation); for `core_type = 'includes'`, enforces that `source_taxonomies` and `target_taxonomies` are identical single-element arrays; strips `'group'` from `source_taxonomies`/`target_taxonomies` (groups are always implicitly allowed); **enforces label and inverse label uniqueness** — both are checked case-insensitively against every other registered type's label and inverse label, and label must differ from inverse label; calls `htax_delete_transients_by_prefix('htax_crel_{slug}_')` and `htax_delete_transients_by_prefix('htax_crel_rev_{slug}_')` after persisting
+- `htax_set_custom_relationship_type( string $slug, array $args, bool $is_new = false ): true|WP_Error` - Persist a new or updated user-defined type to `wp_options` and sync the in-memory registry. `$is_new = true` requires the slug to be unused (returns `WP_Error('slug_exists')` if it already exists as a custom type); `$is_new = false` requires the slug to already exist as a custom type (returns `WP_Error('not_found')` otherwise). Additional validations: slug format; prevents overwriting core types; validates `core_type` mappability; **locks `core_type` on edit** (passed value is ignored, existing value is preserved — no conversion between inclusion-based and custom after creation); for `core_type = 'includes'`, enforces that `source_taxonomies` and `target_taxonomies` are identical single-element arrays; strips `'htax_group'` from `source_taxonomies`/`target_taxonomies` (groups are always implicitly allowed); **enforces label and inverse label uniqueness** — both are checked case-insensitively against every other registered type's label and inverse label, and label must differ from inverse label; calls `htax_delete_transients_by_prefix('htax_crel_{slug}_')` and `htax_delete_transients_by_prefix('htax_crel_rev_{slug}_')` after persisting
 - `htax_make_relationship_type_local( string $slug ): bool` - Clear `source_site` on a remote-delegated type, making it locally owned. Irreversible. Returns false for core types or unknown slugs.
 - `htax_remove_custom_relationship_type( string $slug ): bool` - Remove a user-defined type: deletes its rows and passes each through `htax_handle_term_relationship_change()` while the type is still registered (for an inclusion-based type, the two terms' inclusion and container caches and the search index's container rows change), then removes it from `wp_options` and the in-memory registry and clears its cached rows by prefix (`htax_crel_`, `htax_crel_rev_`, `htax_direct_rel_`, `htax_reverse_rel_` and their `_grp_` variants, `{slug}_`); returns false for core types
-- `htax_remove_invalid_term_relationships( string $slug ): int` - Delete rows that no longer satisfy the type's constraints. Applies to both core and custom types. Conditions checked: group+group rows (always invalid); `source_taxonomies`/`target_taxonomies` violations (group side exempt); cross-taxonomy and self-relation rows for `includes`/`excludes`; `member_of` rows where source is a group or target is not a group; `redirect` self-redirect rows and chain rows (where the target is itself a redirect source — chain rows use a JOIN-based DELETE since MySQL forbids same-table subqueries in a plain DELETE). Pre-reads affected term IDs before deleting, then calls `htax_delete_term_transients()` for each. Returns total rows deleted. Called after `htax_set_custom_relationship_type()` and during activation for all four core types plus all custom types.
+- `htax_validate_term_relationship( WP_Term $source, WP_Term $target, array $type ): true|WP_Error` - The rules every relationship write is checked against, by `htax_add_term_relationship()` and the term edit screen: no group on both sides (`group_both_sides`), a group side only for `includes` types (`group_not_supported`), no term related to itself (`self_relationship`), each non-group side within the type's `source_taxonomies`/`target_taxonomies` when set (`taxonomy_mismatch`), and the same taxonomy on both non-group sides for `includes`/`excludes` types (`taxonomy_mismatch`). `htax_relationship_type_invalid_rows_sql()` matches the stored rows that break them.
+- `htax_remove_invalid_term_relationships( string $slug ): int` - Delete rows that no longer satisfy the type's constraints. Applies to both core and custom types. Conditions checked: group+group rows and rows relating a term to itself (always invalid); rows with a group side for storage-only types and `excludes`; `source_taxonomies`/`target_taxonomies` violations (group side exempt); cross-taxonomy rows for `includes`/`excludes`; `member_of` rows where source is a group or target is not a group; `redirect` chain rows (where the target is itself a redirect source — chain rows use a JOIN-based DELETE since MySQL forbids same-table subqueries in a plain DELETE). Pre-reads affected term IDs before deleting, then calls `htax_delete_term_transients()` for each. Returns total rows deleted. Called after `htax_set_custom_relationship_type()` and during activation for all four core types plus all custom types.
 
 **Query API:**
 - `htax_get_related_terms( int $term_id, string $type_slug, bool $include_redirect_data = false, bool $skip_if_private = true ): WP_Term[]` - Get related WP_Term objects for a term filtered by exact slug (forward direction). **Non-core custom types only** — returns `[]` immediately for built-in slugs. Also returns `[]` when `$skip_if_private = true` (default) and the type has `is_private` set; pass `false` for local UI that legitimately needs private data. For non-core types, group targets are expanded to their member terms (via `htax_get_terms_in_groups()`). Direct targets are batch-fetched per taxonomy. Returns `WP_Term[]` indexed by term_id. Cached as `htax_crel_{slug}_{term_id}` (no TTL). Invalidated by: `htax_add_term_relationship`/`htax_remove_term_relationship` (source's cache), `htax_save_term_relationships` edit form path (edited term's own cache + all changed other-side terms), `htax_delete_term_transients` (term's own cache), `htax_invalidate_term_caches_on_delete` (source terms whose cache pointed to the deleted term), type-prefix clear on type save/delete, and `htax_invalidate_group_relationship_caches` when group membership or group hierarchy changes.
@@ -316,6 +379,7 @@ Manages the in-memory registry of built-in and user-defined relationship types. 
 
 ### Term Relationships (includes/core/term-relationships.php)
 
+- `htax_repair_hierarchy_conflicts(): int` - Activation-time scan; removes direct inclusion, container, and exclusion rows that place an ancestor or descendant of a term in its relationship sets
 **Low-level readers — direct DB / cache wrappers:**
 - `htax_get_direct_rel_term_ids( int $term_id, string $slug )` - Get direct forward target IDs for a relationship type: raw T→U rows for the given slug, non-group targets only (cached as `htax_direct_rel_{slug}_{term_id}`). Valid for `'includes'`, `'excludes'`, and non-core types. Calling with `'member_of'` or `'redirect'` triggers `_doing_it_wrong()` and returns `[]` — use `htax_get_term_groups()` or `htax_get_redirect_target()` instead.
 - `htax_get_reverse_rel_term_ids( int $term_id, string $slug )` - Get direct reverse source IDs for a relationship type: raw A→T rows for the given slug, non-group sources only (cached as `htax_reverse_rel_{slug}_{term_id}`). Same slug restrictions as `htax_get_direct_rel_term_ids`.
@@ -349,11 +413,15 @@ Functions that accept `$include_redirect_data`:
 
 **Redirects:**
 - `htax_get_redirect_target( $term_id )` - Get redirect target as WP_Term|false; applies two taxonomy guards: (1) if the target taxonomy is **disabled in settings** (registered but off in settings), caches `'none'` — safe because `on_taxonomy_enabled_state_changed` calls `htax_clear_all_caches()` on re-enable; (2) if the target taxonomy is **unregistered**, returns false without touching the cache, so the cached WP_Term (or the DB row) remains intact and the redirect resumes automatically when the plugin re-registers the taxonomy
-- `htax_is_redirect( $term_id )` - Check if term is redirect (returns true regardless of feature flag — use in combination with `htax_taxonomy_has_feature($taxonomy, 'redirects')` when suppression semantics are needed)
+- (`core/term-archives.php`) `htax_get_visible_redirect_target( $term_id )` - The same, but false when the target is hidden from the current viewer; used for archive redirects
+- `htax_is_redirect( $term_id )` - Check if term is redirect (returns true regardless of feature flag — use `htax_is_redirect_in_effect()` when suppression semantics are needed)
+- `htax_is_redirect_in_effect( int $term_id, string $taxonomy ): bool` - Whether the term redirects and its taxonomy has Redirects on. While it does, the term's own relationships are kept but have no effect; every reader of them (included, excluded and container terms, custom types, group inclusions, archive expansion, the save handler) asks this.
+- `htax_remove_redirecting_term_ids( array $term_ids, string $taxonomy ): int[]` - Leaves out the terms whose redirect is in effect. Applied on read to the container list, so the cached `htax_cont_*` doesn't depend on redirects or the Redirects setting.
 - `htax_get_all_redirect_term_ids(): int[]` - Bulk-fetch all source term IDs with a redirect row; cached per request (`htax_request_cache( 'redirect_term_ids' )`) and as the `htax_redirect_terms` transient, both cleared by `htax_clear_redirect_term_ids_cache()` on `htax_redirect_changed` and `htax_redirect_removed` (and by `htax_clear_relationship_caches()` / `htax_clear_all_caches()`)
 - `htax_clear_redirect_target_cache( int $term_id = 0 )` - Delete a term's `htax_redir_` transient and its per-request copy (0 = every term's per-request copy); `htax_set_redirect()` / `htax_remove_redirect()` call it before firing their actions so index handlers see the new state
 - `htax_get_ids_of_redirects_to( $target_id, $taxonomies = null )` - Get terms redirecting to target (cross-taxonomy); answered from the per-request map when `htax_prime_redirects_to( int[] $target_ids )` has loaded it (term list screens), which a redirect change clears
 - `htax_prewarm_redirect_cache()` - Bulk-fetch all redirect rows in one query, then batch-check target terms by taxonomy, and populate `htax_redir_{id}` transients. Call before bulk index loops to convert O(n) lazy queries into 1 + 1-per-taxonomy queries.
+- `htax_move_incoming_redirects( int $from_term_id, int $to_term_id, array $skip = array() ): int` - Point the terms redirecting to a term about to be deleted at the term taking its place, through `htax_set_redirect()`, so they don't lose their redirects. Used by merges, conversions without a stub and conversions by other tools
 - `htax_set_redirect( int|WP_Term $term, int|WP_Term $target )` - Set redirect with circular detection and chain resolution; replaces the row in a transaction and returns false if a write fails, keeping the old redirect
 - `htax_get_redirect_sources( int $target_term_id ): array` - Get the terms that redirect, directly or transitively, to a target term
 - `htax_remove_redirect( $term_id )` - Remove redirect from term; returns false, with no hook fired, if the delete fails
@@ -362,7 +430,8 @@ Functions that accept `$include_redirect_data`:
 - `htax_save_term_data( $term_id, $tt_id )` - Orchestrator that validates nonce once, checks permissions conditionally based on enabled features and form data, then calls all save functions (runs on both `edited_{$taxonomy}` at priority 20 and `create_{$taxonomy}` at priority 5 for early AJAX compatibility)
 - `htax_save_term_relationships( $term_id, $tt_id )` - Save include/container relationships (called by orchestrator, which verifies the nonce); replaces rows in a transaction and rolls back if any write fails
 - (`admin/term-edit.php`) `htax_save_archive_settings( $term_id )` - Save archive display settings; skips when customize_archives disabled (called by orchestrator)
-- `HyperTaxonomy_Term_Icons::save_term_icon( $term_id )` - Save term icon if enabled for taxonomy (called by orchestrator)
+- `HyperTaxonomy_Term_Icons::save_term_icon( $term_id )` - Save term icon if enabled for taxonomy (called by orchestrator); sets it through `assign_icon()`
+- `HyperTaxonomy_Term_Icons->assign_icon( int $term_id, int $attachment_id ): true|WP_Error` - Make an image a term's icon after the edit screen's checks (icons on for the taxonomy, an image, at least the configured size; SVG at any size), generate the taxonomy's icon sizes, rename the file after the slug (unless site content uses it) and store `_htax_icon_id`. No capability check. Used by the term edit screen and the import
 
 **Cleanup:**
 - `htax_cleanup_deleted_term( $term_id, $tt_id )` - On `delete_term`: removes all relationship rows where the term is source or target; clears `_htax_auto_redirect` meta from any terms that were redirecting to this term; clears `_htax_show_description` and `_htax_is_hidden` meta from the deleted term; deletes the `_htax_sticky_{term_id}` post meta entry and its transient
@@ -388,11 +457,18 @@ User-defined types with `symmetric: true` have identical forward and inverse lab
 - `htax_get_contributing_terms_for_current_page()` - Get terms contributing to archive
 - `htax_get_sticky_posts_for_term()` - Get sticky post objects for a term (taxonomy derived from the term). The `htax_sticky_{term_id}` cache holds only the validated post IDs — an empty list is cached too — and posts are loaded fresh on each call (all indexed post types)
 - `htax_repair_orphaned_sticky_meta(): int` - Activation-time scan; finds all `_htax_sticky_*` post meta keys and deletes any whose term no longer exists; idempotent
+- `htax_get_sticky_assignment_key(int $term_id)` - Get the post meta key for a sticky term assignment (`_htax_sticky_{term_id}`, prefix `HTAX_STICKY_META_PREFIX`); taxonomy is omitted because WordPress term IDs are globally unique
+- `htax_get_sticky_key_term_id( string $meta_key ): int` - The term ID a sticky assignment key is for; 0 for any other key
+- `htax_get_post_sticky_term_ids( int $post_id ): int[]` - The terms a post is pinned to, in every taxonomy
+- `htax_clear_sticky_cache( int $term_id )` - Clear a term's `htax_sticky_{term_id}` list. Writes through the post meta API clear it on their own (`htax_invalidate_sticky_cache_on_meta()`); code that changes sticky meta in SQL calls this
+- `htax_move_sticky_pins( int $from_term_id, int $to_term_id ): int[]` - Move a term's pins to another term in SQL (a post already pinned to the target keeps one pin), clear the post meta and sticky caches, and return the posts whose pins moved. Used by term merge (inside its transaction) and term conversion
+- `htax_mark_rest_query_for_stickies( $args )` / `htax_register_rest_sticky_query_filters()` - Mark REST API posts collection queries (`rest_{post_type}_query`) with `htax_pin_stickies`. Sticky posts are pinned only in these and in term archives' main queries, so other queries run during a REST request (plugin endpoints, `get_posts()`) keep their results
 
 **Integration API (includes/core/integration-api.php)**
 
 Public integration API for third-party plugins.
 
+- `htax_collect_expanded_term_ids( WP_Term $term, ?array $expanded_tax_query ): int[]` - The term IDs a term's expanded archive shows: the term, its descendants the viewer can see (`htax_get_visible_wp_descendants()`), and the terms of its expanded tax query. Shared by `htax_get_expanded_term_ids()` and `htax_adjust_term_counts()`
 - `htax_get_expanded_term_ids( int $term_id, bool $include_redirect_sources = false )` - Returns the complete flat list of term IDs whose posts appear in a term's archive: self + WP descendants (via `htax_get_visible_wp_descendants`) + all HyperTaxonomy-contributed terms from `htax_build_expanded_tax_query` (inclusions pre-expanded to include their own WP descendants). WP descendants of the primary term are always added explicitly regardless of whether HyperTaxonomy contributions are present. Taxonomy is looked up automatically. With `$include_redirect_sources`, also includes terms that redirect to this term. Applies `htax_expanded_term_ids` filter.
 - `htax_expand_secondary_query( WP_Query $query )` - `pre_get_posts` handler (priority 10) that expands single-term tax_query clauses for enabled taxonomies in secondary/third-party queries. Controlled by `htax_expand_terms` query var or `expand_secondary_queries` global setting. Skips the main archive query.
 - `htax_adjust_term_counts( array $terms, ?array $taxonomies, array $args )` - `get_terms` filter; skips post term queries (`object_ids`). Replaces native WP counts with expansion-aware counts: published posts of the taxonomy's post types, like WordPress's own counts, in batched queries per taxonomy (`htax_count_expanded_term_posts()`); counts are cached per term (`htax_tcount_`), and for the terms not cached the inclusion and redirect caches load in one query first. Frontend only, active only when `expand_secondary_queries` is on.
@@ -415,6 +491,7 @@ Public integration API for third-party plugins.
 **Search State — POST/Redirect/GET (includes/core/search-state.php)**
 
 POST-mode forms submit once; the results pages are GET requests carrying `?htax_q=<token>`, so the theme's `/page/N/` links (which keep the query string), back/refresh, bookmarks and page caches work.
+Before a POST-mode submission is packed into a token, field names other than plain identifiers (letters, digits, `_`, `-`) are dropped and every value is sanitized with `sanitize_text_field()`, as the POST-mode handlers read them; restored tokens are sanitized again with `htax_sanitize_decoded_json()` before they are written into `$_POST`.
 - `htax_is_search_state_request( ?bool $set = null ): bool` - whether this request's state came from a token (verified at submission, so the handlers skip their nonce check — the nonce would have expired or belong to another visitor).
 - `htax_apply_search_page_to_query( WP_Query $query, array $post_ids, int $total, int $posts_per_page, int $paged )` - sets the main query to exactly one engine page: `post__in` in order, indexed post types, no stickies, and query var `htax_search_total`. With it, `htax_search_page_post_limits()` (`post_limits`) starts the LIMIT at row 0 — the LIMIT is kept because WordPress computes `max_num_pages` only for limited queries — and `htax_search_page_found_posts()` (`found_posts`) reports the true total.
 - `htax_get_search_page_number( WP_Query $query ): int` - current page from `paged`, or `page` on singular page URLs.
@@ -431,15 +508,16 @@ POST-mode forms submit once; the results pages are GET requests carrying `?htax_
 
 **Search Enhancement:**
 - `htax_parse_orderby()` - Parse orderby parameter string into array
-- `htax_get_search_results_per_page()` - Default posts-per-page for all HyperTaxonomy search forms; returns `get_option('posts_per_page', 20)` so that the WordPress Reading setting is the single site-wide control. Shortcode-level `posts_per_page` attributes always override this.
+- `htax_get_search_results_per_page()` - Default posts-per-page for all HyperTaxonomy search forms; returns `get_option('posts_per_page', 20)`, capped by `htax_clamp_search_page_size()`, so that the WordPress Reading setting is the single site-wide control. Shortcode-level `posts_per_page` attributes always override this.
+- `htax_clamp_search_page_size( $posts_per_page ): int` - Keep a results page size between 1 and 100. Used by every search engine query, post lists, and `htax_apply_search_page_to_query()`, so WordPress counts the same pages the engine serves.
 - `htax_get_default_match_mode()` - Returns `'all'` or `'any'` from `htax_settings[default_match_mode]`; defaults to `'any'`.
 - `htax_build_orderby_sql( $orderby_parsed, $post_alias = 'pt', $relevance_column = 'term_relevance' )` - Build a SQL `ORDER BY` clause from a parsed orderby array
 - `htax_get_term_sort_order( $term_id )` - Get the parsed sort order for a term's archive
 - `htax_encode_term_search( $search )` (`includes/core/functions.php`) - Convert term search text to the form WordPress stores term names in: `&`, `<`, and `>` as entities, quotes as typed. Used by block editor and Classic Editor tag suggestions, the term autocomplete, and the search widget's term search. Defined in `core/functions.php`.
 - `htax_set_sql_orderby( WP_Query $query, array $orderby_parsed, int $term_id = 0 ): bool` - Sort a query in SQL when its sort order uses `last_comment`, `last_activity`, or `relevance`, which WP_Query can't sort by. Returns false when WP_Query can sort it itself. Without a term, `relevance` is dropped.
-- `htax_get_default_text_weights()` - Default weights for keyword matches in the title, content, and excerpt. Used by PowerSearch, post lists, and the settings defaults until the site has saved its own values.
-- `htax_get_relevance_weights( string $taxonomy, ?array $options = null ): array` - Configured relevance weights for a taxonomy, falling back to defaults
-- `htax_get_default_expand_types(): array` / `htax_get_expand_types_for_taxonomy( string $taxonomy ): array` - Site-wide default relationship expansion types for search, and the active types for a taxonomy after site settings and feature flags
+- `htax_get_default_expand_types(): array` / `htax_get_expand_types_for_taxonomy( string $taxonomy, ?array $requested = null ): array` - Site-wide default relationship expansion types for search, and the active types for a taxonomy: the requested types (the site-wide defaults when null; a search field's own `expand` setting otherwise) that the taxonomy's feature flags allow
+- `HTAX_RELATIONSHIP_EXPANSIONS` (constant, `hypertaxonomy.php`) - The search index relationship types beyond `direct`: `container`, `hierarchy`, `redirect_target`. The default of the `search_expand_types` setting, the values that setting accepts, and the set post lists and filter panels request
+- `htax_relationship_gate_sql( array $taxonomies, string $alias, ?array $requested = null ): string` - Prepared ` AND (...)` condition limiting search index rows (table alias `$alias`) to each listed taxonomy's allowed relationship types; ` AND 0 = 1` for no taxonomies. Used by PowerSearch's required/excluded terms, post lists (with all of `HTAX_RELATIONSHIP_EXPANSIONS` requested) and their filter clauses
 
 **URL Parameters:**
 - `htax_search=1` - Trigger enhanced search
@@ -449,7 +527,7 @@ POST-mode forms submit once; the results pages are GET requests carrying `?htax_
   - Valid orders: asc, desc (defaults to desc if omitted)
   - Relevance works with text searches only in enhanced search
   - `last_comment` sorts by `last_comment_gmt`; `last_activity` sorts by `GREATEST(post_modified_gmt, last_comment_gmt)` — both columns are always present because all queries use `wp_htax_post_text` as the primary post source
-  - Also accepted on term archive URLs to override per-term sort order; emitted by `[ht_sort_order_options action="navigate"]`
+  - Also accepted on term archive URLs to override per-term sort order; emitted by `[htax_sort_order_options action="navigate"]`
   - Example: `?s=test&htax_search=1&htax_orderby=date:desc,title:asc`
 
 **Sort Order Picker (includes/shortcodes/class-sort-order.php)**
@@ -467,8 +545,8 @@ Shared renderer and shortcode handler for the pill-based sort order picker compo
 - `syncAddBtn()` — hides the `+` button when all available fields are already active as pills
 
 **sort_order_options attribute on result shortcodes:**
-- `[ht_post_list sort_order_options="..."]` — renders picker as sibling of `.htax-post-list-wrapper` inside `.htax-post-list-block`; `htax-post-list.js` handles `htax:sort-change` by updating `data-orderby` and calling `loadPage($wrapper, 1)`
-- `[ht_search_results sort_order_options="..."]` — renders picker in a `.htax-controls-bar` above `.htax-search-results`, both inside `.htax-search-results-block`. Both search widget and PowerSearch store their JS instance on the container via `$results.data('htax-form-instance', this)`; the single delegated `htax:sort-change` handler in `htax-search-widget.js` reads this reference and calls `instance.performSearch(1)` regardless of which form type is in use. Pagination prev/next buttons use the same stored reference.
+- `[htax_post_list sort_order_options="..."]` — renders picker as sibling of `.htax-post-list-wrapper` inside `.htax-post-list-block`; `htax-post-list.js` handles `htax:sort-change` by updating `data-orderby` and calling `loadPage($wrapper, 1)`
+- `[htax_search_results sort_order_options="..."]` — renders picker in a `.htax-controls-bar` above `.htax-search-results`, both inside `.htax-search-results-block`. Both search widget and PowerSearch store their JS instance on the container via `$results.data('htax-form-instance', this)`; the single delegated `htax:sort-change` handler in `htax-search-widget.js` reads this reference and calls `instance.performSearch(1)` regardless of which form type is in use. Pagination prev/next buttons use the same stored reference.
 
 **Filter Options Panel (includes/shortcodes/class-filter-options.php)**
 
@@ -476,12 +554,12 @@ Collapsible filter panel supporting term, date range, and author filters. Works 
 
 **Key global functions:**
 
-- `htax_build_filter_sql( array $filter_state, array $filter_configs = [] ): string` — Builds SQL WHERE clauses from a parsed filter state array. Uses `pt` as the `wp_htax_post_text` alias (consistent across all three query contexts). Returns empty string when state is empty. Term filters use `pt.post_id IN (SELECT post_id …)` subqueries against `wp_htax_search_terms`; date filters use `pt.post_date_gmt`/`pt.post_modified_gmt`; author filter uses `pt.post_author IN (…)`.
-- `htax_parse_filter_state_ajax( $raw ): array` — Parses filter state from a JSON string POSTed as `htax_filter` in AJAX requests; preserves `term_match` keys from the client state.
-- `htax_resolve_filter_configs( array $raw_configs, array $filter_state, $archive_exclude_term, array $primary_seed_ids = [] ): array` — Converts raw shortcode attribute arrays into fully resolved config arrays. Fetches term options from the DB, applies pool include/exclude rules, merges initial selection from filter state and seed IDs, and forces seeded terms into the pool. Returns one config array per filter group ready for rendering.
+- `htax_build_filter_sql( array $filter_state, array $filter_configs = [] ): string` — Builds SQL WHERE clauses from a parsed filter state array. Uses `pt` as the `wp_htax_post_text` alias (consistent across all three query contexts). Returns empty string when state is empty. Term filters use `pt.post_id IN (SELECT post_id …)` subqueries against `wp_htax_search_terms`, counting the paths the taxonomy's relationship features enable (`htax_relationship_gate_sql()`) and never hidden terms; date filters use `pt.post_date_gmt`/`pt.post_modified_gmt`; author filter uses `pt.post_author IN (…)`.
+- `htax_parse_filter_state_ajax( $raw ): array` — Parses filter state POSTed as `htax_filter` in AJAX requests, given as a decoded array (callers decode it with `htax_decode_json_request()`) or a slashed JSON string; preserves `term_match` keys from the client state.
+- `htax_resolve_filter_configs( array $raw_configs, array $filter_state, $archive_exclude_term = null, array $primary_seed_ids = [], string $post_type = '' )` — Converts raw shortcode attribute arrays into fully resolved config arrays. Fetches term options from the DB, applies pool include/exclude rules, merges initial selection from filter state and seed IDs, and forces seeded terms into the pool. Returns one config array per filter group ready for rendering.
 - `htax_render_filter_options( array $configs, array $args, array $filter_state ): string` — Renders the complete `[data-htax-filter-root]` HTML block: toggle/clear header, body with one group per config, hidden value inputs, and `data-htax-filter-state`/`data-htax-filter-initial` JSON attributes.
 - `htax_parse_inline_filters( string $filters_string, string $filter_options_string = '' ): array` — Converts the `filters=`/`filter_options=` inline shortcode attributes into raw config arrays compatible with `htax_resolve_filter_configs()`. Keywords: `date_published`, `date_modified`, `author`, or any taxonomy slug. First taxonomy slug is marked `primary=true`. Position-aligned `filter_options` values: `single` for date type, `group:N` for term pool.
-- `htax_apply_archive_filter( WP_Query $query )` — `pre_get_posts` callback at priority 11. Reads `$_GET['htax_filter']`, parses via `htax_parse_filter_state_navigate()`, builds mods via `htax_build_archive_filter_mods()`, and merges them into the main query. Only runs on the main front-end query with a `queried_object` (i.e. actual archive pages).
+- `htax_apply_archive_filter( WP_Query $query )` — `pre_get_posts` callback at priority 11. Reads `$_GET['htax_filter']`, parses via `htax_parse_filter_state_navigate()`, builds mods via `htax_build_archive_filter_mods()`, and merges them into the main query. Each filter term is expanded as its own archive would be (`htax_build_expanded_tax_query()`), so it matches the same posts as the AJAX filter. The query's existing `tax_query` / `date_query` is nested whole under the new top-level AND, so an archive's own OR expansion keeps its meaning. Only runs on the main front-end query with a `queried_object` (i.e. actual archive pages).
 
 **JavaScript component (assets/js/htax-filter-options.js):**
 - Each `[data-htax-filter-root]` element gets a `FilterPanel` instance on DOMReady.
@@ -494,36 +572,36 @@ Collapsible filter panel supporting term, date range, and author filters. Works 
   - PowerSearch: sets `$results.data('htax-filter', newState)` then calls the `PowerSearchForm` instance's `performSearch(1)` if anything has been typed; otherwise the filter waits for the first search
 
 **Filter state integration in AJAX handlers:**
-- All three AJAX search handlers (`ajax_load_page` in post list, `ajax_search_posts` in search widget and PowerSearch) read `$_POST['htax_filter']`, parse via `htax_parse_filter_state_ajax()`, build SQL via `htax_build_filter_sql()`, and pass the result as `$extra_where` / `user_filter_sql` to the query layer.
+- All three AJAX search handlers (`ajax_load_page` in post list, `ajax_search_posts` in search widget and PowerSearch) read `$_POST['htax_filter']`, decode it with `htax_decode_json_request()`, parse via `htax_parse_filter_state_ajax()`, build SQL via `htax_build_filter_sql()`, and pass the result as `$extra_where` / `user_filter_sql` to the query layer.
 - SQL alias `pt` (for `wp_htax_post_text`) is consistent across all three query contexts, so filter SQL is interchangeable.
 
 **`filters`/`filter_options` inline attributes on result shortcodes:**
-- Available on `[ht_post_list]` and `[ht_search_results]` (the unified results container used by both search widget and PowerSearch).
+- Available on `[htax_post_list]` and `[htax_search_results]` (the unified results container used by both search widget and PowerSearch).
 - When set, `htax_parse_inline_filters()` → `htax_resolve_filter_configs()` → `htax_render_filter_options()` is called at render time (always `action=""`).
 - The filter panel HTML is placed in a `.htax-controls-bar` above the results wrapper, both inside a block div (`.htax-post-list-block`, `.htax-search-results-block`). The JS filter-change handlers find the results through that block.
-- `[ht_post_list]` also passes resolved `filter_terms` IDs as `$primary_seed_ids` so the filter panel UI matches the initial page-load query result.
+- `[htax_post_list]` also passes resolved `filter_terms` IDs as `$primary_seed_ids` so the filter panel UI matches the initial page-load query result.
 
 **As the Crow Flies Integration (includes/integrations/class-atcf-integration.php)**
 
-Always loaded; its hooks register only when `function_exists( 'atcf_get_term_ids_within_radius' )`. Hooks:
+Always loaded; its hooks register only when `class_exists( 'ATCF_Distance' )`. Hooks:
 - `htax_pre_search_fields` — receives the full search query spec `{relation, fields, groups, text_search}` and resolves any `distance`-type fields in `$query['fields']` to `type:"hidden"` resolved fields containing matching term IDs before the SQL query runs. Prefers JS-provided coordinates (`_atcf_lat`/`_atcf_lng` request params) over postal-code centroid lookup; falls back to `atcf_get_visitor_location()`. Any `expand_types` value from the distance field is passed through unchanged to the resolved field; `normalize_expand_types()` in the search widget class handles final normalization at query time.
-- `htax_allowed_field_types` — adds `'distance'` to the accepted field types so the AJAX handler does not reject distance fields
+- `htax_allowed_field_types` — adds `'distance'` to the accepted field types so submissions with distance fields are not rejected
 - `htax_term_locations` — provides As the Crow Flies location rows to HyperTaxonomy's filter, available through `htax_get_term_locations()`. REST responses get locations from `ATCF_REST_API::format_term_locations()` instead (see [REST API](#rest-api-includescorerest-apiphp) below)
 
-The integration touches **none of As the Crow Flies' database tables directly** — all location data comes through that plugin's public API (`atcf_get_locations_within_radius()`, `atcf_get_term_ids_within_radius()`, `atcf_get_postal_centroid()`, `atcf_get_visitor_location()`, `ATCF_Locations::get_aggregated()`). The only direct DB queries HyperTaxonomy performs are against WP's own `term_relationships` and `term_taxonomy` tables to map term IDs to post IDs.
+The integration touches **none of As the Crow Flies' database tables directly** — all location data comes through that plugin's public API (`ATCF_Distance::get_locations_within_radius()`, `ATCF_Distance::get_term_ids_within_radius()`, `ATCF_Distance::get_centroid()`, `atcf_get_visitor_location()`, `ATCF_Locations::get_aggregated()`). The only direct DB queries HyperTaxonomy performs are against WP's own `term_relationships` and `term_taxonomy` tables to map term IDs to post IDs.
 
-The `[ht_distance_field]` shortcode is registered unconditionally (so the tag is always recognized in content). When As the Crow Flies is inactive at render time, the shortcode outputs a notice for admins and nothing for other users.
+The `[htax_distance_field]` shortcode is registered unconditionally (so the tag is always recognized in content). When As the Crow Flies is inactive at render time, the shortcode outputs a notice for admins and nothing for other users.
 
 **JavaScript event:**
 - `atcf:termFilterInserted` — jQuery event fired by As the Crow Flies' admin term list script with the filter's container. `admin/js/htax-tables.js` listens for it to move the filter into HyperTaxonomy's filter row.
 
-**`htax_search_proximity_where` filter (PowerSearch + search widget):**
+**`htax_search_proximity_where` filter (PowerSearch):**
 
-Receives `(string $where, array $proximity, string $post_column)` and returns an SQL condition (no leading AND; `''` = none). `perform_indexed_text_search()` (PowerSearch) fires it when proximity tokens are present and append the result to the WHERE clause — before ORDER BY / LIMIT, so pages and totals are computed on the filtered set and the relative order of the remaining posts is unchanged. PowerSearch resolves the condition before its result-cache lookup and includes it in the cache key, since `near:me` depends on the viewer's location.
+Receives `(string $where, array $proximity, string $post_column)` and returns an SQL condition (no leading AND; `''` = none). `perform_indexed_text_search()` (PowerSearch) fires it when proximity tokens are present and appends the result to the WHERE clause — before ORDER BY / LIMIT, so pages and totals are computed on the filtered set and the relative order of the remaining posts is unchanged. PowerSearch resolves the condition before its result-cache lookup and includes it in the cache key, since `near:me` depends on the viewer's location.
 
 The integration's `build_proximity_where()` keeps a post when at least one of its terms in an eligible taxonomy (a public taxonomy enabled in As the Crow Flies) has a location in range of some positive clause. Posts with no eligible terms, or whose eligible terms have no locations, are dropped — their location is unknown. Positive clauses are unioned (in-range term IDs from every resolvable clause); unresolvable clauses are ignored, and when none resolves there is no positive condition. Negated clauses (`-near:`) drop posts in range of any of them. Hidden terms are left out for viewers who can't see them.
 
-In-range term IDs come from As the Crow Flies' API (`atcf_get_locations_within_radius()`). `posts_with_terms_sql()` resolves them to `term_taxonomy_id`s and emits a correlated `EXISTS (SELECT 1 FROM term_relationships WHERE object_id = <post> AND term_taxonomy_id IN (…))`, which uses the table's `(object_id, term_taxonomy_id)` primary key per candidate post and lets an `ORDER BY … LIMIT` query stop once its page is full. On a 300k-post / 2.7M-relationship test set this measured ~70 ms for page 1 and ~120 ms at offset 5000 (vs ~0.5 s for an `IN (SELECT …)` semi-join and ~0.7 s / 90 MB for fetching the full ordered result and filtering it in PHP), with identical rows.
+In-range term IDs come from As the Crow Flies' API (`ATCF_Distance::get_locations_within_radius()`). `posts_with_terms_sql()` resolves them to `term_taxonomy_id`s and emits a correlated `EXISTS (SELECT 1 FROM term_relationships WHERE object_id = <post> AND term_taxonomy_id IN (…))`, which uses the table's `(object_id, term_taxonomy_id)` primary key per candidate post and lets an `ORDER BY … LIMIT` query stop once its page is full. On a 300k-post / 2.7M-relationship test set this measured ~70 ms for page 1 and ~120 ms at offset 5000 (vs ~0.5 s for an `IN (SELECT …)` semi-join and ~0.7 s / 90 MB for fetching the full ordered result and filtering it in PHP), with identical rows.
 
 **Proximity syntax parsed by `htax_parse_search_query()` (only when As the Crow Flies is active):**
 
@@ -539,7 +617,7 @@ Default radius: 10, in the As the Crow Flies distance unit (`atcf_distance_units
 
 **Reference point aggregation for `near:taxonomy:term`:**
 
-Reference locations are resolved via `ATCF_Locations::get_aggregated()`, which expands the scope to include WP taxonomy descendants (`get_term_children()`) and included terms (`htax_get_included_term_ids()`), and excludes hidden terms (`htax_get_all_hidden_term_ids()`). This means `near:geo:europe` finds locations across all European child terms, not just direct As the Crow Flies locations on the "europe" term itself.
+`term_reference_points()` resolves reference locations via `ATCF_Locations::get_aggregated()`, which expands the scope to include WP taxonomy descendants (`get_term_children()`) and included terms (`htax_get_included_term_ids()`). Hidden terms, included ones too, count only for viewers who can see hidden terms. The taxonomy must be an eligible one, as for a bare `near:slug`; other taxonomies resolve to no location. This means `near:geo:europe` finds locations across all European child terms, not just direct As the Crow Flies locations on the "europe" term itself.
 
 **`includes/classes/class-power-search.php`**
 
@@ -549,13 +627,13 @@ Reference locations are resolved via `ATCF_Locations::get_aggregated()`, which e
 
 **`includes/classes/class-search-widget.php`**
 
+- `HyperTaxonomy_Search_Widget->prepare_submitted_fields( array $query ): ?array` - Check a submitted field structure's field types (`htax_allowed_field_types`) and apply `htax_pre_search_fields`; null when a type isn't registered. Used by the AJAX and POST-mode handlers.
 - `HyperTaxonomy_Search_Widget->extract_text_search_from_fields( $query, $default_min_length = 3 )` - Extract text search query and search_in parameter from a query spec.
 - `HyperTaxonomy_Search_Widget->has_taxonomy_terms_in_fields( $query )` - Check if a query spec contains any taxonomy terms.
 - `HyperTaxonomy_Search_Widget->get_posts_by_custom_sql( $query, $orderby_parsed, $posts_per_page, $page, $text_search_query = '', $min_score = 0, $search_in = 'all', $extra_where = '', $max_results = 0 )` - Run a search widget query (nested field groups, optional text search, ordering, paging, result cap) as one SQL query against the search index; returns the page of post IDs and the total
 
 **`includes/core/search.php`**
 
-- `htax_get_default_relevance_weights( $taxonomy )`
 - `htax_get_enabled_taxonomies_with_search()` - Get enabled taxonomies with search enhancement
 
 ### Search Index (includes/classes/class-search-index.php)
@@ -567,7 +645,7 @@ Reference locations are resolved via `ATCF_Locations::get_aggregated()`, which e
 - `HyperTaxonomy_Search_Index_Manager::rebuild_indexes(): void` - Full rebuild, run from the `htax_rebuild_indexes` cron event
 - `HyperTaxonomy_Search_Index_Manager::on_term_created( int $term_id, int $tt_id, string $taxonomy )` - On `created_term` (priority 20), for a new term under a parent in a hierarchical taxonomy: queues the posts with container rows on its ancestors, since a container's rows cover its descendants
 - `HyperTaxonomy_Search_Index_Manager::refresh_container_rows( int[] $term_ids )` - Re-sync the given terms' container index rows from their recomputed container sets; used where relationships move between terms (merges, group deletion, single-row term-to-group inclusions)
-- `HyperTaxonomy_Search_Index_Manager::on_group_assignment_changed( $old_value, $new_value )` - On a settings save that turns a taxonomy's Group Assignment on or off: recounts every group and queues the taxonomy's posts for reindexing (Tags and Categories count as on until their features are saved)
+- `HyperTaxonomy_Search_Index_Manager::on_index_features_changed( $old_value, $new_value )` - On a settings save that turns a taxonomy's Group Assignment or Redirects on or off (a stored redirect stops the index's hierarchy rows only while Redirects is on): recounts every group and queues the taxonomy's posts for reindexing (Tags and Categories count as on until their features are saved)
 - `HyperTaxonomy_Search_Index_Manager::get_posts_with_term_ids( $term_ids )` / `get_posts_directly_assigned_terms( $term_ids, $taxonomy )` - Find posts by indexed or directly assigned terms
 - `htax_create_search_term_index_table()` - Create the search terms table
 - `htax_calculate_direct_term_strength( int $term_id, array $post_text, array $field_weights ): float` - Calculate the built-in model's raw strength for a post and term
@@ -605,17 +683,29 @@ Lets other plugins supply their own term-to-post strengths alongside the built-i
 - `htax_filter_get_the_terms()` - Mark hidden terms in arrays
 
 **Archive description:**
+- `htax_handles_archive_description(): bool` - Whether HyperTaxonomy shows the current archive's description in place of the theme's: **Archive Description** on in the Display tab and **Archive Customization** on for the archive's taxonomy
+- `htax_get_archive_description_html(): string` - The description block (`.archive-description.htax-archive-description`: the term's description and `htax_archive_description_append`), once per request; empty when not handled, Show Description is off, there's nothing to show, or it was already returned
+- `htax_print_archive_description(): void` - Prints it; used by the `archive_description` action and, for classic themes, `loop_start`
+- `htax_filter_term_description_block( $block_content )` - Block themes: replaces the template's Term Description block with the description block (empty when the term doesn't show one)
+- `htax_suppress_native_archive_description( string $description )` - Classic themes: empties `get_the_archive_description` where HyperTaxonomy handles the description
 - `htax_get_allowed_description_html()` - Define allowed HTML tags
 
 **Styles:**
 - `htax_frontend_styles()` - Output frontend CSS
+- `htax_icon_border_radius_styles()` - Per-taxonomy icon, placeholder and pill corner CSS from the Icons settings (`wp_head` and `admin_head`, priority 100), printed through `htax_print_inline_style()` as `#htax-icon-border-radius-inline-css`
 
 **Icon / pill rendering:**
 - `htax_get_the_archive_icon( string $size, array $attr )` - Get current term archive icon as responsive `<img>` with srcset; empty string on non-term archives or missing icon
 - `htax_the_archive_icon( string $size, array $attr )` - Echo wrapper for `htax_get_the_archive_icon()`
-- `htax_get_term_icon_url( WP_Term|int $term, string $size )` - Get term icon URL (accepts WP_Term object or term ID)
-- `htax_get_term_icon_html( WP_Term|int $term, string $size, array $attr )` - Get term icon HTML (accepts WP_Term object or term ID)
-- `htax_get_icon_display_for_taxonomy( string $taxonomy )` - Get icon display setting for taxonomy
+- `htax_get_term_icon( WP_Term|int $term ): ?array` - The one icon reader: attachment ID plus URL, width and height at the taxonomy's small, medium and large sizes; null without an icon or where the Term Icons feature is off. Every icon display, REST's `htax_icon` field and the computed `htax_icon_url*` term meta read icons through it
+- `htax_get_term_icon_url( WP_Term|int $term, string $size )` - Term icon URL at `small`, `medium` or `large`
+- `htax_prime_term_icons( WP_Term[]|int[] $terms ): void` - Load the icon meta and attachments (posts and meta) of many terms at once before rendering their icons one by one
+- `htax_get_term_icon_html( WP_Term|int $term, string $size, array $attr )` - Term icon `<img>`; `class` replaces the default `htax-term-icon`
+- `htax_get_icon_display( string $taxonomy, string $override = '' ): string` - How a display shows icons: its own setting, else the taxonomy's Icon Display setting; `never` where the Term Icons feature is off
+- `htax_get_term_icon_display_html( WP_Term $term, string $display, string $size, array $attr ): string` - The icon, or with `always` a placeholder in the term's color, or nothing; used by pills, the search widget checklist and term display markers
+- `htax_get_term_marker_html( WP_Term $term, string $marker ): string` - The marker before a term's name in term displays: an icon mode (as above), `never`, `emoji` (`htax_get_default_term_emoji()`), or any other text
+- `htax_is_icon_marker( string $marker ): bool` - Whether a `show_icons` value asks for icons
+- `htax_get_default_term_emoji( string $taxonomy ): string` - 📁 for hierarchical taxonomies and Term Groups, 🏷️ for flat ones
 - `htax_get_term_pill( WP_Term $term, array $args )` - Get term as a styled pill with optional icon
 - `htax_the_term_pills( int $post_id, string $taxonomy, array $args )` - Display all post terms as styled pills
 - `htax_add_icon_to_term_link( string $term_link, WP_Term $term, string $show_icons, bool $is_hidden )` - Transform existing term link into pill
@@ -625,13 +715,13 @@ Lets other plugins supply their own term-to-post strengths alongside the built-i
 - `HyperTaxonomy_Term_Icons::get_size_name( $taxonomy, $size_type = 'small' )` - Get taxonomy-specific size name for a given size type
 - `HyperTaxonomy_Term_Icons::get_icon_dimensions( $taxonomy, $size_type = 'small' )` - Get icon dimensions for a taxonomy
 - `HyperTaxonomy_Term_Icons::get_palette_size()` - Number of colors in the placeholder palette.
-- `HyperTaxonomy_Term_Icons::are_icons_enabled( $taxonomy = '' )`
-- `HyperTaxonomy_Term_Icons->get_batch_term_icon_data( $term_ids, $size = 'htax-icon-small', $taxonomy = '' )` - Get icon data for multiple terms in a single query with caching
-- `HyperTaxonomy_Term_Icons->clear_icon_cache( $term_id )` - Clear icon cache when icon is updated or deleted
+- `HyperTaxonomy_Term_Icons::uploads_allowed( string $taxonomy ): bool` - Whether the term edit screen lets users upload, replace or remove the taxonomy's icons (Term Icons feature on and Icon Uploads checked)
 - `HyperTaxonomy_Term_Icons->regenerate_thumbnail_sizes( string $taxonomy )` - Regenerate small and medium thumbnail sizes for all icons in a taxonomy.
-- `HyperTaxonomy_Term_Icons->get_term_icon_data( $term_id, $size = 'htax-icon-small', $include_placeholder = false, $taxonomy = '' )` - Get term icon data
 - `HyperTaxonomy_Term_Icons::get_color_for_slug( $slug )` - Return the placeholder hex color for a term slug.
-- `HyperTaxonomy_Term_Icons->htax_cleanup_term_icon( $term_id, $tt_id, $taxonomy )` - Cleanup icon when term is deleted
+- `HyperTaxonomy_Term_Icons::remove_icon( int $term_id ): bool` - Unassign a term's icon and delete its image unless another term or site content uses it; used by term deletion, the Remove Icon bulk action and Delete All Icons
+- `HyperTaxonomy_Term_Icons->cleanup_deleted_term_icon( $term_id )` - `pre_delete_term` handler: `remove_icon()` for the term being deleted
+- `HyperTaxonomy_Term_Icons::is_attachment_used_by_content( int $attachment_id ): bool` - Whether a post uses the image (featured image; `wp-image-{id}` class, file URL or `[gallery]` shortcode in post content; revisions excluded), or it is the site icon or custom logo. Filtered by `htax_icon_attachment_in_use`. Checked before an icon's file is deleted or renamed
+- `HyperTaxonomy_Term_Icons::delete_icon_attachment_if_unused( int $attachment_id, int $term_id ): bool` - Delete an icon's file unless another term's icon or site content uses it (kept, too, if the term lookup fails). Called by `remove_icon()`
 
 **`includes/core/frontend.php`**
 
@@ -667,7 +757,7 @@ Lets other plugins supply their own term-to-post strengths alongside the built-i
 
 ### Native Block Extensions (includes/core/native-blocks.php)
 
-Every function in this file is a hook callback; see [Feature Internals → Native Block Group Filter](feature-internals.html#native-block-group-filter).
+The hook callbacks share `htax_add_group_filter( array $vars, $groups ): array`, which adds a Term Group filter to WP_Query arguments; see [Feature Internals&nbsp;→ Native Block Group Filter](feature-internals.html#native-block-group-filter).
 
 ## REST & Integrations
 
@@ -677,13 +767,14 @@ Every function in this file is a hook callback; see [Feature Internals → Nativ
 
 **Field builders:**
 - `htax_rest_build_icon_data( WP_Term $term )` - Build `htax_icon` REST field value (null when no icon set)
+- `htax_rest_build_relationships_data( WP_Term $term, bool $include_inclusion_based = false ): array` - A term's effective outbound custom relationships (`relationship_type`, `target_term_id`, `target_slug`, `target_taxonomy`), leaving out built-in and private types, inclusion-based types unless asked for, hidden related terms and terms of taxonomies that are not publicly viewable. Builds both the `htax_relationships` field and the `GET htax/v1/term/{id}/relationships` response
 - `ATCF_REST_API::format_term_locations( int $term_id )` - **Owned by As the Crow Flies.** Returns `htax_locations` REST field value for a term: Schema.org Place array, or null when no locations. Caches per term_id for request lifetime. HyperTaxonomy calls this with a `method_exists` guard; it uses `ATCF_Locations::get_by_term_id()` internally so no taxonomy parameter is needed.
 
 **Term endpoint filters & registration:**
 - `htax_filter_rest_prepare_term()` - Block hidden terms with 404 (always enforced); inject sparse `htax_*` fields when data exists. Enrichment fields are also skipped when `_locale=user` is present in the request — `wp.apiFetch` always adds this param so the block editor never receives the enrichment fields (it reads HyperTaxonomy display data from PHP-localized `htaxTermMeta` instead); external REST clients, which do not send `_locale=user`, receive full enrichment. Hidden-term 404 enforcement fires unconditionally regardless of `_locale=user`.
 
 **Posts endpoint extensions:**
-- `htax_term_peers` field — registered by TermConnect (when active) on post REST responses. Returns peer connection data for all terms on returned posts. See [TermConnect's REST API](https://hypertaxonomy.org/termconnect/developer-reference/rest-api.html#post-endpoints).
+- `tconn_term_peers` field — registered by TermConnect (when active) on post REST responses. Returns peer connection data for all terms on returned posts. See [TermConnect's REST API](https://hypertaxonomy.org/termconnect/developer-reference/rest-api.html#post-endpoints).
 
 **Relationship type endpoints (includes/core/relationship-types-rest.php):**
 
@@ -701,7 +792,7 @@ Every function in this file is a hook callback; see [Feature Internals → Nativ
 
 **`includes/integrations/class-atcf-integration.php`**
 
-- `HyperTaxonomy_ATCF_Integration::register_distance_shortcode()` - Register [ht_distance_field] shortcode for use in search widget forms.
+- `HyperTaxonomy_ATCF_Integration::register_distance_shortcode()` - Register [htax_distance_field] shortcode for use in search widget forms.
 - `HyperTaxonomy_ATCF_Integration::get_user_location()` - Return the visitor's current location, from As the Crow Flies' location chain (atcf_get_visitor_location()): browser coordinates sent with the request (_atcf_lat / _atcf_lng — the search scripts ask the browser for them when a query uses near:me), CDN location headers, IP geolocation, then the site's fallback location.
 - `HyperTaxonomy_ATCF_Integration::get_in_range_term_ids( array $ref_points, float $radius_km, string $taxonomy = '' )` - Return term IDs whose As the Crow Flies locations are within $radius_km of any reference point.
 
@@ -710,11 +801,12 @@ Every function in this file is a hook callback; see [Feature Internals → Nativ
 ### Admin Pages
 
 - **Terms menu** (`includes/admin/admin-menu.php`) - `htax_register_admin_menu()` adds the top-level menu, which opens Term Groups; `htax_sort_terms_submenu()` keeps its submenus in order
-- **Term Groups** (`includes/admin/group-admin.php`) - The native term screens for the `group` taxonomy, extended with the fields listed under [Group Admin](#group-admin-includesadmingroup-adminphp) below
+- **Term Groups** (`includes/admin/group-admin.php`) - The native term screens for the `htax_group` taxonomy, extended with the fields listed under [Group Admin](#group-admin-includesadmingroup-adminphp) below
 - **Term Relationship Types** (`includes/admin/relationship-types-admin.php`) - `htax_render_term_relationships_page()`
-- **Merge Terms** (`includes/admin/merge-terms.php`) - `htax_render_merge_terms_page()`, a form over `htax_merge_terms()`
-- **Synonyms** (`includes/admin/synonyms.php`) - `htax_add_synonyms_page()` (on `admin_menu` priority 12, with Screen Options for rows per page) and `htax_render_synonyms_page()`, a `HyperTaxonomy_Synonyms_Table` list table. `htax_get_synonym_rows()` builds every ordered pair from the cached ID sets only (`htax_load_synonym_term_ids()`, and `htax_load_included_term_ids()` for the "Archives differ" lists, kept as IDs); `htax_add_synonym_paths( array $rows )` adds the inclusion paths, for every row only when an inclusion type or relationship type filter is set, otherwise for the shown page only. Helpers: `htax_get_synonym_candidate_ids( string $taxonomy ): int[]` (terms that can have a synonym: they include something — sources of inclusion rows, members of container groups and their parent groups — and are included by something — targets of inclusion rows, members of included groups and their subgroups; only these have their caches loaded), `htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array` (every way one term includes another: kind `direct` / `group` / `container_group`, relationship type slug, the group, and for group paths the `chain` of groups between the included group and the member's group; memberships from `htax_get_term_group_ids()`), `htax_group_chain_up( int $from, int $to ): array` (the groups from one group up to an ancestor, inclusive), `htax_render_inclusion_path_compact( array $path ): string` (the Inclusion paths column's line: `→` direct, `⇢` custom type, `⇒ Group › Subgroup` group inclusion, `⇐ Subgroup ‹ Group` container group), `htax_describe_inclusion_path()` (the same path in words, used as the line's hover text), and `htax_prime_all_group_terms()` (every group in one query, once per request). The shown page's "Archives differ" names load in one query, and hidden markers come from `htax_get_all_hidden_term_ids()`; with warm caches a page of 20 rows runs about 11 queries. The Actions column lists **⧉ Merge** (shown only with `manage_options`), which links to Merge Terms with `taxonomy`, `source` and `target` query arguments that the Merge Terms page reads to pre-fill its form, and **✎** links to the term edit screen sections holding each path, by anchor: `#htax-included`, `#htax-containers`, `#htax-term-groups` or `#htax-rel-{slug}` (opened by `openSectionFromHash()` in `htax-term-edit.js`). **⇄ reverse** links to the row with the two terms swapped (row ids `htax-syn-{term}-{synonym}`), on whichever page it falls.
-- **Convert Terms** (`includes/admin/convert-terms.php`) - `htax_render_convert_terms_page()`, a form over `htax_convert_terms_batch()`, with `htax_ajax_get_terms_for_conversion()` loading the term checklist
+- **Merge Terms** (`includes/admin/merge-terms.php`) - `htax_render_merge_terms_page()`, a form over `htax_merge_terms()`, with `htax_ajax_merge_terms_check()` as its check step (filter `htax_merge_terms_check`)
+- **Check step** (`includes/admin/operation-check.php`) - Shared by Merge Terms and Convert Terms: `htax_enqueue_operation_check( $action, $submit_name, $after )` loads `htax-operation-check.js` after the page's own form script; `htax_render_operation_check_step()` prints the step's container; `htax_shape_operation_options()` reads the submitted choices (`htax_operation_options[section][field]`, slugs only); `htax_send_operation_check()` returns a check's sections; `htax_render_operation_messages()` prints plugins' messages after the operation. The script sends the whole form to the page's check action and submits it as is when no section comes back
+- **Synonyms** (`includes/admin/synonyms.php`) - `htax_add_synonyms_page()` (on `admin_menu` priority 12, with Screen Options for rows per page) and `htax_render_synonyms_page()`, a `HyperTaxonomy_Synonyms_Table` list table. `htax_get_synonym_rows()` builds every ordered pair from the cached ID sets only (`htax_load_synonym_term_ids()`, and `htax_load_included_term_ids()` for the "Archives differ" lists, kept as IDs); `htax_add_synonym_paths( array $rows )` adds the inclusion paths, for every row only when an inclusion type or relationship type filter is set, otherwise for the shown page only. Helpers: `htax_get_synonym_candidate_ids( string $taxonomy ): int[]` (terms that can have a synonym: they include something — sources of inclusion rows, members of container groups and their parent groups — and are included by something — targets of inclusion rows, members of included groups and their subgroups; only these have their caches loaded), `htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array` (every way one term includes another: kind `direct` / `group` / `container_group`, relationship type slug, the group, and for group paths the `chain` of groups between the included group and the member's group; memberships from `htax_get_term_group_ids()`), `htax_group_chain_up( int $from, int $to ): array` (the groups from one group up to an ancestor, inclusive), `htax_render_inclusion_path_compact( array $path ): string` (the Inclusion paths column's line: `→` direct, `⇢` custom type, `⇒ Group › Subgroup` group inclusion, `⇐ Subgroup ‹ Group` container group), `htax_describe_inclusion_path()` (the same path in words, used as the line's hover text), and `htax_prime_all_group_terms()` (every group in one query, once per request). The shown page's "Archives differ" names load in one query, and hidden markers come from `htax_get_all_hidden_term_ids()`; with warm caches a page of 20 rows runs about 11 queries. The Actions column lists **⧉&nbsp;Merge** (shown only when `htax_user_can_restructure_taxonomy()` and `htax_user_can_change_terms()` allow merging the term into the synonym), which links to Merge Terms with `taxonomy`, `source` and `target` query arguments that the Merge Terms page reads to pre-fill its form, and **✎** links to the term edit screen sections holding each path, by anchor: `#htax-included`, `#htax-containers`, `#htax-term-groups` or `#htax-rel-{slug}` (opened by `openSectionFromHash()` in `htax-term-edit.js`). **⇄&nbsp;reverse** links to the row with the two terms swapped (row ids `htax-syn-{term}-{synonym}`), on whichever page it falls.
+- **Convert Terms** (`includes/admin/convert-terms.php`) - `htax_render_convert_terms_page()`, a form over `htax_convert_terms_batch()`, with `htax_ajax_get_terms_for_conversion()` loading the term checklist and `htax_ajax_convert_terms_check()` as its check step (filter `htax_convert_terms_check`)
 - **Settings** (`includes/admin/settings.php`) - `HyperTaxonomy_Settings`, with Features, Display, Icons, Search, Cache, Export / Import, and Advanced tabs
 
 ### Term Edit & Bulk Actions
@@ -725,7 +817,7 @@ Every function in this file is a hook callback; see [Feature Internals → Nativ
 
 **`admin/js/htax-term-edit.js` — unsaved changes guard:** On DOM-ready, captures `$('#edittag').serialize()` as the baseline form state. A `beforeunload` listener compares the current serialized state to the baseline and fires the browser's native "Leave site?" dialog (via `e.preventDefault()` + non-empty `e.returnValue`) if they differ. The listener removes itself on `form#edittag submit` so the warning is suppressed when the user intentionally clicks Save. The baseline is also reset on `htax:saved` (AJAX save, no page reload). The comparison covers all standard inputs plus the group-checklist checkboxes (`name="htax_groups[]"`) which are part of `#edittag` even when the floating dropdown is visually detached.
 
-- **Hide indirect relationships toggle:** Eye-icon `<button class="htax-via-header-btn htax-via-section-toggle">` rendered in the Term Relationships `<th>` header when any indirect pills exist for the current term. Clicking it toggles class `.htax-via-hidden` on `.htax-inclusions-field` via JS; CSS hides all `.htax-indirect` pills when that class is present. The state is one per-user choice for every term, kept in the `core/preferences` store under scope `htax/term-edit`, key `hideIndirectRelationships` (so `htax-term-edit-js` depends on `wp-data` and `wp-preferences`); on load the script also removes the per-term `localStorage` keys (`htax-via-hidden-section-{termId}`) that older builds wrote.
+- **Hide indirect relationships toggle:** Eye-icon `<button class="htax-via-header-btn htax-via-section-toggle">` rendered in the Term Relationships `<th>` header when any indirect pills exist for the current term. Clicking it toggles class `.htax-via-hidden` on `.htax-inclusions-field` via JS; CSS hides all `.htax-indirect` pills when that class is present. The state is one per-user choice for every term, kept in the `core/preferences` store under scope `htax/term-edit`, key `hideIndirectRelationships` (so `htax-term-edit-js` depends on `wp-data` and `wp-preferences`).
 
 **Term Edit Locking (includes/admin/term-edit-lock.php)**
 
@@ -741,6 +833,8 @@ Prevents concurrent editing of the same term or relationship type by multiple ad
 
 **Heartbeat flow:** The client (`admin/js/htax-term-edit-lock.js`) sends `htax_term_lock_refresh` or `htax_rt_lock_refresh` on each heartbeat tick. The server handler (`htax_heartbeat_refresh_lock`) verifies the nonce, then either refreshes the lock timestamp (returns `lock_refreshed: true`) or signals displacement (returns `lock_error: true` with the new holder's name and avatar URL). On displacement the JS hides the editing section, populates the `#htax-lock-message-taken` section, and shows the dialog.
 
+**Release flow:** On `pagehide`, while the page still holds the lock, the JS sends a beacon to `htax_ajax_release_edit_lock()` (`wp_ajax_htax_release_edit_lock`, the per-item nonce, `term_id` or `slug`). The handler deletes the lock only when the current user holds it, so a lock someone took over stays. Saving the term releases it too, and the screen it returns to takes it again.
+
 **Dialog HTML:** Always rendered in `admin_footer` via `htax_render_lock_dialog()` using WordPress's standard `.notification-dialog-wrap` CSS classes. Contains two sections: `#htax-lock-message-editing` (shown at page load when another user holds the lock) and `#htax-lock-message-taken` (always hidden at load, shown by JS on heartbeat displacement). When the current user holds the lock the entire dialog is hidden at page load.
 
 ### Group Admin (includes/admin/group-admin.php)
@@ -748,7 +842,7 @@ Prevents concurrent editing of the same term or relationship type by multiple ad
 Group admin hooks to `edited_group` (and `group_edit_form_fields`) to manage four relationship sets visible from the group's edit screen. Three of them (Group Members, Container For and Included By) share one renderer and one saver, configured by `htax_get_group_screen_fields()`:
 
 - `htax_get_group_screen_fields(): array` - Settings of the three fields, keyed by POST field name: row type (`member_of` or `includes`), direction, taxonomy feature (`group_assignment` for members, `term_relationships` for the inclusion fields), labels and error notice
-- `htax_get_group_screen_taxonomies( string $feature ): array` - Taxonomies a field shows: public, not `group`, with the feature, and enabled for the inclusion fields
+- `htax_get_group_screen_taxonomies( string $feature ): array` - Taxonomies a field shows: public, not `htax_group`, with the feature, and enabled for the inclusion fields
 - `htax_get_group_locked_taxonomies( int $group_id, array $taxonomies ): array` - Taxonomies whose membership in a Tag-Groups-mapped group Tag Groups owns; shown read-only and kept unchanged on save
 - `htax_add_group_screen_fields( $term )` - Renders the three fields (`group_edit_form_fields`, priority 16)
 - `htax_save_group_screen_fields( $term_id )` - Saves them (`edited_group`). Submitted terms are kept only if their real taxonomy is editable in that field; current rows of taxonomies the field doesn't show or can't edit are carried forward, so a save never deletes rows the screen didn't display. `htax_replace_group_screen_rows()` replaces the group's rows of one type in a transaction and rolls back with an error notice if a write fails. After the commit the raw caches of the changed rows are cleared, and `htax_fire_group_changes_per_term()` fires the term-level hook (`htax_term_groups_changed`, `htax_container_groups_changed` or `htax_included_groups_changed`) once per changed term with that term's group list after and before the save, so the search index and caches update as they do for a term-screen save
@@ -774,22 +868,25 @@ Loaded unconditionally (outside `is_admin()`) so the REST field is available dur
   Badge rendering (via `admin/js/htax-post-edit.js` and `admin/css/htax-post-edit.css`): Classic Editor injects badge `<span>` elements before term labels; Gutenberg token pills receive badge groups prepended into `token-text`, while hierarchical checklist rows receive badge groups injected between the checkbox and label. Deduplication uses a `data-htax-badges` signature attribute — the DOM is only touched when counts or state change. Badge groups display:
   - **Includes badge**: `⇉ [N]` (rightward-double-arrow symbol with count) in light blue (`#ddeeff` bg, `#7ab8e8` border, `#003366` text)
   - **Container badge**: `⇇ [N]` (leftward-double-arrow symbol with count) in light green (`#eef7ef` bg, `#a5d6a7` border, `#2e7d32` text)
-  - **Redirect indicator**: Term names receive italic styling, plus a `↪` hook symbol (U+21AA) appended to the name via `.redirect-indicator` span; tooltip shows redirect target name
+  - **Redirect indicator**: Term names receive italic styling, plus a `↪` hook symbol (U+21AA) appended to the name via `.htax-redirect-arrow` span; tooltip shows redirect target name
   - **Hidden indicator**: Terms marked hidden receive reduced opacity (45%) via `data-htax-hidden="1"` attribute selector
   Entries come from `htax_get_editor_term_badges()` (`includes/core/post-editor-rest.php`), which also builds the `htax/v1/term-meta` response, so both carry the same keys. `htaxPostEditL10n` carries the translated badge and pin tooltips.
   **Autocomplete subscriber** (Gutenberg, flat taxonomies only): `wp.data.subscribe` watches the Redux store for term IDs newly added via the Gutenberg tag autocomplete mid-session (i.e. IDs not present in `htaxTermMeta` at page load). When a new ID is detected, it calls `GET /wp-json/htax/v1/term-meta` to fetch badge metadata and merges the result into `htaxTermMeta` for subsequent badge rendering passes. Terms with no HyperTaxonomy flags are merged when the taxonomy has `customize_archives` enabled (so newly-added plain tags still get sticky pins).
   **Sticky for Terms panel**: `useEffect` auto-removes terms from the `htax_sticky_terms` post attribute whenever they are unassigned from the post. Checkboxes for newly-added (unsaved) terms are disabled with the helper text "Save the post first to enable sticky for this term." Redirect terms are excluded from sticky options entirely (their archives redirect away, so stickying has no visible effect).
-- `htax_remove_new_tags_from_post_request()` - With the "prevent tag creation" setting on, remove tags that don't exist yet from Classic Editor saves (`admin_init`). WordPress stops assigning a post's tags at the first one it can't create, so refusing the new tag at insertion would discard the whole tag change.
+- `htax_remove_new_tags_from_post_request()` - With the "prevent tag creation" setting on, remove tags that don't exist yet from Classic Editor saves (`admin_init`). WordPress stops assigning a post's tags at the first one it can't create, so refusing the new tag at insertion would discard the whole tag change. Acts only when the request carries the post's own update nonce (`update-post_{id}`) and the user can edit the post; tag names are sanitized with `sanitize_text_field()`.
 
 **Post Editor REST (includes/core/post-editor-rest.php)**
 - `htax_editor_badge_features( string $taxonomy ): array` - The taxonomy's `relationships`, `redirects`, `visibility` and `sticky` (archive customization) feature flags, which decide what its badges show
 - `htax_get_editor_term_badges( array $terms, string $taxonomy ): array` - Badge entries keyed by term ID, for `htaxTermMeta` and `htax/v1/term-meta`; terms with nothing to show are left out unless the taxonomy supports sticky pins
+- `htax_rest_suggested_tags( WP_REST_Request $request )` - `htax/v1/suggested-tags` callback: terms not assigned to the post, ranked by whole-word, case-insensitive matches of their names in the title, then the excerpt, then the body, after the ignore words are removed; empty when Content-Based Tag Suggestions is off
+- `htax_whole_word_pattern( string $phrase ): string` - Case-insensitive Unicode pattern matching the phrase as whole words (no letter or digit of any script on either side)
 
 **List Table (includes/admin/tables.php)**
-- `htax_add_sticky_indicators()` - Add sticky indicators to term columns in post list
+- `htax_term_list_body_class( $classes )` - `admin_body_class` filter: adds `htax-term-list` on term list screens of HyperTaxonomy-enabled taxonomies, the screens `htax-tables.css` loads on. The stylesheet scopes its rules for core list-table columns and the add-term form with `:where(.htax-term-list)`, which adds no specificity, so they apply with the same weight as unscoped rules
+- `htax_add_sticky_indicators()` - Add a pin icon after each term the post is pinned to in the Posts list's taxonomy columns (`post_column_taxonomy_links`)
 
 **Term Filters (includes/admin/term-filters.php)**
-- `htax_is_term_list_request(): bool` - Returns true when the current request is an admin term list screen or its AJAX counterpart (Quick Edit). Used to gate `get_terms_args` filters that should only apply on list screens, not on dropdowns or autocomplete queries.
+- `htax_is_term_list_request( array $args ): bool` - Whether a term query is one of the admin term list table's own (rows or pagination count) on a taxonomy's term list screen, judged from `get_current_screen()` rather than the request URL. The term list filters and sorting use it to leave the screen's other term queries, such as the Parent dropdown, alone.
 
 **Export (export-hypertaxonomy.php):**
 - `htax_generate_export_data( $taxonomies, $include_term_posts )` - Generate JSON export data
@@ -800,9 +897,10 @@ Loaded unconditionally (outside `is_admin()`) so the REST field is available dur
 - `htax_download_export( $taxonomies, $include_term_posts )` - Trigger JSON file download
 
 **Import (import-hypertaxonomy.php):**
+- `htax_sanitize_import_string( string $value, string $key ): string` - String sanitizer for submitted import data, passed to `htax_decode_json_request()`: `wp_kses_post()` for term descriptions (which may contain HTML), `sanitize_text_field()` for everything else
 - `htax_validate_import_data( $data )` - Validate JSON structure and version
 - `htax_preview_import( $data )` - Analyze import file and return preview summary
-- `htax_process_import_with_output( $data, $options )` - Runs the import with HTML progress output, through `htax_process_import()`: core import logic: terms, then a second pass for parents listed after their children (ignored on flat taxonomies), custom relationship types, relationships (redirects through `htax_set_redirect()`, group memberships through `htax_set_term_groups()`, added to existing ones; other types by direct insert), post assignments
+- `htax_process_import_with_output( $data, $options )` - Runs the import with HTML progress output, through `htax_process_import()`: core import logic: terms, then a second pass for parents listed after their children (ignored on flat taxonomies), custom relationship types, relationships (redirects through `htax_set_redirect()`, group memberships through `htax_set_term_groups()`, added to existing ones; other types through `htax_add_term_relationship()`, so a row that breaks its type's rules is reported and skipped), post assignments
 
 **Tag Groups Migration (import-tag-groups-handler.php):** Tag Groups was rebranded "PublishPress Tag Groups" in October 2026 — the database format below is unchanged under either name.
 - `htax_orphan_deleted_tag_groups( array $current_tg_group_ids ): array` - Strips the mapping meta (never deletes the HyperTaxonomy term) for any previously-mapped group no longer in Tag Groups' current `term_groups` option.
@@ -816,18 +914,18 @@ Loaded unconditionally (outside `is_admin()`) so the REST field is available dur
   - Converts to HyperTaxonomy Term Groups
 
 **Integration mode (import-tag-groups-handler.php):**
-- `htax_tag_groups_integration_mode(): string` - The `htax_tag_groups_integration_mode` option (`'independent'` or `'locked'`; default `'independent'`), validated against the known set. `'independent'` disables every lock below regardless of what data Tag Groups has written; `'locked'` locks them between manual migration runs. Set from Settings → HyperTaxonomy → Export / Import → Sync via the `htax_save_tag_groups_sync_settings` AJAX action (ajax.php), which saves the mode, the continuous-sync checkbox, and removal handling (`htax_tag_groups_sync_mode`) together. Enabling continuous sync reports `needs_resync: true` so the UI can run one full resync first via the Migrate subtab (`resync=1`).
+- `htax_tag_groups_integration_mode(): string` - The `htax_tag_groups_integration_mode` option (`'independent'` or `'locked'`; default `'independent'`), validated against the known set. `'independent'` disables every lock below regardless of what data Tag Groups has written; `'locked'` locks them between manual migration runs. Set from Settings&nbsp;→ HyperTaxonomy&nbsp;→ Export / Import&nbsp;→ Sync via the `htax_save_tag_groups_sync_settings` AJAX action (ajax.php), which saves the mode, the continuous-sync checkbox, and removal handling (`htax_tag_groups_sync_mode`) together. Enabling continuous sync reports `needs_resync: true` so the UI can run one full resync first via the Migrate subtab (`resync=1`).
 
-**Re-run overwrite protection (import-tag-groups-handler.php, loaded unconditionally in admin — not just from the importer's own AJAX requests, since `htax_save_term_groups()`/`htax_save_group_screen_fields()` need these on every term/group save):**
+**Re-run overwrite protection (import-tag-groups-handler.php, loaded on every request: `htax_save_term_groups()`/`htax_save_group_screen_fields()` need these on every term/group save, and the name lock must also cover REST and WP-CLI renames):**
 - `htax_tag_groups_taxonomy_is_managed( string $taxonomy ): bool` - Whether Tag Groups has actually written `_cm_term_group_array` termmeta for a taxonomy, read directly rather than via any Tag Groups setting — the gate for every lock below. Returns `false` unconditionally when integration mode is `'independent'`. Per-request cached.
 - `htax_save_term_groups( int $term_id )` (term-edit.php) - Re-merges in the Tag-Groups-mapped subset of the term's existing group IDs over whatever was submitted, for any taxonomy `htax_tag_groups_taxonomy_is_managed()` is true for. Covers the term's own edit screen and Quick Edit's "Term Groups" checklist, which reuses this handler.
 - `htax_tag_groups_native_field_promoted(): bool` - Whether Tag Groups' own native per-term field should take the always-visible spot HyperTaxonomy's Term Groups selector normally occupies on the term edit/add screens, moving that selector (now read-only) into the "More options" collapsible instead. True only when Locked mode is selected and Tag Groups is currently active. Read by `htax_add_edit_form_collapsible_start()` / `htax_add_form_collapsible_start()` (emitted as `data-promote-native-groups` for the JS reorder in htax-term-edit.js / htax-tables.js) and by the `{taxonomy}_*_form_fields` registration in `includes/hooks/actions.php` (controls whether `htax_add_term_groups_field()` is hooked at priority 8, always visible, or priority 16, inside the collapsible between Redirect and Term Relationships).
 - `htax_find_ht_group_by_tag_groups_id( int $tg_group_id ): ?int` - Read-only companion to `htax_resolve_or_create_tag_group()` (which calls this internally for its own ID-match step) — looks up the HyperTaxonomy group mapped to a Tag Groups ID on this site without creating anything. Used by the live-sync membership handler, which only ever sees IDs Tag Groups itself reports as already existing.
 
-**Live sync (tag-groups-live-sync.php, loaded unconditionally in admin alongside import-tag-groups-handler.php; registers nothing unless `htax_tag_groups_live_sync_active()` is true):**
+**Live sync (tag-groups-live-sync.php, loaded on every request alongside import-tag-groups-handler.php, so Tag Groups changes made outside wp-admin sync too; registers nothing unless `htax_tag_groups_live_sync_active()` is true):**
 - `htax_tag_groups_live_sync_enabled(): bool` (import-tag-groups-handler.php) - The `htax_tag_groups_live_sync` option is on and the integration mode is `'locked'`. It is cleared whenever the mode is saved as `'independent'`.
 - Three Tag Groups hooks (Free v3.0.0 / Pro v2.0.9), registered only when the above is true:
-  - `term_group_saved` (no args) → `htax_tag_groups_live_sync_on_group_saved()` - thin wrapper calling `htax_import_tag_groups_create_groups()` directly; that function already does this hook's whole job (resolve/create/rename, one-time hierarchy seed, orphan detection).
+  - `term_group_saved` (no args)&nbsp;→ `htax_tag_groups_live_sync_on_group_saved()` - thin wrapper calling `htax_import_tag_groups_create_groups()` directly; that function already does this hook's whole job (resolve/create/rename, one-time hierarchy seed, orphan detection).
   - `tag_groups_term_group_deleted( int $group_id )` → `htax_tag_groups_live_sync_on_group_deleted()` - calls `htax_orphan_deleted_tag_groups()` against Tag Groups' current `term_groups` option.
   - `tag_groups_groups_of_term_saved( array $term_groups, int $term_id )` → `htax_tag_groups_live_sync_on_term_groups_saved()` - maps Tag Groups' IDs to HyperTaxonomy IDs via `htax_find_ht_group_by_tag_groups_id()` (skipping any not yet mapped) and calls `htax_apply_tag_groups_term_assignment()`, same as the periodic batch importer does per term.
 

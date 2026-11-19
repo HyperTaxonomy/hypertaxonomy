@@ -39,7 +39,7 @@ add_action( 'rest_api_init', 'htax_register_relationship_type_rest_routes' );
  * @since 1.0.0
  */
 function htax_register_relationship_type_rest_routes(): void {
-    if ( empty( htax_get_setting( 'rest_peer_sync_enabled', true ) ) ) {
+    if ( empty( htax_get_setting( 'rest_peer_sync_enabled' ) ) ) {
         return;
     }
 
@@ -82,7 +82,7 @@ function htax_register_relationship_type_rest_routes(): void {
  * default; pass include_inclusion_based=1 to include them.
  *
  * @since 1.0.0
- * @param WP_REST_Request $request
+ * @param WP_REST_Request $request REST request.
  * @return WP_REST_Response
  */
 function htax_rest_get_relationship_types( WP_REST_Request $request ): WP_REST_Response {
@@ -133,7 +133,7 @@ function htax_rest_get_relationship_types( WP_REST_Request $request ): WP_REST_R
  * include them.
  *
  * @since 1.0.0
- * @param WP_REST_Request $request
+ * @param WP_REST_Request $request REST request.
  * @return WP_REST_Response|WP_Error
  */
 function htax_rest_get_term_relationships( WP_REST_Request $request ) {
@@ -146,43 +146,12 @@ function htax_rest_get_term_relationships( WP_REST_Request $request ) {
         return new WP_Error( 'htax_not_found', __( 'Term not found.', 'hypertaxonomy' ), array( 'status' => 404 ) );
     }
 
-    $include_inclusion_based = (bool) $request->get_param( 'include_inclusion_based' );
-
-    $custom_slugs = array_keys( array_filter(
-        htax_get_registered_relationship_types(),
-        static function( $def ) use ( $include_inclusion_based ) {
-            if ( ! empty( $def['is_core'] ) || ! empty( $def['is_private'] ) ) {
-                return false;
-            }
-            if ( ! $include_inclusion_based && 'includes' === ( $def['core_type'] ?? null ) ) {
-                return false;
-            }
-            return true;
-        }
-    ) );
-
-    $response_data = array();
-
-    foreach ( $custom_slugs as $type_slug ) {
-        $related_terms = htax_get_related_terms( $term_id, $type_slug );
-        if ( empty( $related_terms ) ) {
-            continue;
-        }
-
-        $by_id = array();
-        foreach ( $related_terms as $related ) {
-            $by_id[ $related->term_id ] = $related;
-        }
-        foreach ( htax_remove_hidden_term_ids( array_keys( $by_id ) ) as $related_id ) {
-            $related         = $by_id[ $related_id ];
-            $response_data[] = array(
-                'relationship_type' => $type_slug,
-                'target_term_id'    => $related->term_id,
-                'target_slug'       => $related->slug,
-                'target_taxonomy'   => $related->taxonomy,
-            );
-        }
+    // Public route: only terms of publicly viewable taxonomies, unless the caller can manage
+    // the taxonomy's terms.
+    $tax_obj = get_taxonomy( $term->taxonomy );
+    if ( ! $tax_obj || ( ! is_taxonomy_viewable( $tax_obj ) && ! current_user_can( $tax_obj->cap->manage_terms ) ) ) {
+        return new WP_Error( 'htax_not_found', __( 'Term not found.', 'hypertaxonomy' ), array( 'status' => 404 ) );
     }
 
-    return new WP_REST_Response( $response_data, 200 );
+    return new WP_REST_Response( htax_rest_build_relationships_data( $term, (bool) $request->get_param( 'include_inclusion_based' ) ), 200 );
 }

@@ -16,6 +16,7 @@
  *
  * For ht-term-groups pass `{ isTermGroups: true }`:
  *   edit: createEdit( metadata.name, DisplayPanel, { isTermGroups: true } )
+ *
  */
 
 import { __ } from '@wordpress/i18n';
@@ -32,7 +33,7 @@ import {
 } from '@wordpress/components';
 // FormTokenField kept for the Taxonomies field (isTermGroups); TermTokenField/GroupTokenField for term/group pickers.
 import ServerSideRender from '@wordpress/server-side-render';
-import { TermTokenField, GroupTokenField } from './components';
+import { TermTokenField, GroupTokenField, MarkerControl } from './components';
 import './editor.css';
 
 // ---------------------------------------------------------------------------
@@ -98,7 +99,7 @@ export function TermDisplayCommonControls( { attributes, setAttributes, headerHe
  * @param {boolean}  [opts.isTermGroups=false]
  *   When true, replaces the single-taxonomy SelectControl with a
  *   FormTokenField for multiple taxonomy slugs (the `taxonomies` attribute)
- *   and hides the include/exclude terms fields — ht_term_groups operates
+ *   and hides the include/exclude terms fields — htax_term_groups operates
  *   on groups rather than individual terms.
  */
 export function createEdit( blockName, DisplayPanel, opts = {} ) {
@@ -116,6 +117,7 @@ export function createEdit( blockName, DisplayPanel, opts = {} ) {
 			prepend,
 			append,
 			show_icons,
+			show_group_icons,
 		} = attributes;
 
 		const { allTaxonomies } = useSelect( ( select ) => ( {
@@ -207,6 +209,27 @@ export function createEdit( blockName, DisplayPanel, opts = {} ) {
 						setAttributes={ setAttributes }
 					/>
 
+					{ /* ── Marker ─────────────────────────────────────── */ }
+					<PanelBody
+						title={ __( 'Marker', 'hypertaxonomy' ) }
+						initialOpen={ false }
+					>
+						{ isTermGroups && (
+							<MarkerControl
+								label={ __( 'Group marker', 'hypertaxonomy' ) }
+								value={ show_group_icons }
+								emptyHelp={ __( 'Leave empty for 📁.', 'hypertaxonomy' ) }
+								onChange={ ( val ) => setAttributes( { show_group_icons: val } ) }
+							/>
+						) }
+						<MarkerControl
+							label={ __( 'Term marker', 'hypertaxonomy' ) }
+							value={ show_icons }
+							emptyHelp={ __( 'Leave empty for 🏷️ in flat taxonomies, such as tags, and 📁 in hierarchical ones, such as categories.', 'hypertaxonomy' ) }
+							onChange={ ( val ) => setAttributes( { show_icons: val } ) }
+						/>
+					</PanelBody>
+
 					{ /* ── Template ───────────────────────────────────── */ }
 					<PanelBody
 						title={ __( 'Template', 'hypertaxonomy' ) }
@@ -214,7 +237,7 @@ export function createEdit( blockName, DisplayPanel, opts = {} ) {
 					>
 						<TextControl
 							label={ __( 'Prepend', 'hypertaxonomy' ) }
-							help={ __( 'HTML/text before each term. Supports {icon}, {count}, {depth_level}, {is_redirect}, {target}.', 'hypertaxonomy' ) }
+							help={ __( 'HTML/text before each term. Supports {icon_src}, {count}, {depth_level}, {is_redirect}, {target}.', 'hypertaxonomy' ) }
 							value={ prepend || '' }
 							onChange={ ( val ) => setAttributes( { prepend: val } ) }
 							__next40pxDefaultSize
@@ -226,17 +249,6 @@ export function createEdit( blockName, DisplayPanel, opts = {} ) {
 							value={ append || '' }
 							onChange={ ( val ) => setAttributes( { append: val } ) }
 							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-						/>
-						<SelectControl
-							label={ __( 'Icon fallback', 'hypertaxonomy' ) }
-							help={ __( 'Controls {icon}: whether to show a colored square when no icon is uploaded for a term.', 'hypertaxonomy' ) }
-							value={ show_icons || 'when_available' }
-							options={ [
-								{ label: __( 'Empty when no icon', 'hypertaxonomy' ),  value: 'when_available' },
-								{ label: __( 'Colored placeholder', 'hypertaxonomy' ), value: 'always' },
-							] }
-							onChange={ ( val ) => setAttributes( { show_icons: val } ) }
 							__nextHasNoMarginBottom
 						/>
 					</PanelBody>

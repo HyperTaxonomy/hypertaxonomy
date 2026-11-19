@@ -33,10 +33,9 @@ jQuery(document).ready(function($) {
     // CUSTOM PILL TOOLTIP OVERLAY
     // ============================================================================
 
+    // Escape text for HTML content and quoted attributes (WordPress's underscore library).
     function htaxEscHtml(str) {
-        return String(str)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        return _.escape(String(str));
     }
 
     var $pillTooltip = $('<div class="htax-pill-tooltip" role="tooltip" aria-hidden="true"></div>').appendTo('body');
@@ -261,6 +260,8 @@ jQuery(document).ready(function($) {
         var action      = $container.data('action') || 'htax_search_terms';
 
         $input.autocomplete({
+            // Scopes the plugin's menu styles to its own autocompletes.
+            classes: { 'ui-autocomplete': 'htax-ac-menu' },
             source: function(req, resp) {
                 if (req.term.length < AUTOCOMPLETE_CONFIG.minSearchLength) { resp([]); return; }
                 $.ajax({
@@ -439,6 +440,8 @@ jQuery(document).ready(function($) {
 
         // Autocomplete: search terms, exclude all existing pills (both directions).
         $input.autocomplete({
+            // Scopes the plugin's menu styles to its own autocompletes.
+            classes: { 'ui-autocomplete': 'htax-ac-menu' },
             source: function(req, resp) {
                 if (req.term.length < AUTOCOMPLETE_CONFIG.minSearchLength) { resp([]); return; }
                 $.ajax({
@@ -517,6 +520,8 @@ jQuery(document).ready(function($) {
         // Read-only panels (e.g. on group edit screens) render the container without a search input.
         if ( $input.length ) {
             $input.autocomplete({
+                // Scopes the plugin's menu styles to its own autocompletes.
+                classes: { 'ui-autocomplete': 'htax-ac-menu' },
                 source: function(req, resp) {
                     if (req.term.length < AUTOCOMPLETE_CONFIG.minSearchLength) { resp([]); return; }
 
@@ -721,7 +726,6 @@ jQuery(document).ready(function($) {
 
         $pill.hide();
         var $indirectLabel = $container.find('.htax-section-indirect');
-        var $searchAnchor  = $container.find('.htax-merged-search');
         if (isDirect) {
             $indirectLabel.before($pill);
             $pill.fadeIn(200);
@@ -752,7 +756,6 @@ jQuery(document).ready(function($) {
 
     function refreshBadge($pill, forceTooltip) {
         var paths        = parseInt($pill.data('paths') || 1);
-        var isOverridden = !!parseInt($pill.data('overridden') || 0);
 
         // Badge: count indicator, only when multiple paths exist.
         $pill.find('.htax-badge').remove();
@@ -1100,7 +1103,7 @@ jQuery(document).ready(function($) {
     function toggleSynonymIcon($pill, isSynonym) {
         $pill.find('.htax-synonym-icon').remove();
         // A pill with a redirect indicator (↩/↪) has no active archive; synonym is meaningless.
-        if (isSynonym && !$pill.find('.redirect-indicator').length) {
+        if (isSynonym && !$pill.find('.htax-redirect-arrow').length) {
             var $btn = $pill.find('.htax-remove').first();
             var $icon = $('<span class="htax-synonym-icon dashicons dashicons-update" aria-label="' + htaxEscHtml(__('Synonym (bidirectional)', 'hypertaxonomy')) + '"></span>');
             if ($btn.length) {
@@ -1181,8 +1184,7 @@ jQuery(document).ready(function($) {
     // MAKE VISIBLE CASCADE PROMPT
     // ============================================================================
 
-    if (HTAX_Ajax.isHierarchical && HTAX_Ajax.visibilityNonce &&
-            HTAX_Ajax.isCurrentlyHidden && HTAX_Ajax.hiddenDescendantCount > 0) {
+    if (HTAX_Ajax.hiddenDependentCount > 0) {
 
         $('#edittag').on('submit.htaxmv', function(e) {
             var $form = $(this);
@@ -1195,9 +1197,9 @@ jQuery(document).ready(function($) {
             e.preventDefault();
             e.stopImmediatePropagation();
 
-            var count    = parseInt(HTAX_Ajax.hiddenDescendantCount, 10) || 0;
-            /* translators: %d: number of hidden descendant terms */
-            var descText = sprintf(_n('%d descendant term is also hidden. Make it visible too?', '%d descendant terms are also hidden. Make them visible too?', count, 'hypertaxonomy'), count);
+            var count    = parseInt(HTAX_Ajax.hiddenDependentCount, 10) || 0;
+            /* translators: %d: number of terms */
+            var descText = sprintf(_n('%d child term or redirect is also marked as hidden. Make it visible too?', '%d child terms and redirects are also marked as hidden. Make them visible too?', count, 'hypertaxonomy'), count);
 
             showTermEditMakeVisibleModal(descText, function(cascade) {
                 if (cascade) {
@@ -1221,7 +1223,7 @@ jQuery(document).ready(function($) {
                         '<div style="padding:20px;"><p style="margin-top:0;" id="htax-te-mv-body"></p></div>' +
                         '<div style="padding:12px 20px;border-top:1px solid #ddd;text-align:right;background:#f5f5f5;">' +
                             '<button type="button" class="button button-secondary htax-te-mv-no" style="margin-right:8px;">' + htaxEscHtml(__('No, this term only', 'hypertaxonomy')) + '</button>' +
-                            '<button type="button" class="button button-primary htax-te-mv-yes">' + htaxEscHtml(__('Yes, also make descendants visible', 'hypertaxonomy')) + '</button>' +
+                            '<button type="button" class="button button-primary htax-te-mv-yes">' + htaxEscHtml(__('Yes, make them visible too', 'hypertaxonomy')) + '</button>' +
                         '</div>' +
                     '</div>' +
                 '</div>'
@@ -1407,8 +1409,6 @@ jQuery(document).ready(function($) {
     }
 
     function syncGroupPillRemove( ddId, groupId ) {
-        var selector = '.htax-member-group-pill[data-id="' + groupId + '"], .htax-group-pill[data-id="' + groupId + '"]';
-
         if ( ddId === 'htax-member-grp-dd' ) {
             $( '.htax-member-pills-container' ).find( '.htax-member-group-pill[data-id="' + groupId + '"]' ).fadeOut( 150, function () { $( this ).remove(); } );
             return;
@@ -1450,6 +1450,8 @@ jQuery(document).ready(function($) {
         }
 
         $input.autocomplete({
+            // Scopes the plugin's menu styles to its own autocompletes.
+            classes: { 'ui-autocomplete': 'htax-ac-menu' },
             minLength: HTAX_Ajax.min_search_length || 2,
             source: function( request, response ) {
                 var tax = getTaxonomy();
@@ -1519,15 +1521,6 @@ jQuery(document).ready(function($) {
     var VIA_PREF_SCOPE = 'htax/term-edit';
     var VIA_PREF_KEY   = 'hideIndirectRelationships';
     var viaPrefs       = ( window.wp && wp.data && wp.preferences ) ? wp.preferences.store : null;
-
-    // Per-term choices from before this was a user preference: no longer read.
-    try {
-        Object.keys( localStorage ).forEach( function ( k ) {
-            if ( 0 === k.indexOf( 'htax-via-hidden-section-' ) ) {
-                localStorage.removeItem( k );
-            }
-        } );
-    } catch ( e ) {}
 
     $('.htax-via-section-toggle').each(function() {
         var $btn   = $(this);

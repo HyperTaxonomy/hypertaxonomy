@@ -55,6 +55,8 @@ function &htax_strength_model_registry(): array {
  * @param string $key  Model key: 1–64 chars of a-z, 0-9, '_', '.', ':', '-'.
  *                     Keys starting with 'htax_' are reserved.
  * @param array  $args {
+ *     Model definition.
+ *
  *     @type string $label       Name shown in Settings → Search.
  *     @type string $description Optional one-line description.
  * }
@@ -136,17 +138,17 @@ function htax_validate_strength_model_key( string $key ): bool {
  *
  * @param string $purpose What the strengths are used for: 'search' (PowerSearch,
  *                        search widget, htax_term_strengths REST field, WP-SKOS
- *                        document search) or 'related' ([ht_post_list],
- *                        [ht_related_posts], htax_get_local_post_scores(),
+ *                        document search) or 'related' ([htax_post_list],
+ *                        [htax_related_posts], htax_get_local_post_scores(),
  *                        htax_get_post_term_strengths()). Both currently use the
  *                        model selected in Settings → Search; callers pass the
  *                        purpose so they can be selected separately later.
  * @return string Model key; the built-in model when the selected one is unregistered.
  */
 function htax_get_strength_model( string $purpose = 'search' ): string {
-    $selected = (string) htax_get_setting( 'strength_model', '' );
+    $selected = (string) htax_get_setting( 'strength_model' );
 
-    if ( '' === $selected || ! isset( htax_get_strength_models()[ $selected ] ) ) {
+    if ( ! isset( htax_get_strength_models()[ $selected ] ) ) {
         return HTAX_DEFAULT_STRENGTH_MODEL;
     }
     return $selected;
@@ -162,8 +164,9 @@ function htax_get_strength_model( string $purpose = 'search' ): string {
  * @return string Condition with a leading ' AND ', safe to interpolate.
  */
 function htax_strength_model_sql( string $alias = '', string $purpose = 'search' ): string {
+    global $wpdb;
     $column = '' === $alias ? 'model' : $alias . '.model';
-    return " AND {$column} = '" . esc_sql( htax_get_strength_model( $purpose ) ) . "'";
+    return $wpdb->prepare( " AND {$column} = %s", htax_get_strength_model( $purpose ) );
 }
 
 /**
@@ -255,8 +258,8 @@ function htax_write_strength_rows( array $placeholders, array $values ): bool {
     $result = $wpdb->query( $wpdb->prepare(
         "INSERT INTO {$wpdb->prefix}htax_search_terms
          (post_id, term_id, source_term_id, taxonomy, relationship_type, model, is_hidden, strength)
-         VALUES " . implode( ', ', $placeholders ) . "
-         ON DUPLICATE KEY UPDATE strength = VALUES(strength), is_hidden = VALUES(is_hidden)",
+         VALUES " . implode( ', ', $placeholders ) . '
+         ON DUPLICATE KEY UPDATE strength = VALUES(strength), is_hidden = VALUES(is_hidden)',
         $values
     ) );
 
@@ -336,19 +339,21 @@ function htax_set_term_strengths( string $model, int $post_id, array $strengths 
         }
         $strength = (float) $strength;
         if ( is_nan( $strength ) || $strength < 0.0 || $strength > 1.0 ) {
-            return new WP_Error( 'htax_strength_out_of_range', __( 'Term strengths must be calibrated to the range 0–1.', 'hypertaxonomy' ), array( 'term_id' => $term_id, 'strength' => $strength ) );
+            return new WP_Error( 'htax_strength_out_of_range', __( 'Term strengths must be calibrated to the range 0–1.', 'hypertaxonomy' ), array(
+                'term_id' => $term_id,
+                'strength' => $strength,
+            ) );
         }
         $clean[ $term_id ] = $strength;
     }
 
     // Structure comes from the built-in model's rows, which always form the complete set.
-    $id_list = implode( ',', array_keys( $clean ) );
-    $rows    = $wpdb->get_results( $wpdb->prepare(
+    $source_ids = array_keys( $clean );
+    $rows       = $wpdb->get_results( $wpdb->prepare(
         "SELECT term_id, source_term_id, taxonomy, relationship_type, is_hidden
          FROM {$wpdb->prefix}htax_search_terms
-         WHERE post_id = %d AND model = %s AND source_term_id IN ($id_list)",
-        $post_id,
-        HTAX_DEFAULT_STRENGTH_MODEL
+         WHERE post_id = %d AND model = %s AND source_term_id IN (" . implode( ',', array_fill( 0, count( $source_ids ), '%d' ) ) . ')',
+        array_merge( array( $post_id, HTAX_DEFAULT_STRENGTH_MODEL ), $source_ids )
     ), ARRAY_A );
     if ( $wpdb->last_error ) {
         return new WP_Error( 'htax_db_error', __( 'Could not read the search index.', 'hypertaxonomy' ) );
@@ -412,16 +417,16 @@ function htax_remove_term_strengths( string $model, int $post_id = 0, array $ter
         return new WP_Error( 'htax_reserved_model', __( 'The built-in strength model is maintained by HyperTaxonomy and cannot be removed.', 'hypertaxonomy' ) );
     }
 
-    $where = $wpdb->prepare( 'model = %s', $model );
-    if ( $post_id > 0 ) {
-        $where .= $wpdb->prepare( ' AND post_id = %d', $post_id );
-    }
     $ids = array_values( array_filter( array_map( 'intval', $term_ids ) ) );
-    if ( ! empty( $ids ) ) {
-        $where .= ' AND source_term_id IN (' . implode( ',', $ids ) . ')';
-    }
-
-    $removed = $wpdb->query( "DELETE FROM {$wpdb->prefix}htax_search_terms WHERE {$where}" );
+    // Optional filters: post_id 0 matches every post, and no IDs match every term.
+    $id_placeholders = empty( $ids ) ? '%d' : implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+    $removed         = $wpdb->query( $wpdb->prepare(
+        "DELETE FROM {$wpdb->prefix}htax_search_terms
+         WHERE model = %s
+           AND ( %d = 0 OR post_id = %d )
+           AND ( %d = 0 OR source_term_id IN ({$id_placeholders}) )",
+        array_merge( array( $model, max( 0, $post_id ), max( 0, $post_id ), count( $ids ) ), empty( $ids ) ? array( 0 ) : $ids )
+    ) );
     if ( false === $removed ) {
         htax_handle_db_error( 'htax_remove_term_strengths' );
         return new WP_Error( 'htax_db_error', __( 'Could not remove term strengths.', 'hypertaxonomy' ) );

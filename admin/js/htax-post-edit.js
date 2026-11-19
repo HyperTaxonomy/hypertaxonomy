@@ -83,7 +83,7 @@
                 .attr('title', badgeTooltip(meta.included_names, L10N.includes))
                 .append($('<span class="htax-arrow">').text('⇉ '), $('<span class="htax-badge htax-badge--inc">').text(counts.inc)));
         } else if (showRedir) {
-            badges.push($('<span class="redirect-indicator">↪</span>')
+            badges.push($('<span class="htax-redirect-arrow">↪</span>')
                 .attr('aria-label', L10N.redirectsElsewhere)
                 .attr('title', meta.redirect_target_name ? L10N.redirectsTo + '\n' + meta.redirect_target_name : ''));
         }
@@ -99,7 +99,7 @@
     // Sticky pin glyphs.
     // Filled emoji: used on light backgrounds (tag pills) where its native colors show well.
     // Filled checkbox: same thumbtack shape but drawn with currentColor (white, from the
-    //   pin-in-checkbox CSS) so it matches the native white checkmark on the Gutenberg blue box.
+    //   htax-pin-in-checkbox CSS) so it matches the native white checkmark on the Gutenberg blue box.
     // Outline: faded emoji used as the hover hint before pinning.
     var PIN_FILLED  = '📌';
     // Same emoji as PIN_OUTLINE but rendered white via CSS filter so it contrasts
@@ -203,7 +203,7 @@
             const inc    = counts.inc;
             const sig  = cont + '|' + (inc > 0 ? inc : (clRedir ? 'r' : '0')) + '|' + prefSig();
             if ($li.attr('data-htax-badges') === sig) { return; }
-            $li.find('.htax-badge-group, .redirect-indicator').remove();
+            $li.find('.htax-badge-group, .htax-redirect-arrow').remove();
             $li.attr('data-htax-badges', sig);
 
             // Append in order: × Name [↪ or ⇉[N]] [⇇[N]]
@@ -240,8 +240,8 @@
                 : '';
             const sig  = cont + '|' + (inc > 0 ? inc : (showRedir ? 'r' : '0')) + (stickyCode ? '|' + stickyCode : '') + '|' + prefSig();
 
-            if ($token.attr('data-htax-badges') !== sig || !$textEl.find('.htax-badge-group, .redirect-indicator, .htax-sticky-pin').length) {
-                $textEl.find('.htax-badge-group, .redirect-indicator, .htax-sticky-pin').remove();
+            if ($token.attr('data-htax-badges') !== sig || !$textEl.find('.htax-badge-group, .htax-redirect-arrow, .htax-sticky-pin').length) {
+                $textEl.find('.htax-badge-group, .htax-redirect-arrow, .htax-sticky-pin').remove();
                 $token.attr('data-htax-badges', sig);
 
                 // Prepend in reverse so DOM reads: [⇇[N]] [↪ or ⇉[N]] Name ×
@@ -282,7 +282,7 @@
             const inc    = counts.inc;
             const sig  = cont + '|' + (inc > 0 ? inc : (clRedir2 ? 'r' : '0')) + '|' + prefSig();
             if ($li.attr('data-htax-badges') === sig) { return; }
-            $li.find('.htax-badge-group, .redirect-indicator').remove();
+            $li.find('.htax-badge-group, .htax-redirect-arrow').remove();
             $li.attr('data-htax-badges', sig);
 
             // Append in order inside the label: ☐ Name [↪ or ⇉[N]] [⇇[N]]
@@ -320,8 +320,8 @@
                 : '';
             const sig  = cont + '|' + (inc > 0 ? inc : (gbRedir ? 'r' : '0')) + (catStickyCode ? '|' + catStickyCode : '') + '|' + prefSig();
 
-            if ($row.attr('data-htax-badges') !== sig || !$row.find('.htax-badge-group, .redirect-indicator, .htax-sticky-pin, .htax-tristate-intercept').length) {
-                $row.find('.htax-badge-group, .redirect-indicator').remove();
+            if ($row.attr('data-htax-badges') !== sig || !$row.find('.htax-badge-group, .htax-redirect-arrow, .htax-sticky-pin, .htax-tristate-intercept').length) {
+                $row.find('.htax-badge-group, .htax-redirect-arrow').remove();
                 $row.attr('data-htax-badges', sig);
 
                 // Insert in reverse after input-container so DOM reads:
@@ -339,7 +339,7 @@
                     $anchor.css('position', 'relative');
                     if (isSticky3) {
                         // State 3: filled pin; click → unpin + unassign in one dispatch.
-                        var $pin3 = $('<span class="htax-sticky-pin pin-in-checkbox is-sticky">')
+                        var $pin3 = $('<span class="htax-sticky-pin htax-pin-in-checkbox is-sticky">')
                             .html(PIN_FILLED_CHECKBOX)
                             .attr('title', L10N.unpinAndUncheck);
                         $pin3.on('click', function(e) {

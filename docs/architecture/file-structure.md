@@ -19,22 +19,16 @@ nav_order: 1
 
 ```
 hypertaxonomy/
-├── .distignore                               # Files excluded from the wp.org deploy
-├── .gitignore                                # Files excluded from the repository
 ├── hypertaxonomy.php                         # Main plugin file
 ├── LICENSE                                   # GPLv2
-├── package-lock.json                         # npm lockfile — pins the dependency tree for reproducible builds
-├── package.json                              # npm dependencies (@wordpress/scripts)
 ├── README.md                                 # Entry point with feature list and doc links
 ├── readme.txt                                # WordPress.org readme
 ├── uninstall.php                             # Uninstall handler
-├── webpack.config.js                         # Webpack config: one config per block
-│
-├── .wordpress-org/                           # wp.org listing assets: icons, banners, screenshots (not in the zip)
 │
 ├── admin/                                    # Admin assets
 │   ├── css/
 │   │   ├── htax-hierarchical-checklist.css   # Hierarchical checklist UI component styles
+│   │   ├── htax-operation-check.css          # Check step of the Merge Terms and Convert Terms pages
 │   │   ├── htax-post-edit.css                # Post edit screen styles
 │   │   ├── htax-settings.css                 # Settings page styles
 │   │   ├── htax-tables.css                   # List table styles
@@ -42,12 +36,18 @@ hypertaxonomy/
 │   └── js/
 │       ├── htax-convert-terms.js             # Convert Terms admin page logic (AJAX checklist, target-select sync, validation)
 │       ├── htax-editor-prefs.js              # Post editor display preferences (More menu toggles, stored in core/preferences)
-│       ├── htax-group-admin.js               # Term Groups admin UI logic
+│       ├── htax-export.js                    # Settings, Export / Import tab: export (data from htax_enqueue_page_script())
+│       ├── htax-group-admin.js               # Term Groups list: hides hidden-column cells in rows added by Add New Group
 │       ├── htax-hierarchical-checklist.js    # Hierarchical checklist UI component
+│       ├── htax-import.js                    # Settings, Export / Import tab: import preview and import
+│       ├── htax-operation-check.js           # Check step of the Merge Terms and Convert Terms pages (plugins' notices and choices)
 │       ├── htax-post-edit.js                 # Post edit screen logic
+│       ├── htax-relationship-types.js        # Term Relationship Types screen: add/edit pane (warns before leaving with unsaved changes), sync, delete
 │       ├── htax-settings.js                  # Settings page logic
 │       ├── htax-tables.js                    # List table filter logic, Screen Options sync, bulk group assignment
 │       ├── htax-tag-field-repair.js          # Keeps the block editor's Tags field from losing tags
+│       ├── htax-tag-groups-migrate.js        # Settings: Tag Groups migration modal and batch progress
+│       ├── htax-tag-groups-sync.js           # Settings: Tag Groups sync mode controls
 │       ├── htax-tag-suggestions.js           # Content-based tag suggestion panels in the block editor sidebar
 │       ├── htax-term-edit-lock.js            # Heartbeat-based term edit locking (take-over / displacement dialog)
 │       └── htax-term-edit.js                 # Term edit screen logic
@@ -66,12 +66,13 @@ hypertaxonomy/
 │       ├── htax-geo.js                       # near:me browser-geolocation support (PowerSearch)
 │       ├── htax-post-list.js                 # Post list AJAX pagination + sort-change listener
 │       ├── htax-power-search.js              # PowerSearch AJAX + sort-change listener
+│       ├── htax-search-results.js            # Result escaping, placeholders and list markup shared by the search widget and PowerSearch
 │       ├── htax-search-widget.js             # Advanced search widget AJAX logic
 │       ├── htax-sort-order.js                # Sort order picker component (pill UI, drag-and-drop, collapse)
 │       └── htax-term-icons.js                # Term icon upload, crop dialog
 │
-├── blocks/                                   # Gutenberg block source and build output
-│   │                                         # Each block below: block.json, src/index.js, build/ (see Block Build Pipeline)
+├── blocks/                                   # Gutenberg blocks (block.json + compiled build/)
+│   │                                         # Each block below: block.json and build/ (see Block Build Pipeline)
 │   ├── ht-post-list/                         # createEdit() from post-list-edit.js
 │   ├── ht-power-search/                      # Standalone Edit component
 │   ├── ht-query-group-filter/                # Not a standalone block; extends core/query and core/latest-posts
@@ -80,22 +81,7 @@ hypertaxonomy/
 │   ├── ht-term-cloud/                        # As ht-term-list
 │   ├── ht-term-groups/                       # As ht-term-list
 │   ├── ht-term-index/                        # As ht-term-list
-│   ├── ht-term-list/                         # DisplayPanel + createEdit() from term-display-edit.js
-│   └── shared/
-│       ├── components.js                     # Shared React components: TermTokenField, GroupTokenField, SortOrderBuilder
-│       ├── editor.css                        # Editor-only styles (sort order builder row layout)
-│       ├── post-list-edit.js                 # Shared React Edit factory for post-list/related-posts
-│       └── term-display-edit.js              # Shared React Edit factory for term-display blocks
-│
-├── docs/                                     # Technical documentation (Just-the-Docs / Jekyll site) (not in the zip)
-│   ├── _config.yml                           # Jekyll / Just-the-Docs configuration
-│   ├── comparison.md                         # Feature comparison
-│   ├── index.md                              # Docs home: features, documentation map, getting started
-│   ├── why-hypertaxonomy.md                  # The problem HyperTaxonomy solves, with diagrams
-│   ├── architecture/                         # Architecture section (this reference and the contributing guide)
-│   ├── assets/images/                        # Logo, diagrams, and screenshots/ (copies of the wp.org screenshots)
-│   ├── developer-reference/                  # Developer Reference section (PHP API, hooks, REST)
-│   └── user-guide/                           # User Guide section (parent + child pages)
+│   └── ht-term-list/                         # DisplayPanel + createEdit() from term-display-edit.js
 │
 ├── includes/                                 # All PHP functionality
 │   ├── bootstrap.php                         # Orchestrates file loading
@@ -112,6 +98,7 @@ hypertaxonomy/
 │   │   ├── import-tag-groups-handler.php     # Tag Groups mapping, re-run locks, integration mode helpers
 │   │   ├── import-ui.php                     # Export / Import tab: Import subtab
 │   │   ├── merge-terms.php                   # Merge Terms admin UI and handler
+│   │   ├── operation-check.php               # Check step shared by Merge Terms and Convert Terms
 │   │   ├── post-edit.php                     # Post editor: assets, sticky terms REST field, display preferences notice, tag creation on post saves
 │   │   ├── relationship-types-admin.php      # Term Relationship Types admin page: view built-in types, manage user-defined types
 │   │   ├── settings.php                      # Settings page UI (HyperTaxonomy_Settings class)
@@ -140,7 +127,7 @@ hypertaxonomy/
 │   │   ├── cache.php                         # Caching and lifecycle tracing (includes cache helper functions)
 │   │   ├── compatibility.php                 # Environment checks
 │   │   ├── frontend.php                      # Frontend display: hidden terms, CSS, icons, pills, archive display
-│   │   ├── functions.php                     # Core infrastructure (textdomain, plugin links, version checks, taxonomy config, debug panel, tag creation gate)
+│   │   ├── functions.php                     # Core infrastructure (textdomain, plugin links, version checks, available taxonomies, debug panel, tag creation gate)
 │   │   ├── group-functions.php               # Term Groups membership functions (group assignment to terms)
 │   │   ├── helpers.php                       # Core utilities (SQL, term validation, request cache, notices, nonce, logging, database errors)
 │   │   ├── integration-api.php               # Public integration API for third-party plugins
@@ -149,14 +136,16 @@ hypertaxonomy/
 │   │   ├── relationship-types-rest.php       # REST endpoints: GET htax/v1/relationship-types, GET htax/v1/term/{id}/relationships
 │   │   ├── relationship-types.php            # Relationship Type Registry: registration API, SQL helpers, persistence
 │   │   ├── rest-api.php                      # REST field extensions on term/post objects + X-HyperTaxonomy header + sitemap filter
+│   │   ├── settings-store.php                # Settings defaults and accessors; enabled taxonomies and per-taxonomy features
 │   │   ├── search-state.php                  # Search State API: POST/Redirect/GET token encode/decode for large searches
 │   │   ├── search.php                        # All search functions (query handling, post text sync, AJAX formatting, utilities)
 │   │   ├── strength-models.php               # Strength Model API: registration, scoring hooks for external relevance models
-│   │   ├── taxonomies.php                    # Custom taxonomy registration (registers 'group' taxonomy)
+│   │   ├── taxonomies.php                    # Custom taxonomy registration (registers the 'htax_group' taxonomy)
 │   │   ├── term-archives.php                 # Archive queries & sticky posts (includes group archives)
 │   │   ├── term-conversion.php               # Term taxonomy conversion: native engine, icon-transfer, sticky transfer, redirect stub creation
 │   │   ├── term-groups.php                   # Term Groups inclusion/container functions
 │   │   ├── term-merge.php                    # Term merge logic (transfer posts and relationships, optional redirect stub)
+│   │   ├── term-operations.php               # Merge and conversion options shared by other plugins (stub/move/copy/drop choice)
 │   │   ├── term-meta.php                     # Stored term meta key list and sanitizing; computed get_term_meta() keys, optionally in REST
 │   │   ├── term-relationships.php            # Synonyms/includes/redirects (includes relationship helpers)
 │   │   └── term-visibility.php               # Term visibility logic (hidden terms, write-time cascade, frontend query filtering)
@@ -170,22 +159,17 @@ hypertaxonomy/
 │   │   └── class-taxopress-integration.php   # PublishPress Taxonomies (TaxoPress) integration
 │   │
 │   └── shortcodes/                           # Shortcode system
-│       ├── class-filter-options.php          # [ht_filter_options] + child filter shortcodes + htax_build_filter_sql()
-│       ├── class-post-list.php               # [ht_post_list] and [ht_related_posts] shortcodes
+│       ├── class-filter-options.php          # [htax_filter_options] + child filter shortcodes + htax_build_filter_sql()
+│       ├── class-post-list.php               # [htax_post_list] and [htax_related_posts] shortcodes
 │       ├── class-shortcode-base.php          # Base class + shortcode helper functions
-│       ├── class-sort-order.php              # [ht_sort_order_options] + htax_render_sort_order_picker()
-│       ├── class-term-cloud.php              # [ht_term_cloud] shortcode
+│       ├── class-sort-order.php              # [htax_sort_order_options] + htax_render_sort_order_picker()
+│       ├── class-term-cloud.php              # [htax_term_cloud] shortcode
 │       ├── class-term-display-base.php       # Base class for term display shortcodes
-│       ├── class-term-groups.php             # [ht_term_groups] shortcode
-│       ├── class-term-index.php              # [ht_term_index] shortcode
-│       └── class-term-list.php               # [ht_term_list] shortcode
+│       ├── class-term-groups.php             # [htax_term_groups] shortcode
+│       ├── class-term-index.php              # [htax_term_index] shortcode
+│       └── class-term-list.php               # [htax_term_list] shortcode
 │
-├── languages/                                # Translation template and translations; .mo and .json are build output
-│
-└── utils/                                    # Packaging and translation-regeneration scripts (not shipped in the distributed zip)
-    ├── make-json.py                          # Regenerates each editor script's languages/*-{locale}-{handle}.json from a .po file
-    ├── make-pot.sh                           # Regenerates languages/hypertaxonomy.pot from PHP/JS source + block.json metadata
-    └── package.sh                            # Builds dist/hypertaxonomy.zip; optionally rebuilds blocks and recompiles translations first
+└── languages/                                # Translation template and translations; .mo and .json are build output
 ```
 
 ## Loading Sequence
@@ -216,6 +200,7 @@ Load order (dependencies verified):
 
 1. CORE FUNCTIONALITY (no dependencies)
    - core/functions.php (core infrastructure)
+   - core/settings-store.php (settings defaults and accessors, enabled taxonomies, features)
    - core/helpers.php (core utilities)
    - core/relationship-types.php (relationship type registry — must load before term-relationships.php)
    - core/relationship-types-rest.php (relationship type REST endpoints)
@@ -225,12 +210,13 @@ Load order (dependencies verified):
    - core/search.php (all search functions - depends on term-visibility)
    - core/search-state.php (Search State POST/Redirect/GET token encode/decode)
    - core/strength-models.php (Strength Model API registration/scoring hooks)
-   - core/taxonomies.php (registers 'group' taxonomy)
+   - core/taxonomies.php (registers the 'htax_group' taxonomy)
    - core/group-functions.php (group membership - member_of relationship rows)
    - core/term-relationships.php (includes relationship helpers)
    - core/term-groups.php (included/container groups)
    - core/term-conversion.php (term taxonomy conversion — native engine, external-plugin detection, redirect stub creation, sticky transfer)
    - core/term-merge.php (term merge logic)
+   - core/term-operations.php (merge and conversion options shared by other plugins)
 
 2. INFRASTRUCTURE CLASSES - Early Load
    - classes/class-capabilities.php (auto-initializes, used by other classes)
@@ -263,20 +249,22 @@ Load order (dependencies verified):
 7. ALWAYS (after post-edit.php, before admin block)
    - admin/term-icons.php               (HyperTaxonomy_Term_Icons class — icon retrieval, placeholder
                                          color, image-size registration needed on frontend for
-                                         htax_get_term_icon_html() and shortcode {icon} placeholder)
+                                         htax_get_term_icon_html() and the term displays' markers)
+   - admin/import-tag-groups-handler.php (Tag Groups mapping helpers + re-run-overwrite guards: groups
+                                         and memberships also change through REST and WP-CLI)
+   - admin/tag-groups-live-sync.php      (continuous Tag Groups sync, active only when enabled on the Sync subtab)
 
 8. ADMIN (only if is_admin(), uses all core)
    - admin/admin-menu.php                (top-level Terms menu + submenus)
    - admin/relationship-types-admin.php  (Term Relationship Types admin page + form handlers)
    - admin/term-edit-lock.php            (heartbeat-based concurrent edit locking for terms + RT edit)
    - admin/settings.php                  (settings page UI; the Export / Import tab includes its subtab files on demand)
-   - admin/import-tag-groups-handler.php (Tag Groups mapping helpers + re-run-overwrite guards, needed on every term/group save)
-   - admin/tag-groups-live-sync.php      (continuous Tag Groups sync, active only when enabled on the Sync subtab)
    - admin/term-edit.php                 (term edit screen: assets, form fields, save handlers)
    - admin/tables.php                    (list tables: assets, columns, filters, row classes)
    - admin/term-filters.php              (backend filtering logic for admin tables)
    - admin/bulk-actions.php              (bulk operations for term lists)
    - admin/group-admin.php               (Term Groups admin UI)
+   - admin/operation-check.php           (check step of the Merge and Convert Terms pages)
    - admin/merge-terms.php               (Merge Terms admin page)
    - admin/convert-terms.php             (Convert Terms admin page + AJAX term loader)
    - admin/synonyms.php                  (Synonyms admin page)
@@ -327,10 +315,10 @@ Seven of the eight (all except `sort-order-options`) display a live `ServerSideR
 
 **`hypertaxonomy/sort-order-options`** — render callback is `HyperTaxonomy_Blocks::render_sort_order_options()`. Guards on `htax_get_enabled_archive_taxonomy() || is_search()` and returns empty string outside those contexts (enabled taxonomy archives and search results pages are the only places `$_GET['htax_orderby']` is consumed). Calls `htax_render_sort_order_picker()` directly with `action='navigate'` hardcoded; the block's `sort_default` attribute maps to `default_value`. Does not use `ServerSideRender` in the editor — shows a static placeholder. Uses `select('core/edit-site').getEditedPostId()` to detect FSE template type and shows an info notice when outside a valid archive/search template.
 
-**`hypertaxonomy/power-search`** — render callback is `HyperTaxonomy_Blocks::render_power_search()`. Calls `HyperTaxonomy_Power_Search::get_instance()->search_form_shortcode($atts)` with form-level attributes (query scope, pagination, scoring). Display attributes (thumbnail, columns, format, etc.) live on a separate `[ht_search_results]` container shortcode. Uses `ServerSideRender` + `Disabled` in the editor. Has its own standalone `Edit` component; does not use a shared factory. Inspector panels: Search Form (placeholder, button label, match mode, minimum query length), Results (search in, posts per page, max results, sort order, minimum relevance score), AJAX Mode (container ID), and Advanced (country code for the `near:` operator, CSS class).
+**`hypertaxonomy/power-search`** — render callback is `HyperTaxonomy_Blocks::render_power_search()`. Calls `HyperTaxonomy_Power_Search::get_instance()->search_form_shortcode($atts)` with form-level attributes (query scope, pagination, scoring). Display attributes (thumbnail, columns, format, etc.) live on a separate `[htax_search_results]` container shortcode. Uses `ServerSideRender` + `Disabled` in the editor. Has its own standalone `Edit` component; does not use a shared factory. Inspector panels: Search Form (placeholder, button label, match mode, minimum query length), Results (search in, posts per page, max results, sort order, minimum relevance score), AJAX Mode (container ID), and Advanced (country code for the `near:` operator, CSS class).
 
 **Shared editor JS**: Three shared files handle the inspector UI for the HyperTaxonomy blocks:
-- `blocks/shared/components.js` — shared React components: `TermTokenField` (pill search for taxonomy terms), `GroupTokenField` (pill search for `group` taxonomy terms), `SortOrderBuilder` (composite sort order builder), `SORT_FIELDS`, `SORT_FIELD_VALUES`. Used by all blocks that need term/group pickers or sort order configuration.
+- `blocks/shared/components.js` — shared React components: `TermTokenField` (pill search for taxonomy terms), `GroupTokenField` (pill search for `htax_group` taxonomy terms), `SortOrderBuilder` (composite sort order builder), `SORT_FIELDS`, `SORT_FIELD_VALUES`. Used by all blocks that need term/group pickers or sort order configuration.
 - `blocks/shared/post-list-edit.js` — exports `createEdit(blockName, opts)` for the post-list family. `ht-related-posts` passes `{ showTermSourceFilters: false, allowAllTaxonomies: true }` — hides include/exclude term/group controls (term set is derived from the current post automatically) and offers the "— All taxonomies —" option in the taxonomy selector.
 - `blocks/shared/term-display-edit.js` — exports `createEdit(blockName, DisplayPanel, opts)` for the term-display family. Each block's `src/index.js` defines a small `DisplayPanel` component for its block-specific options; the factory handles the Term Source panel (taxonomy selector, hide-empty, include/exclude) for all four. Pass `{ isTermGroups: true }` for the Term Groups block to switch to a multi-taxonomy field and hide individual term filters.
 
@@ -347,6 +335,7 @@ The webpack config (`webpack.config.js`) is an array of per-block configs, each 
 ```
                          ┌──────────────────────────────┐
                          │        functions.php         │
+                         │      settings-store.php      │
                          └──────────────┬───────────────┘
                                         │
                          ┌──────────────▼───────────────┐

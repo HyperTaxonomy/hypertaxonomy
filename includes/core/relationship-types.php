@@ -39,7 +39,9 @@ $htax_relationship_type_slugs_cache = array();
  *
  * @since 1.0.0
  * @param string $slug Unique slug (lowercase, hyphens allowed, max 80 chars).
- * @param array  $args Type definition. {
+ * @param array  $args {
+ *     Type definition.
+ *
  *     @type string   $label             Human-readable forward label (e.g. "Wrote").
  *     @type string   $inverse_label     Reverse label (e.g. "Written by"). '' = no inverse.
  *     @type bool     $is_core           True for built-in base types. Prevents deletion/slug change.
@@ -139,25 +141,22 @@ function htax_get_relationship_type_slugs( string $core_type_slug ): array {
  *
  * Example: "relationship_type IN ('includes','wrote')"
  *
- * Safe to embed directly in a prepared query — slugs come from the registry
- * and are passed through esc_sql().
+ * The fragment is prepared, so it can be embedded in a larger query.
  *
  * @since 1.0.0
  * @param string $core_type_slug Base type slug to expand (e.g. 'includes').
  * @return string
  */
 function htax_relationship_type_sql_in( string $core_type_slug ): string {
-    $slugs  = htax_get_relationship_type_slugs( $core_type_slug );
+    $slugs = htax_get_relationship_type_slugs( $core_type_slug );
     if ( empty( $slugs ) ) {
         return '1=0';
     }
-    $quoted = array_map(
-        function ( string $s ): string {
-            return "'" . esc_sql( $s ) . "'";
-        },
+    global $wpdb;
+    return $wpdb->prepare(
+        'relationship_type IN (' . implode( ', ', array_fill( 0, count( $slugs ), '%s' ) ) . ')',
         $slugs
     );
-    return 'relationship_type IN (' . implode( ', ', $quoted ) . ')';
 }
 
 // ============================================================================
@@ -216,8 +215,8 @@ function htax_set_custom_relationship_type( string $slug, array $args, bool $is_
 
     // Sanitize taxonomies (group is always implicitly allowed — strip from explicit constraints).
     $core_type    = ! empty( $args['core_type'] ) ? sanitize_key( $args['core_type'] ) : null;
-    $source_taxes = array_values( array_diff( array_map( 'sanitize_key', (array) ( $args['source_taxonomies'] ?? array() ) ), array( 'group' ) ) );
-    $target_taxes = array_values( array_diff( array_map( 'sanitize_key', (array) ( $args['target_taxonomies'] ?? array() ) ), array( 'group' ) ) );
+    $source_taxes = array_values( array_diff( array_map( 'sanitize_key', (array) ( $args['source_taxonomies'] ?? array() ) ), array( HTAX_GROUP_TAXONOMY ) ) );
+    $target_taxes = array_values( array_diff( array_map( 'sanitize_key', (array) ( $args['target_taxonomies'] ?? array() ) ), array( HTAX_GROUP_TAXONOMY ) ) );
 
     // Inclusion-based types must have exactly one taxonomy shared by source and target.
     if ( 'includes' === $core_type ) {
@@ -267,7 +266,7 @@ function htax_set_custom_relationship_type( string $slug, array $args, bool $is_
         $ex_label = strtolower( $existing['label'] );
         $ex_inv   = strtolower( $existing['inverse_label'] );
 
-        if ( $new_label === $ex_label || ( $ex_inv !== '' && $new_label === $ex_inv ) ) {
+        if ( $new_label === $ex_label || ( '' !== $ex_inv && $new_label === $ex_inv ) ) {
             return new WP_Error(
                 'duplicate_label',
                 sprintf(
@@ -278,7 +277,7 @@ function htax_set_custom_relationship_type( string $slug, array $args, bool $is_
                 )
             );
         }
-        if ( $new_inv !== '' && ( $new_inv === $ex_label || ( $ex_inv !== '' && $new_inv === $ex_inv ) ) ) {
+        if ( '' !== $new_inv && ( $new_inv === $ex_label || ( '' !== $ex_inv && $new_inv === $ex_inv ) ) ) {
             return new WP_Error(
                 'duplicate_inverse_label',
                 sprintf(
@@ -291,9 +290,15 @@ function htax_set_custom_relationship_type( string $slug, array $args, bool $is_
         }
     }
 
-    $stored          = get_option( HTAX_CUSTOM_REL_TYPES_OPTION, array() );
-    $stored[ $slug ] = $clean;
-    update_option( HTAX_CUSTOM_REL_TYPES_OPTION, $stored, true );
+    // The admin page and peer syncs (TermConnect) both change the stored types.
+    $saved = htax_update_option_locked( HTAX_CUSTOM_REL_TYPES_OPTION, static function ( $stored ) use ( $slug, $clean ): array {
+        $stored          = (array) $stored;
+        $stored[ $slug ] = $clean;
+        return $stored;
+    }, array(), true );
+    if ( ! $saved ) {
+        return new WP_Error( 'busy', __( 'Another update is in progress. Please try again.', 'hypertaxonomy' ) );
+    }
 
     // Sync in-memory registry (also clears slug cache via htax_register_relationship_type).
     htax_register_relationship_type( $slug, $clean );
@@ -336,9 +341,14 @@ function htax_remove_custom_relationship_type( string $slug ): bool {
         htax_handle_term_relationship_change( (int) $row['source_term_id'], (int) $row['target_term_id'], $slug );
     }
 
-    $stored = get_option( HTAX_CUSTOM_REL_TYPES_OPTION, array() );
-    unset( $stored[ $slug ] );
-    update_option( HTAX_CUSTOM_REL_TYPES_OPTION, $stored, true );
+    $removed = htax_update_option_locked( HTAX_CUSTOM_REL_TYPES_OPTION, static function ( $stored ) use ( $slug ): array {
+        $stored = (array) $stored;
+        unset( $stored[ $slug ] );
+        return $stored;
+    }, array(), true );
+    if ( ! $removed ) {
+        return false;
+    }
 
     global $htax_relationship_type_registry, $htax_relationship_type_slugs_cache;
     unset( $htax_relationship_type_registry[ $slug ] );
@@ -371,13 +381,19 @@ function htax_make_relationship_type_local( string $slug ): bool {
         return false;
     }
 
-    $stored = get_option( HTAX_CUSTOM_REL_TYPES_OPTION, array() );
-    if ( ! isset( $stored[ $slug ] ) ) {
+    $found = false;
+    $saved = htax_update_option_locked( HTAX_CUSTOM_REL_TYPES_OPTION, static function ( $stored ) use ( $slug, &$found ): ?array {
+        $stored = (array) $stored;
+        if ( ! isset( $stored[ $slug ] ) ) {
+            return null;
+        }
+        $found                          = true;
+        $stored[ $slug ]['source_site'] = '';
+        return $stored;
+    }, array(), true );
+    if ( ! $saved || ! $found ) {
         return false;
     }
-
-    $stored[ $slug ]['source_site'] = '';
-    update_option( HTAX_CUSTOM_REL_TYPES_OPTION, $stored, true );
 
     // Update in-memory registry.
     global $htax_relationship_type_registry;
@@ -446,8 +462,7 @@ function htax_load_related_terms( int $term_id, string $type_slug, bool $include
         return array();
     }
 
-    if ( ! $include_redirect_data && htax_is_redirect( $term_id )
-         && htax_taxonomy_has_feature( $term_for_check->taxonomy, 'redirects' ) ) {
+    if ( ! $include_redirect_data && htax_is_redirect_in_effect( (int) $term_id, $term_for_check->taxonomy ) ) {
         return array();
     }
 
@@ -573,7 +588,7 @@ function htax_resolve_related_term_rows( array $rows, string $side, bool $expand
     foreach ( $rows as $row ) {
         $id       = (int) $row[ $side . '_term_id' ];
         $taxonomy = $row[ $side . '_taxonomy' ];
-        if ( $expand_groups && 'group' === $taxonomy ) {
+        if ( $expand_groups && HTAX_GROUP_TAXONOMY === $taxonomy ) {
             $group_ids[] = $id;
         } else {
             $ids_by_tax[ $taxonomy ][] = $id;
@@ -708,31 +723,9 @@ function htax_add_term_relationship( int $source_term_id, int $target_term_id, s
         return new WP_Error( 'invalid_target', __( 'Target term ID is invalid.', 'hypertaxonomy' ) );
     }
 
-    $source_is_group    = ( 'group' === $source_term->taxonomy );
-    $target_is_group    = ( 'group' === $target_term->taxonomy );
-    $is_includes_mapped = ( 'includes' === ( $type['core_type'] ?? null ) );
-
-    // Groups cannot be on both sides.
-    if ( $source_is_group && $target_is_group ) {
-        return new WP_Error( 'group_both_sides', __( 'A relationship cannot have group terms on both source and target.', 'hypertaxonomy' ) );
-    }
-
-    // Self-inclusion: a term cannot be related to itself.
-    if ( $is_includes_mapped && $source_term_id === $target_term_id ) {
-        return new WP_Error( 'self_inclusion', __( 'A term cannot include itself.', 'hypertaxonomy' ) );
-    }
-
-    // Taxonomy constraints are skipped when that side is a group term (groups are always allowed).
-    if ( ! $source_is_group && ! empty( $type['source_taxonomies'] ) && ! in_array( $source_term->taxonomy, $type['source_taxonomies'], true ) ) {
-        return new WP_Error( 'taxonomy_mismatch', __( 'Source term taxonomy is not allowed for this relationship type.', 'hypertaxonomy' ) );
-    }
-    if ( ! $target_is_group && ! empty( $type['target_taxonomies'] ) && ! in_array( $target_term->taxonomy, $type['target_taxonomies'], true ) ) {
-        return new WP_Error( 'taxonomy_mismatch', __( 'Target term taxonomy is not allowed for this relationship type.', 'hypertaxonomy' ) );
-    }
-
-    // Includes-mapped types require source and target to be in the same taxonomy (unless one side is a group).
-    if ( $is_includes_mapped && ! $source_is_group && ! $target_is_group && $source_term->taxonomy !== $target_term->taxonomy ) {
-        return new WP_Error( 'taxonomy_mismatch', __( 'Includes-type relationships must connect terms in the same taxonomy.', 'hypertaxonomy' ) );
+    $valid = htax_validate_term_relationship( $source_term, $target_term, $type );
+    if ( is_wp_error( $valid ) ) {
+        return $valid;
     }
 
     // A symmetric pair saved from the other term is the same relationship: don't store it twice.
@@ -775,6 +768,50 @@ function htax_add_term_relationship( int $source_term_id, int $target_term_id, s
 }
 
 /**
+ * Check a relationship between two terms against its type's rules.
+ *
+ * The one set of rules for every write: htax_add_term_relationship() and the term edit
+ * screen. htax_relationship_type_invalid_rows_sql() matches the stored rows that break them.
+ * - A group can be on one side only, and only of an inclusion: storage-only types and
+ *   exclusions don't take groups.
+ * - A term can't be related to itself.
+ * - Each non-group side must be in the type's source or target taxonomies, when it sets any.
+ * - Inclusion-based types and exclusions connect terms of the same taxonomy, unless one side
+ *   is a group.
+ *
+ * @since 1.0.0
+ * @param WP_Term $source Source term.
+ * @param WP_Term $target Target term.
+ * @param array   $type   Registered relationship type.
+ * @return true|WP_Error
+ */
+function htax_validate_term_relationship( WP_Term $source, WP_Term $target, array $type ) {
+    $source_is_group = HTAX_GROUP_TAXONOMY === $source->taxonomy;
+    $target_is_group = HTAX_GROUP_TAXONOMY === $target->taxonomy;
+
+    if ( $source_is_group && $target_is_group ) {
+        return new WP_Error( 'group_both_sides', __( 'A relationship cannot have group terms on both source and target.', 'hypertaxonomy' ) );
+    }
+    if ( ( $source_is_group || $target_is_group ) && 'includes' !== ( $type['core_type'] ?? null ) ) {
+        return new WP_Error( 'group_not_supported', __( 'Only inclusion-based relationships can have a group on one side.', 'hypertaxonomy' ) );
+    }
+    if ( (int) $source->term_id === (int) $target->term_id ) {
+        return new WP_Error( 'self_relationship', __( 'A term cannot have a relationship with itself.', 'hypertaxonomy' ) );
+    }
+    if ( ! $source_is_group && ! empty( $type['source_taxonomies'] ) && ! in_array( $source->taxonomy, $type['source_taxonomies'], true ) ) {
+        return new WP_Error( 'taxonomy_mismatch', __( 'Source term taxonomy is not allowed for this relationship type.', 'hypertaxonomy' ) );
+    }
+    if ( ! $target_is_group && ! empty( $type['target_taxonomies'] ) && ! in_array( $target->taxonomy, $type['target_taxonomies'], true ) ) {
+        return new WP_Error( 'taxonomy_mismatch', __( 'Target term taxonomy is not allowed for this relationship type.', 'hypertaxonomy' ) );
+    }
+    if ( in_array( $type['core_type'] ?? null, array( 'includes', 'excludes' ), true )
+        && ! $source_is_group && ! $target_is_group && $source->taxonomy !== $target->taxonomy ) {
+        return new WP_Error( 'taxonomy_mismatch', __( 'Includes-type relationships must connect terms in the same taxonomy.', 'hypertaxonomy' ) );
+    }
+    return true;
+}
+
+/**
  * Clear caches and fire change actions after a relationship row is saved or deleted.
  *
  * Clears both terms' per-type relationship caches. For inclusion-based types and
@@ -788,10 +825,10 @@ function htax_add_term_relationship( int $source_term_id, int $target_term_id, s
  * @param string $type_slug      Relationship type slug.
  */
 function htax_handle_term_relationship_change( int $source_term_id, int $target_term_id, string $type_slug ): void {
-    $source_term = get_term( $source_term_id );
-    $target_term = get_term( $target_term_id );
-    $source_is_group = $source_term instanceof WP_Term && 'group' === $source_term->taxonomy;
-    $target_is_group = $target_term instanceof WP_Term && 'group' === $target_term->taxonomy;
+    $source_term     = get_term( $source_term_id );
+    $target_term     = get_term( $target_term_id );
+    $source_is_group = $source_term instanceof WP_Term && HTAX_GROUP_TAXONOMY === $source_term->taxonomy;
+    $target_is_group = $target_term instanceof WP_Term && HTAX_GROUP_TAXONOMY === $target_term->taxonomy;
 
     // The raw row caches holding this row: the source's outgoing rows (to terms or to groups)
     // and the target's incoming rows (from terms or from groups), and the custom-type caches.
@@ -906,16 +943,65 @@ function htax_remove_term_relationship( int $source_term_id, int $target_term_id
 }
 
 /**
+ * The condition matching relationship rows that violate a type's constraints, with its
+ * values: a parenthesized SQL condition with placeholders, for htax_remove_invalid_term_relationships()
+ * and the preview count on the relationship type screen.
+ *
+ * @since 1.0.0
+ * @param string[]    $source_taxes Allowed source taxonomies; empty for any.
+ * @param string[]    $target_taxes Allowed target taxonomies; empty for any.
+ * @param string|null $core_type    The type's core type.
+ * @return array{0: string, 1: array} The condition and its values.
+ */
+function htax_relationship_type_invalid_rows_sql( array $source_taxes, array $target_taxes, ?string $core_type ): array {
+    // Group+group rows and rows relating a term to itself are never valid.
+    $conditions = array( '(source_taxonomy = %s AND target_taxonomy = %s)', 'source_term_id = target_term_id' );
+    $values     = array( HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY );
+
+    // Taxonomy constraints; a group side is exempt.
+    foreach ( array(
+        'source_taxonomy' => array_values( $source_taxes ),
+        'target_taxonomy' => array_values( $target_taxes ),
+    ) as $column => $taxes ) {
+        if ( ! empty( $taxes ) ) {
+            $conditions[] = "({$column} != %s AND {$column} NOT IN (" . implode( ', ', array_fill( 0, count( $taxes ), '%s' ) ) . '))';
+            $values       = array_merge( $values, array( HTAX_GROUP_TAXONOMY ), $taxes );
+        }
+    }
+
+    // includes and excludes: both non-group sides must share a taxonomy.
+    if ( in_array( $core_type, array( 'includes', 'excludes' ), true ) ) {
+        $conditions[] = '(source_taxonomy != %s AND target_taxonomy != %s AND source_taxonomy != target_taxonomy)';
+        array_push( $values, HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY );
+    }
+
+    // Storage-only types and excludes: no group on either side.
+    if ( null === $core_type || 'excludes' === $core_type ) {
+        $conditions[] = '(source_taxonomy = %s OR target_taxonomy = %s)';
+        array_push( $values, HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY );
+    }
+
+    // member_of: source must not be a group; target must be a group.
+    if ( 'member_of' === $core_type ) {
+        $conditions[] = 'source_taxonomy = %s';
+        $conditions[] = 'target_taxonomy != %s';
+        array_push( $values, HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY );
+    }
+
+    return array( '(' . implode( ' OR ', $conditions ) . ')', $values );
+}
+
+/**
  * Delete relationship rows that violate a type's constraints.
  *
  * Applies to both core and custom types. Removes rows where any of the following are true:
- * - Both source and target are 'group' terms (never valid for any type).
+ * - Both source and target are group terms, or a term relates to itself (never valid for any type).
+ * - For storage-only types and excludes: a group on either side.
  * - source_taxonomy violates the type's source_taxonomies constraint (group side is exempt).
  * - target_taxonomy violates the type's target_taxonomies constraint (group side is exempt).
- * - For includes/excludes: both non-group sides are in different taxonomies, or same term.
+ * - For includes/excludes: both non-group sides are in different taxonomies.
  * - For member_of: source is a group term, or target is not a group term.
- * - For redirect: self-redirect (source = target), or chain row (target is itself a redirect
- *   source). Chain rows use a JOIN-based DELETE since MySQL forbids same-table subqueries.
+ * - For redirect: chain row (target is itself a redirect source). Chain rows use a JOIN-based DELETE since MySQL forbids same-table subqueries.
  *
  * Each deleted row of an inclusion-based type or of excludes then goes through
  * htax_handle_term_relationship_change(), as a row removed with
@@ -938,59 +1024,15 @@ function htax_remove_invalid_term_relationships( string $slug ): int {
     $source_taxes = $type['source_taxonomies'] ?? array();
     $target_taxes = $type['target_taxonomies'] ?? array();
 
-    // includes and excludes both require source and target to share a taxonomy.
-    $requires_same_taxonomy = in_array( $core_type, array( 'includes', 'excludes' ), true );
-
-    $invalid_conditions = array();
-
-    // Group+group rows are never valid.
-    $invalid_conditions[] = "(source_taxonomy = 'group' AND target_taxonomy = 'group')";
-
-    // Source taxonomy constraint — exempt if source is 'group'.
-    if ( ! empty( $source_taxes ) ) {
-        $placeholders         = implode( ', ', array_fill( 0, count( $source_taxes ), '%s' ) );
-        $invalid_conditions[] = $wpdb->prepare(
-            "(source_taxonomy != 'group' AND source_taxonomy NOT IN ($placeholders))",
-            ...$source_taxes
-        );
-    }
-
-    // Target taxonomy constraint — exempt if target is 'group'.
-    if ( ! empty( $target_taxes ) ) {
-        $placeholders         = implode( ', ', array_fill( 0, count( $target_taxes ), '%s' ) );
-        $invalid_conditions[] = $wpdb->prepare(
-            "(target_taxonomy != 'group' AND target_taxonomy NOT IN ($placeholders))",
-            ...$target_taxes
-        );
-    }
-
-    // includes and excludes: cross-taxonomy rows (both non-group) are invalid.
-    if ( $requires_same_taxonomy ) {
-        $invalid_conditions[] = "(source_taxonomy != 'group' AND target_taxonomy != 'group' AND source_taxonomy != target_taxonomy)";
-        // Self-relations are never valid.
-        $invalid_conditions[] = 'source_term_id = target_term_id';
-    }
-
-    // member_of: source must not be a group; target must be a group.
-    if ( 'member_of' === $core_type ) {
-        $invalid_conditions[] = "source_taxonomy = 'group'";
-        $invalid_conditions[] = "target_taxonomy != 'group'";
-    }
-
-    // redirect: self-redirect rows are invalid (chains handled separately below).
-    if ( 'redirect' === $core_type ) {
-        $invalid_conditions[] = 'source_term_id = target_term_id';
-    }
-
-    $type_cond = $wpdb->prepare( 'relationship_type = %s', $slug );
-    $where_sql = $type_cond . ' AND (' . implode( ' OR ', $invalid_conditions ) . ')';
+    list( $invalid_sql, $invalid_values ) = htax_relationship_type_invalid_rows_sql( $source_taxes, $target_taxes, $core_type );
+    $where_values                         = array_merge( array( $slug ), $invalid_values );
 
     $affected_rows = $wpdb->get_results(
-        "SELECT source_term_id, target_term_id FROM `{$table}` WHERE {$where_sql}",
+        $wpdb->prepare( "SELECT source_term_id, target_term_id FROM `{$table}` WHERE relationship_type = %s AND {$invalid_sql}", $where_values ),
         ARRAY_A
     );
 
-    $deleted = $wpdb->query( "DELETE FROM `{$table}` WHERE {$where_sql}" );
+    $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM `{$table}` WHERE relationship_type = %s AND {$invalid_sql}", $where_values ) );
 
     // redirect: delete chain rows where the target is itself a redirect source.
     // MySQL forbids referencing the target table in a subquery within DELETE, so use a JOIN.
@@ -1004,7 +1046,7 @@ function htax_remove_invalid_term_relationships( string $slug ): int {
              WHERE r1.relationship_type = 'redirect'",
             ARRAY_A
         );
-        $chain_deleted = $wpdb->query(
+        $chain_deleted  = $wpdb->query(
             "DELETE r1 FROM `{$table}` r1
              INNER JOIN `{$table}` r2
                  ON r2.source_term_id = r1.target_term_id

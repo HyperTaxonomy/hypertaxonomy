@@ -53,7 +53,7 @@
             // (rendered by PHP at the end of the form; see render_group_members_map()).
             this.groupMembers = {};
             try {
-                this.groupMembers = JSON.parse($form.children('script.htax-group-members').text() || '{}');
+                this.groupMembers = JSON.parse($form.children('.htax-group-members').attr('data-map') || '{}');
             } catch (e) {
                 this.groupMembers = {};
             }
@@ -629,16 +629,9 @@
         }
 
         /**
-         * HTML for the server's search notices.
-         */
-        noticesHtml(notices) {
-            return (notices || []).map(n => '<p class="htax-search-notice" role="status">' + this.escapeHtml(n) + '</p>').join('');
-        }
-
-        /**
          * Collect field data as a hierarchical group structure.
          * All taxonomy fields (pills, checklist, hidden) at the top level are placed into
-         * an implicit root AND group alongside any declared [ht_field_group] children.
+         * an implicit root AND group alongside any declared [htax_field_group] children.
          * The text field (if present at the top level) is collected separately under
          * text_search — it is not part of the AND/OR taxonomy group logic.
          */
@@ -672,7 +665,7 @@
             $container.children('.htax-field-wrapper').each((i, el) => {
                 const $field = $(el);
                 // Skip filter fields hidden by show_when="never" — values are preserved but
-                // should not participate in search. ht_hidden_field (type="hidden") is always included.
+                // should not participate in search. htax_hidden_field (type="hidden") is always included.
                 if ($field.hasClass('htax-hidden') && $field.data('field-type') !== 'hidden') return;
                 const fieldName = $field.data('field-name');
                 const field = this.fields[fieldName];
@@ -740,7 +733,7 @@
             const prependTpl = $container.data('prepend') || '';
             const appendTpl  = $container.data('append')  || '';
 
-            const notices = this.noticesHtml(data.notices);
+            const notices = htaxSearchResults.noticesHtml(data.notices);
 
             if (data.posts.length === 0) {
                 const noResultsMsg = $container.data('no-results-message') || HTAX_Search.i18n.no_results;
@@ -753,15 +746,7 @@
 
             let html = notices;
             if (format === 'ul' || format === 'ol') {
-                html += '<' + format + ' class="htax-result-list">';
-                data.posts.forEach(post => {
-                    html += '<li class="htax-result-item">';
-                    if (prependTpl) html += this.processPostPlaceholders(prependTpl, post);
-                    html += '<a href="' + post.permalink + '">' + this.escapeHtml(post.title) + '</a>';
-                    if (appendTpl)  html += this.processPostPlaceholders(appendTpl, post);
-                    html += '</li>';
-                });
-                html += '</' + format + '>';
+                html += htaxSearchResults.renderList(data.posts, format, prependTpl, appendTpl);
             } else {
                 data.posts.forEach(post => {
                     html += this.renderPost(post, template, showThumbnail, showExcerpt, showMeta, prependTpl, appendTpl);
@@ -773,15 +758,7 @@
         }
 
         processPostPlaceholders(tpl, post) {
-            return tpl
-                .replace(/\{id\}/g,            post.id            || '')
-                .replace(/\{title\}/g,          this.escapeHtml(post.title   || ''))
-                .replace(/\{url\}/g,            post.permalink     || '')
-                .replace(/\{date\}/g,           this.escapeHtml(post.date    || ''))
-                .replace(/\{modified\}/g,       this.escapeHtml(post.modified || ''))
-                .replace(/\{author\}/g,         this.escapeHtml(post.author  || ''))
-                .replace(/\{excerpt\}/g,        this.escapeHtml(post.excerpt || ''))
-                .replace(/\{comment_count\}/g,  post.comment_count != null ? post.comment_count : '');
+            return htaxSearchResults.fillPostTemplate(tpl, post);
         }
 
         /**
@@ -823,7 +800,7 @@
 
             if (showThumbnail && post.thumbnail) {
                 html += '<div class="htax-result-thumbnail">';
-                html += '<a href="' + post.permalink + '">';
+                html += '<a href="' + this.escapeHtml(post.permalink) + '">';
                 // post.thumbnail is an image URL.
                 html += '<img src="' + this.escapeHtml(post.thumbnail) + '" alt="" loading="lazy" />';
                 html += '</a></div>';
@@ -831,7 +808,7 @@
 
             html += '<div class="htax-result-content">';
             html += '<h3 class="htax-result-title">';
-            html += '<a href="' + post.permalink + '">' + this.escapeHtml(post.title) + '</a>';
+            html += '<a href="' + this.escapeHtml(post.permalink) + '">' + this.escapeHtml(post.title) + '</a>';
             html += '</h3>';
 
             if (showExcerpt && post.excerpt) {
@@ -853,9 +830,7 @@
         }
 
         escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            return htaxSearchResults.escapeHtml(text);
         }
     }
 
@@ -1209,9 +1184,7 @@
          * Escape HTML special characters to prevent XSS
          */
         escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            return htaxSearchResults.escapeHtml(text);
         }
 
         /**
@@ -1752,6 +1725,8 @@
             };
 
             this.$input.autocomplete({
+                // Scopes the plugin's menu styles to its own autocompletes.
+                classes: { 'ui-autocomplete': 'htax-ac-menu' },
                 source: this.prefetch ? prefetchSource : ajaxSource,
                 minLength: this.suggestOnFocus ? 0 : 1,
                 delay: this.prefetch ? 0 : 300,
@@ -2565,7 +2540,7 @@
                 || `${this.name}_${this.form.$form.attr('id')}[]`;
             const parentId = parseInt(data.parent, 10) || 0;
             const $parent = parentId ? $items.filter(`[data-term-id="${parentId}"]`) : $();
-            const indentOf = el => parseInt(el.style.paddingLeft, 10) || 0;
+            const indentOf = el => parseInt(el.style.paddingInlineStart, 10) || 0;
 
             const $input = $('<input type="checkbox">')
                 .attr({ name: inputName, value: id, 'data-term-name': data.name })
@@ -2574,7 +2549,7 @@
                 .attr('data-term-id', id)
                 .append($('<label>').append($input, document.createTextNode(' ' + data.name)));
             if ($items.filter('[data-parent-id]').length) {
-                $item.attr('data-parent-id', parentId).css('padding-left', ($parent.length ? indentOf($parent[0]) + 20 : 0) + 'px');
+                $item.attr('data-parent-id', parentId).css('padding-inline-start', ($parent.length ? indentOf($parent[0]) + 20 : 0) + 'px');
             }
 
             // Siblings: same parent, or at the top level when the parent isn't listed.

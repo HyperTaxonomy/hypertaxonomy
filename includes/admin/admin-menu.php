@@ -16,15 +16,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Register the Terms top-level admin menu and submenus.
  *
  * The top-level slug is "htax-terms" (a clean, query-string-free slug) so WordPress
- * generates a valid CSS class for the menu item. The slug "edit-tags.php?taxonomy=group"
- * would produce the class "toplevel_page_edit-tags?taxonomy=group" which contains "?"
+ * generates a valid CSS class for the menu item. The slug "edit-tags.php?taxonomy=htax_group"
+ * would produce the class "toplevel_page_edit-tags?taxonomy=htax_group" which contains "?"
  * and breaks WordPress's own menu JavaScript (querySelector rejects it as a CSS selector).
  *
- * Clicking the top-level "Terms" menu item redirects to edit-tags.php?taxonomy=group.
+ * Clicking the top-level "Terms" menu item redirects to edit-tags.php?taxonomy=htax_group.
  * All submenus are registered under "htax-terms" so WordPress auto-generates correct
  * admin.php?page=... URLs for them.
  *
- * Position 6 places Terms directly below the native Posts menu (position 5).
+ * By default the menu goes after the core WordPress menus, where WordPress places plugin menus. The
+ * Advanced setting "Terms Menu Position" moves it up below Posts; htax_admin_menu_position()
+ * returns the position either way.
  *
  * @since 1.0.0
  */
@@ -37,17 +39,17 @@ function htax_register_admin_menu() {
         'htax-terms',
         'htax_terms_menu_redirect',
         'dashicons-tag',
-        6
+        htax_admin_menu_position()
     );
 
     // Term Groups — default landing page. Slug contains ".php" so WordPress uses it as the
-    // direct URL (edit-tags.php?taxonomy=group) rather than wrapping it in admin.php?page=.
+    // direct URL (edit-tags.php?taxonomy=htax_group) rather than wrapping it in admin.php?page=.
     add_submenu_page(
         'htax-terms',
         __( 'Term Groups', 'hypertaxonomy' ),
         __( 'Term Groups', 'hypertaxonomy' ),
         'manage_term_relationships',
-        'edit-tags.php?taxonomy=group'
+        'edit-tags.php?taxonomy=' . HTAX_GROUP_TAXONOMY
     );
 
     // Remove the auto-added duplicate "Terms" submenu entry WordPress creates.
@@ -56,16 +58,37 @@ function htax_register_admin_menu() {
 add_action( 'admin_menu', 'htax_register_admin_menu' );
 
 /**
+ * Position of the Terms admin menu: below Posts when the Advanced setting "Terms Menu
+ * Position" asks for it, otherwise none, so WordPress adds it after the core WordPress menus.
+ *
+ * @since 1.0.0
+ * @return int|null Menu position, or null for the default place.
+ */
+function htax_admin_menu_position(): ?int {
+    $position = htax_get_setting( 'menu_below_posts' ) ? 6 : null;
+
+    /**
+     * Filters the position of the Terms admin menu.
+     *
+     * @since 1.0.0
+     * @param int|null $position Menu position (6 is directly below Posts), or null for the
+     *                           default place after the core WordPress menus.
+     */
+    $position = apply_filters( 'htax_admin_menu_position', $position );
+    return is_numeric( $position ) ? (int) $position : null;
+}
+
+/**
  * Redirect the htax-terms landing page to the Term Groups taxonomy screen.
  *
  * This callback is only reached if a user navigates directly to admin.php?page=htax-terms,
  * which should not happen in normal use (the Term Groups submenu link goes straight to
- * edit-tags.php?taxonomy=group). The redirect is a safety net.
+ * edit-tags.php?taxonomy=htax_group). The redirect is a safety net.
  *
  * @since 1.0.0
  */
 function htax_terms_menu_redirect(): void {
-    wp_safe_redirect( admin_url( 'edit-tags.php?taxonomy=group' ) );
+    wp_safe_redirect( admin_url( 'edit-tags.php?taxonomy=' . HTAX_GROUP_TAXONOMY ) );
     exit;
 }
 
@@ -80,7 +103,7 @@ function htax_register_relationship_types_submenu() {
         'htax-terms',
         __( 'Term Relationship Types', 'hypertaxonomy' ),
         __( 'Term Relationship Types', 'hypertaxonomy' ),
-        'manage_options',
+        'manage_hypertaxonomy_settings',
         'htax-term-relationships',
         'htax_render_term_relationships_page'
     );
@@ -93,6 +116,8 @@ add_action( 'admin_menu', 'htax_register_relationship_types_submenu', 15 );
  * with spaces treated as sorting after all alphanumeric characters — so "TermConnect …"
  * (no space at position 5) sorts before "Term Locations" (space at position 5).
  * Running at priority 999 ensures ATCF and TC have finished registering their items.
+ *
+ * @since 1.0.0
  */
 function htax_sort_terms_submenu(): void {
     global $submenu;
@@ -104,7 +129,7 @@ function htax_sort_terms_submenu(): void {
     $rest        = array();
 
     foreach ( array_values( $submenu['htax-terms'] ) as $item ) {
-        if ( isset( $item[2] ) && 'edit-tags.php?taxonomy=group' === $item[2] ) {
+        if ( isset( $item[2] ) && ( 'edit-tags.php?taxonomy=' . HTAX_GROUP_TAXONOMY ) === $item[2] ) {
             $groups_item = $item;
         } else {
             $rest[] = $item;
@@ -128,13 +153,13 @@ function htax_sort_terms_submenu(): void {
 add_action( 'admin_menu', 'htax_sort_terms_submenu', 999 );
 
 add_action( 'admin_head', function () {
-    echo '<style>#adminmenu a[href*="htax-term-relationships"], #adminmenu a[href*="htax-link-types"] { white-space: nowrap; }</style>';
+    htax_print_inline_style( 'htax-admin-menu', '#adminmenu a[href*="htax-term-relationships"], #adminmenu a[href*="htax-link-types"] { white-space: nowrap; }' );
 } );
 
 /**
  * Set the active parent menu to "Terms" when browsing Term Groups pages.
  *
- * When on edit-tags.php?taxonomy=group, $pagenow = "edit-tags.php" and WordPress
+ * When on edit-tags.php?taxonomy=htax_group, $pagenow = "edit-tags.php" and WordPress
  * cannot automatically match "htax-terms" as the parent. This filter corrects the
  * highlighted state for both the term list and the edit-term screens.
  *
@@ -145,7 +170,7 @@ add_action( 'admin_head', function () {
 function htax_terms_menu_parent_file( $parent_file ) {
     global $pagenow, $taxnow;
 
-    if ( ( 'edit-tags.php' === $pagenow || 'term.php' === $pagenow ) && 'group' === $taxnow ) {
+    if ( ( 'edit-tags.php' === $pagenow || 'term.php' === $pagenow ) && HTAX_GROUP_TAXONOMY === $taxnow ) {
         return 'htax-terms';
     }
 
@@ -163,8 +188,8 @@ add_filter( 'parent_file', 'htax_terms_menu_parent_file' );
 function htax_terms_menu_submenu_file( $submenu_file ) {
     global $pagenow, $taxnow;
 
-    if ( ( 'edit-tags.php' === $pagenow || 'term.php' === $pagenow ) && 'group' === $taxnow ) {
-        return 'edit-tags.php?taxonomy=group';
+    if ( ( 'edit-tags.php' === $pagenow || 'term.php' === $pagenow ) && HTAX_GROUP_TAXONOMY === $taxnow ) {
+        return 'edit-tags.php?taxonomy=' . HTAX_GROUP_TAXONOMY;
     }
 
     return $submenu_file;
@@ -181,7 +206,7 @@ add_filter( 'submenu_file', 'htax_terms_menu_submenu_file' );
 function htax_admin_justify_help_text() {
     $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
     if ( in_array( $page, array( 'htax-synonyms', 'htax-merge-terms', 'htax-convert-terms', 'htax-term-relationships', 'hypertaxonomy' ), true ) ) {
-        echo '<style>.wrap p:not(td p):not(th p):not(.notice p), .wrap p:has(+ table) { text-align: justify; hyphens: none; }</style>';
+        htax_print_inline_style( 'htax-admin-help-text', '.wrap p:not(td p):not(th p):not(.notice p), .wrap p:has(+ table) { text-align: justify; hyphens: none; }' );
     }
 }
 add_action( 'admin_head', 'htax_admin_justify_help_text' );

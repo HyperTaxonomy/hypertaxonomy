@@ -23,7 +23,7 @@ HyperTaxonomy provides a complete PHP API for displaying terms as styled pills w
 
 Icons are images from the media library, raster or SVG, stored as standard WordPress attachments. The attachment ID is saved in `_htax_icon_id` term meta.
 
-**Dimension enforcement** is applied at selection time in the admin UI (`htax-term-icons.js`):
+**Dimension enforcement** is applied at selection time in the admin UI (`htax-term-icons.js`), and again on save (see `assign_icon()` below):
 
 | Image dimensions | Behavior |
 |---|---|
@@ -34,11 +34,17 @@ Icons are images from the media library, raster or SVG, stored as standard WordP
 
 **`wp_ajax_htax_crop_term_icon`** — requires nonce (`htax_crop_term_icon`) and `manage_term_icons` capability. Accepts `id`, `x`, `y`, `w`, `h`, `dst_w`, `dst_h`. Creates a child attachment registered under the original's `post_parent`. All registered `htax-icon-*` sizes are generated via `wp_generate_attachment_metadata()`.
 
-**Programmatic assignment** — to set a term's icon from code, store the attachment ID directly:
+**Programmatic assignment** — to set a term's icon from code, use `assign_icon()`. It makes the checks the term edit screen makes on save: icons are on for the term's taxonomy, the attachment is an image (raster or SVG), and a raster image is at least the configured size. It then generates the taxonomy's icon sizes (cropped from the centre if the image is larger), names the file after the term slug unless site content uses the image, and stores the ID. It doesn't check capabilities.
+
 ```php
-update_term_meta( $term_id, '_htax_icon_id', $attachment_id );
+$result = HyperTaxonomy_Term_Icons::get_instance()->assign_icon( $term_id, $attachment_id );
+if ( is_wp_error( $result ) ) {
+    // Codes: htax_icon_no_term, htax_icon_feature_off, htax_icon_not_image, htax_icon_too_small.
+    error_log( $result->get_error_message() );
+}
 ```
-No dimension validation is applied on the PHP side; that is a UI-only guard.
+
+Writing `_htax_icon_id` with `update_term_meta()` skips these checks and the size generation, so the icon may show at the wrong size. HyperTaxonomy's import uses `assign_icon()` too.
 
 ---
 
@@ -99,11 +105,17 @@ if ( $icon ) {
 
 ### Getting Icon URLs and HTML
 
+#### Term icon data
+
+`htax_get_term_icon( WP_Term|int $term ): ?array`
+
+Returns the term's icon — `attachment_id`, plus `url`, `width` and `height` under each of `small`, `medium` and `large` — or `null` when no icon is set or the taxonomy's Term Icons feature is off. Every HyperTaxonomy icon display reads icons through this function. Before showing many terms, call `htax_prime_term_icons( $terms )` to load all their icons in two queries.
+
 #### Term icon URL
 
-`htax_get_term_icon_url( WP_Term|int $term, string $size = 'htax-icon-small' ): string`
+`htax_get_term_icon_url( WP_Term|int $term, string $size = 'small' ): string|false`
 
-Returns the URL of the term's icon at the given size, or an empty string if no icon is set.
+Returns the URL of the term's icon at the given size, or `false` if no icon is set.
 
 ```php
 $url = htax_get_term_icon_url( $term, 'small' );
@@ -113,12 +125,12 @@ $url = htax_get_term_icon_url( $term, 'small' );
 
 #### Term icon image tag
 
-`htax_get_term_icon_html( WP_Term|int $term, string $size = 'htax-icon-small', array $attr = [] ): string`
+`htax_get_term_icon_html( WP_Term|int $term, string $size = 'small', array $attr = [] ): string`
 
-Returns an `<img>` tag for the term's icon, or an empty string if no icon is set. Works on both admin and frontend.
+Returns an `<img>` tag for the term's icon, or an empty string if no icon is set. Works on both admin and frontend. `$attr['class']` replaces the default `htax-term-icon` class, which carries the taxonomy's corner style; keep it to keep the corners.
 
 ```php
-$img = htax_get_term_icon_html( $term, 'small', [ 'class' => 'term-icon' ] );
+$img = htax_get_term_icon_html( $term, 'small', [ 'class' => 'htax-term-icon term-icon' ] );
 echo $img;
 ```
 
@@ -145,10 +157,10 @@ Returns HTML for a single term pill.
 
 ```php
 $pill = htax_get_term_pill( $term, [
-    'icon_size'        => 'small',       // 'small', 'medium', 'large'
-    'show_placeholder' => true,          // Show icon-shaped color placeholder when no icon
-    'link'             => true,          // false = non-clickable <span>
-    'class'            => 'htax-pill',   // Additional CSS class
+    'icon_size'  => 'small',      // 'small', 'medium', 'large'
+    'show_icons' => 'always',     // '' (default) = the taxonomy's Icon Display setting
+    'link'       => true,         // false = non-clickable <span>
+    'class'      => 'htax-pill',  // Wrapper CSS class
 ] );
 echo $pill;
 ```
@@ -163,18 +175,18 @@ Outputs all term pills for a post's terms in the given taxonomy. Useful for disp
 // In a theme template (e.g., single.php, content.php):
 if ( function_exists( 'htax_the_term_pills' ) ) {
     htax_the_term_pills( get_the_ID(), 'post_tag', [
-        'before'           => '<div class="post-tags">',
-        'after'            => '</div>',
-        'separator'        => ' ',
-        'show_placeholder' => false,
-        'icon_size'        => 'small',
+        'before'     => '<div class="post-tags">',
+        'after'      => '</div>',
+        'separator'  => ' ',
+        'show_icons' => '',        // '' = the taxonomy's Icon Display setting
+        'icon_size'  => 'small',
     ] );
 }
 ```
 
 #### Add an icon to a term link
 
-`htax_add_icon_to_term_link( string $term_link, WP_Term $term, string $show_icons = 'when_available', bool $is_hidden = false ): string`
+`htax_add_icon_to_term_link( string $term_link, WP_Term $term, string $show_icons = '', bool $is_hidden = false ): string`
 
 Wraps an existing `<a>` tag with icon HTML. Useful for filtering WordPress's native term link output.
 
@@ -195,11 +207,11 @@ add_filter( 'term_links-post_tag', function( $links ) {
 } );
 ```
 
-`$show_icons` options: `'never'`, `'when_available'`, `'always'` (always shows a placeholder if no icon).
+`$show_icons` options: `'never'`, `'when_available'`, `'always'` (always shows a placeholder if no icon), or `''` for the taxonomy's Icon Display setting — the default here and in the pill functions.
 
 ### Icon Sizes
 
-The configured dimensions are the **large** (full) size. Upload at large size; WordPress generates medium and small automatically. The medium and small percentages default to 50% and 25% but are configurable per taxonomy in **Settings → HyperTaxonomy → Icons**. Changing percentages regenerates the smaller sizes from existing uploads without requiring re-upload.
+The configured dimensions are the **large** (full) size. Upload at large size; WordPress generates medium and small automatically. The medium and small percentages default to 50% and 25% but are configurable per taxonomy in **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Icons**. Changing percentages regenerates the smaller sizes from existing uploads without requiring re-upload.
 
 | Shortcut | Full name pattern | Default fraction | Use case |
 |----------|------------------|------------------|----------|
@@ -211,7 +223,7 @@ API functions accept both the shortcut (`'small'`) and the full name, and resolv
 
 ### Pill Styling
 
-Pills inherit border-radius from **[Settings > HyperTaxonomy > Icons](../user-guide/plugin-settings.html#icons-tab)** per-taxonomy configuration. The border-radius applies to both the icon/placeholder and the pill container, creating a seamless visual style. Default CSS class is `htax-pill`; the plugin stylesheet provides base styling.
+Pills inherit border-radius from **[Settings&nbsp;→ HyperTaxonomy&nbsp;→ Icons](../user-guide/plugin-settings.html#icons-tab)** per-taxonomy configuration. The border-radius applies to both the icon/placeholder and the pill container, creating a seamless visual style. Default CSS class is `htax-pill`; the plugin stylesheet provides base styling.
 
 ---
 
@@ -224,7 +236,7 @@ The post editor displays the following visual cues:
 - **Includes badge** (`⇉ [N]`): Light blue circle with a rightward-double-arrow symbol and count. Indicates this term's archive effectively includes N other terms' posts (via direct inclusion, inclusion groups, or container-group relationships).
 - **Container badge** (`⇇ [N]`): Light green circle with a leftward-double-arrow symbol and count. Indicates N other terms include this term's posts in their archives.
 - **Redirect styling** (*italic text*): When a term is a redirect, its pill/list item is displayed in italics. An additional hook symbol (↪, U+21AA) is appended to the term name as an extra visual cue.
-- **Hidden styling** (*opacity fade*): Terms marked as hidden are displayed with reduced opacity (45%).
+- **Hidden styling** (<span style="opacity: .45">opacity fade</span>): Terms marked as hidden are displayed with reduced opacity (45%).
 
 **Badge colors:**
 
@@ -235,13 +247,13 @@ Badge rendering is handled by `admin/js/htax-post-edit.js` and `admin/css/htax-p
 
 **Which features appear is governed by two gates, both of which must be on:**
 
-1. **Per-user preference** toggled in the Gutenberg block editor's **··· menu (More options) → HyperTaxonomy group** ([Editing Posts](../user-guide/editing-posts.html) describes each toggle). These are stored in the `core/preferences` store under the `htax/post-edit` scope and persist per user. Defaults:
+1. **Per-user preference** toggled in the Gutenberg block editor's **··· menu (More options)&nbsp;→ HyperTaxonomy group** ([Editing Posts](../user-guide/editing-posts.html) describes each toggle). These are stored in the `core/preferences` store under the `htax/post-edit` scope and persist per user. Defaults:
    - Inclusion Badges — off by default
    - Container Badges — off by default
    - Redirect Indicators — on by default
    - Hidden Terms — on by default
    - Sticky Pushpins — off by default
-2. The corresponding feature enabled for that taxonomy (e.g. `redirects`, `term_relationships`, `visibility`, `customize_archives`) in **[Settings → HyperTaxonomy → Features](../user-guide/plugin-settings.html#features-tab)**.
+2. The corresponding feature enabled for that taxonomy (e.g. `redirects`, `term_relationships`, `visibility`, `customize_archives`) in **[Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features](../user-guide/plugin-settings.html#features-tab)**.
 
 **JS globals emitted alongside `htaxTermMeta`:**
 

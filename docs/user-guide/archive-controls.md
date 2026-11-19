@@ -17,9 +17,9 @@ Sort and filter controls for archives, post lists and search results, and the Hy
 
 ---
 
-## [ht_sort_order_options]
+## [htax_sort_order_options]
 
-A standalone pill-based sort order selector. Users can add, remove, reorder, and toggle the direction of sort criteria. Primarily used on archive pages (where changing the sort order navigates to a new URL) or inside `[ht_search_form]` (where it submits the form with the updated order).
+A standalone pill-based sort order selector. Users can add, remove, reorder, and toggle the direction of sort criteria. Primarily used on archive pages (where changing the sort order navigates to a new URL) or inside `[htax_search_form]` (where it submits the form with the updated order).
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -36,28 +36,28 @@ Fields already in `default` appear as active pills on first load; remaining fiel
 
 **Archive use (navigate mode):**
 ```
-[ht_sort_order_options fields="date,modified,title" action="navigate"]
+[htax_sort_order_options fields="date,modified,title" action="navigate"]
 ```
 Place anywhere on an archive template. Changing the sort order appends `?htax_orderby=field:dir,…` to the URL and navigates. The archive query automatically applies the sort. All the fields above work on archives. `relevance` ranks posts by how central this archive's term is to them.
 
 **Inside a search form (submit mode):**
 ```
-[ht_search_form ajax="" orderby="relevance:desc,date:desc"]
-    [ht_pills_field ...]
-    [ht_sort_order_options fields="relevance,date,title" action="submit" state="collapsed"]
-    [ht_search_submit text="Search"]
-[/ht_search_form]
+[htax_search_form ajax="" orderby="relevance:desc,date:desc"]
+    [htax_pills_field ...]
+    [htax_sort_order_options fields="relevance,date,title" action="submit" state="collapsed"]
+    [htax_search_submit text="Search"]
+[/htax_search_form]
 ```
 
 ---
 
 ## HT Sort Order Options Block
 
-The **HT Sort Order Options** Gutenberg block is the block-editor equivalent of `[ht_sort_order_options action="navigate"]`. It is designed for FSE (Full Site Editing) archive and search templates where you want to give visitors a sort control without a shortcode.
+The **HT Sort Order Options** Gutenberg block is the block-editor equivalent of `[htax_sort_order_options action="navigate"]`. It is designed for FSE (Full Site Editing) archive and search templates where you want to give visitors a sort control without a shortcode.
 
 ![The HT Sort Order Options block in the editor: the block's preview pane open from the inserter, the sort control as visitors see it, with the default sort as pills and the other offered fields in the open picker, below the context notice, and its Sort Fields and Display settings](../assets/images/screenshots/sort-order-options-block.png)
 
-Find it in the block inserter under **HyperTaxonomy → HT Sort Order Options**, or search for "hypertaxonomy".
+Find it in the block inserter under **HyperTaxonomy&nbsp;→ HT Sort Order Options**, or search for "hypertaxonomy".
 
 **When it renders:** The block only produces output on HyperTaxonomy-enabled taxonomy archives (category, tag, or custom taxonomy) and on WordPress search results pages — the two contexts where the `?htax_orderby=` URL parameter is consumed. On any other page type the block renders nothing.
 
@@ -67,7 +67,7 @@ Find it in the block inserter under **HyperTaxonomy → HT Sort Order Options**,
 
 *Display* — Set the initial state (expanded or collapsed), a default sort value (e.g. `date:desc`), custom button labels for the collapsed and expanded states, and an additional CSS class.
 
-**Action mode:** Always `navigate`. Changing the sort order rewrites the current URL with `?htax_orderby=…` and navigates. For `submit` mode (search forms) or event mode (AJAX post lists) use the `[ht_sort_order_options]` shortcode directly.
+**Action mode:** Always `navigate`. Changing the sort order rewrites the current URL with `?htax_orderby=…` and navigates. For `submit` mode (search forms) or event mode (AJAX post lists) use the `[htax_sort_order_options]` shortcode directly.
 
 **In the editor:** the block shows the sort control as visitors see it: the default sort as pills, and the other offered fields in an open picker, as after clicking **+**.
 
@@ -79,21 +79,21 @@ Find it in the block inserter under **HyperTaxonomy → HT Sort Order Options**,
 
 A collapsible filter panel that lets visitors narrow results by taxonomy terms, date range, or author. Works on term archives, post list shortcodes, and search result containers.
 
-### [ht_filter_options] — Full Form
+### [htax_filter_options] — Full Form
 
-Wrap child filter shortcodes inside `[ht_filter_options]` to create a filter panel:
+Wrap child filter shortcodes inside `[htax_filter_options]` to create a filter panel:
 
 ```
-[ht_filter_options action="navigate" state="collapsed" label="Filter"]
-    [ht_filter_terms taxonomy="post_tag" label="Tags" match="any" primary="true"
+[htax_filter_options action="navigate" state="collapsed" label="Filter"]
+    [htax_filter_terms taxonomy="post_tag" label="Tags" match="any" primary="true"
         include_group_options="3"]
-    [ht_filter_terms taxonomy="category" label="Categories" match="any"]
-    [ht_filter_date_published label="Date" type="range"]
-    [ht_filter_author label="Author"]
-[/ht_filter_options]
+    [htax_filter_terms taxonomy="category" label="Categories" match="any"]
+    [htax_filter_date_published label="Date" type="range"]
+    [htax_filter_author label="Author"]
+[/htax_filter_options]
 ```
 
-**`[ht_filter_options]` parameters:**
+**`[htax_filter_options]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -104,9 +104,9 @@ Wrap child filter shortcodes inside `[ht_filter_options]` to create a filter pan
 | `text_expanded` | Button label when expanded (defaults to `label`) | — |
 | `class` | Additional CSS classes on the root element | — |
 
-#### [ht_filter_terms]
+#### [htax_filter_terms]
 
-Adds a term-based filter group. One `[ht_filter_terms]` per taxonomy per panel.
+Adds a term-based filter group. One `[htax_filter_terms]` per taxonomy per panel.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -114,7 +114,7 @@ Adds a term-based filter group. One `[ht_filter_terms]` per taxonomy per panel.
 | `label` | Group label | taxonomy label |
 | `type` | Display style: `pills` or `checklist` | auto (pills for flat, checklist for hierarchical) |
 | `match` | Filter logic: `any` (OR), `all` (AND), `none` (NOT IN) | `any` |
-| `primary` | `true` to mark as the primary filter | `false` (first `[ht_filter_terms]` is implicit primary) |
+| `primary` | `true` to mark as the primary filter | `false` (first `[htax_filter_terms]` is implicit primary) |
 | `include_group_options` | Group IDs; limits option pool to terms from those groups | — |
 | `exclude_group_options` | Group IDs; removes their terms from the option pool | — |
 | `include_term_options` | Term IDs to force into the pool | — |
@@ -125,14 +125,14 @@ Adds a term-based filter group. One `[ht_filter_terms]` per taxonomy per panel.
 | `exclude_terms` | Term IDs to pre-select as excluded | — |
 
 **Primary filter rules:**
-- At most one `[ht_filter_terms]` may have `primary="true"`. If none is marked, the first one is treated as primary.
-- With the inline `filters=` form on `[ht_post_list]`, the primary filter's initial selection also includes the list's `filter_terms`, and those terms are forced into the option pool even if the pool definition does not cover them.
+- At most one `[htax_filter_terms]` may have `primary="true"`. If none is marked, the first one is treated as primary.
+- With the inline `filters=` form on `[htax_post_list]`, the primary filter's initial selection also includes the list's `filter_terms`, and those terms are forced into the option pool even if the pool definition does not cover them.
 - `primary="true"` is invalid with `match="none"` (silently demoted to non-primary).
 - An empty selection is a no-op — removing all selected terms shows all posts. The exception is an AJAX search form with nothing entered: removing the last selection empties the results area.
 
-**Archive term exclusion:** On a term archive page, the archive's own term is automatically excluded from the option pool for any `[ht_filter_terms]` whose `taxonomy` matches the archive's taxonomy. No explicit `exclude_term_options` needed.
+**Archive term exclusion:** On a term archive page, the archive's own term is automatically excluded from the option pool for any `[htax_filter_terms]` whose `taxonomy` matches the archive's taxonomy. No explicit `exclude_term_options` needed.
 
-#### [ht_filter_date_published] and [ht_filter_date_modified]
+#### [htax_filter_date_published] and [htax_filter_date_modified]
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -141,30 +141,30 @@ Adds a term-based filter group. One `[ht_filter_terms]` per taxonomy per panel.
 
 Empty date fields = no-op (no restriction applied).
 
-#### [ht_filter_author]
+#### [htax_filter_author]
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `label` | Group label | `"Author"` |
 
-The options are every author with a published post of the post type being listed: the list's `post_type` for the inline `filters=` form on `[ht_post_list]`, and every indexed post type otherwise. Empty selection = no-op.
+The options are every author with a published post of the post type being listed: the list's `post_type` for the inline `filters=` form on `[htax_post_list]`, and every indexed post type otherwise. Empty selection = no-op.
 
 ### Inline Filter Panel (simplified form)
 
-Instead of a full `[ht_filter_options]` shortcode, use the `filters` and `filter_options` attributes directly on `[ht_post_list]` or `[ht_search_results]`:
+Instead of a full `[htax_filter_options]` shortcode, use the `filters` and `filter_options` attributes directly on `[htax_post_list]` or `[htax_search_results]`:
 
 ```
-[ht_post_list include_groups="3"
+[htax_post_list include_groups="3"
     filters="date_published,author,post_tag,category"
     filter_options=",,group:2,group:5"]
 ```
 
 | `filters` keyword | Equivalent to |
 |-------------------|---------------|
-| `date_published` | `[ht_filter_date_published type="range"]` |
-| `date_modified` | `[ht_filter_date_modified type="range"]` |
-| `author` | `[ht_filter_author]` |
-| any taxonomy slug | `[ht_filter_terms taxonomy="…"]` |
+| `date_published` | `[htax_filter_date_published type="range"]` |
+| `date_modified` | `[htax_filter_date_modified type="range"]` |
+| `author` | `[htax_filter_author]` |
+| any taxonomy slug | `[htax_filter_terms taxonomy="…"]` |
 
 `filter_options` is a comma-separated list of per-position values aligned by index to `filters`:
 
@@ -174,7 +174,7 @@ Instead of a full `[ht_filter_options]` shortcode, use the `filters` and `filter
 | `single` | Date filters: single date picker |
 | `group:N` | Term filters: pool = terms from group N |
 
-**Simplified form conventions:** The first taxonomy slug in `filters` is implicitly `primary="true"`. All filters use `match="any"`. For `match="all"`, `match="none"`, or complex pool definitions, use the full `[ht_filter_options]` shortcode.
+**Simplified form conventions:** The first taxonomy slug in `filters` is implicitly `primary="true"`. All filters use `match="any"`. For `match="all"`, `match="none"`, or complex pool definitions, use the full `[htax_filter_options]` shortcode.
 
 ### Action modes
 
@@ -182,24 +182,24 @@ Instead of a full `[ht_filter_options]` shortcode, use the `filters` and `filter
 |------|----------|-------------|
 | `navigate` | Archive pages | Rewrites URL with `?htax_filter[taxonomy]=ids&htax_filter[date_from]=…` and navigates. A term filter with `match="all"` or `match="none"` adds `htax_filter_match[taxonomy]=all` or `none`. The archive query reads and applies these params automatically. |
 | `submit` | Forms | Submits the ancestor `<form>`, forwarding filter state as POST fields. |
-| *(empty)* | AJAX result shortcodes | Fires `htax:filter-change` event. Result shortcodes (`[ht_post_list]`, `[ht_search_results]`) listen and re-query immediately. |
+| *(empty)* | AJAX result shortcodes | Fires `htax:filter-change` event. Result shortcodes (`[htax_post_list]`, `[htax_search_results]`) listen and re-query immediately. |
 
-`[ht_filter_options]` defaults to `navigate`, so next to a `[ht_post_list]` or `[ht_search_results]`, set `action=""`. The `filters=` inline form always uses the event (AJAX) mode.
+`[htax_filter_options]` defaults to `navigate`, so next to a `[htax_post_list]` or `[htax_search_results]`, set `action=""`. The `filters=` inline form always uses the event (AJAX) mode.
 
 ### Examples
 
 ```
-[ht_filter_options action="navigate"]
-    [ht_filter_terms taxonomy="post_tag" label="Tags" primary="true" include_group_options="3"]
-    [ht_filter_date_published label="Date"]
-[/ht_filter_options]
+[htax_filter_options action="navigate"]
+    [htax_filter_terms taxonomy="post_tag" label="Tags" primary="true" include_group_options="3"]
+    [htax_filter_date_published label="Date"]
+[/htax_filter_options]
 
-[ht_post_list include_groups="5"
+[htax_post_list include_groups="5"
     filters="post_tag,date_published"
     filter_options="group:3,"]
 
-[ht_power_search ajax="results"]
-[ht_search_results id="results"
+[htax_power_search ajax="results"]
+[htax_search_results id="results"
     filters="category,author"
     filter_options="group:7,"]
 ```
@@ -236,7 +236,7 @@ Select a Latest Posts block, open its settings in the sidebar, and find **HT Ter
 
 ### How the HT Term Group Filter works
 
-**Choosing groups:** type two or more characters to search for groups by name, or browse the preloaded list. Select one or more groups. The block then shows only posts that carry at least one term belonging to any of the selected groups (OR logic — selecting groups A and B includes posts from A, posts from B, or posts from both). The filter applies across every HyperTaxonomy-enabled taxonomy registered for the block's post type — no taxonomy selector is needed.
+**Choosing groups:** type two or more characters to search for groups by name, or browse the preloaded list. Select one or more groups. The block then shows only posts that carry at least one term belonging to any of the selected groups (OR logic — selecting groups A and B includes posts from A, posts from B, or posts from both). The filter applies across every HyperTaxonomy-enabled taxonomy with **Group Assignment** on that is registered for the block's post types — no taxonomy selector is needed. If the selected groups have no members there (or only [hidden](per-term-settings.html#term-visibility) ones the visitor can't see), the block shows no posts, as the groups' archives do.
 
 **Subgroup expansion:** group hierarchy is respected. If you select a parent group, posts tagged with terms in any of its child or descendant groups are also included.
 

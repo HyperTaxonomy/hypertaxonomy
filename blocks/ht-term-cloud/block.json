@@ -84,7 +84,7 @@
         },
         "show_icons": {
             "type": "string",
-            "default": "when_available"
+            "default": ""
         },
         "class": {
             "type": "string",

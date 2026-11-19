@@ -239,7 +239,7 @@ details.htax-term-list-collapsible > summary.htax-collapsible-header::-moz-list-
 details.htax-term-list-collapsible > summary.htax-collapsible-header::before {
 	content: '▶';
 	display: inline-block;
-	margin-right: 8px;
+	margin-inline-end: 8px;
 	font-size: 12px;
 	transition: transform 0.2s ease;
 }
@@ -319,7 +319,7 @@ details.htax-group > summary::-webkit-details-marker {
 details.htax-group > summary::before {
 	content: '▶';
 	display: inline-block;
-	margin-right: 5px;
+	margin-inline-end: 5px;
 	transition: transform 0.2s ease;
 }
 
@@ -327,10 +327,6 @@ details.htax-group[open] > summary::before {
 	transform: rotate(90deg);
 }
 
-.htax-group-icon {
-	display: inline-block;
-	margin-right: 3px;
-}
 
 .htax-group-count {
 	color: #666;
@@ -338,7 +334,7 @@ details.htax-group[open] > summary::before {
 }
 
 .htax-group-content {
-	padding-left: 20px;
+	padding-inline-start: 20px;
 	margin-top: 2px;
 	margin-bottom: 2px;
 }
@@ -365,9 +361,17 @@ details.htax-group[open] > summary::before {
 }
 
 .htax-term-icon,
+/* Each term is its own bidi run, so terms keep their order in right-to-left text
+   even when names, counts and separators are in a left-to-right script */
+.htax-cloud-term,
+.htax-term-item {
+	unicode-bidi: isolate;
+}
+
+.htax-term-emoji,
 .htax-pill-placeholder {
 	display: inline-block;
-	margin-right: 5px;
+	margin-inline-end: 5px;
 	vertical-align: middle;
 }
 
@@ -387,7 +391,7 @@ details.htax-group[open] > summary::before {
 .htax-term-count {
 	color: #666;
 	font-size: 0.85em;
-	margin-left: 3px;
+	margin-inline-start: 3px;
 }
 
 .htax-redirect-term {
@@ -470,7 +474,7 @@ details.htax-group[open] > summary::before {
 
 .htax-letter-terms {
 	margin: 10px 0;
-	padding-left: 0;
+	padding-inline-start: 0;
 	list-style: none;
 }
 
@@ -495,7 +499,7 @@ details.htax-group[open] > summary::before {
 .htax-term-count {
 	color: #666;
 	font-size: 0.9em;
-	margin-left: 3px;
+	margin-inline-start: 3px;
 }
 
 .htax-redirect-term {

@@ -37,6 +37,30 @@ function htax_set_term_edit_lock( int $term_id ): void {
 }
 
 /**
+ * The user holding an edit lock, from its stored "time:user_id" value: false when there is
+ * no lock, it is the current user's own, or it has expired.
+ *
+ * @since 1.0.0
+ * @param string $lock Stored lock value, or '' for none.
+ * @return WP_User|false
+ */
+function htax_edit_lock_holder( string $lock ) {
+    if ( '' === $lock ) {
+        return false;
+    }
+    [ $time, $user_id ] = array_pad( explode( ':', $lock, 2 ), 2, 0 );
+    $user_id            = (int) $user_id;
+    if ( get_current_user_id() === $user_id ) {
+        return false;
+    }
+    if ( time() - (int) $time > HTAX_LOCK_TIMEOUT ) {
+        return false;
+    }
+    $user = get_userdata( $user_id );
+    return $user ? $user : false;
+}
+
+/**
  * Check whether a term is locked by another user.
  *
  * Returns the locking user, or false if: no lock exists, lock belongs to the
@@ -47,20 +71,7 @@ function htax_set_term_edit_lock( int $term_id ): void {
  * @return WP_User|false
  */
 function htax_check_term_edit_lock( int $term_id ) {
-    $lock = get_term_meta( $term_id, '_htax_edit_lock', true );
-    if ( ! $lock ) {
-        return false;
-    }
-    [ $time, $user_id ] = array_pad( explode( ':', $lock, 2 ), 2, 0 );
-    $user_id = (int) $user_id;
-    if ( get_current_user_id() === $user_id ) {
-        return false;
-    }
-    if ( time() - (int) $time > HTAX_LOCK_TIMEOUT ) {
-        return false;
-    }
-    $user = get_userdata( $user_id );
-    return $user ? $user : false;
+    return htax_edit_lock_holder( (string) get_term_meta( $term_id, '_htax_edit_lock', true ) );
 }
 
 // ============================================================================
@@ -90,19 +101,7 @@ function htax_set_rt_edit_lock( string $slug ): void {
  */
 function htax_check_rt_edit_lock( string $slug ) {
     $lock = htax_get_transient( 'htax_rt_lock_' . $slug );
-    if ( false === $lock ) {
-        return false;
-    }
-    [ $time, $user_id ] = array_pad( explode( ':', $lock, 2 ), 2, 0 );
-    $user_id = (int) $user_id;
-    if ( get_current_user_id() === $user_id ) {
-        return false;
-    }
-    if ( time() - (int) $time > HTAX_LOCK_TIMEOUT ) {
-        return false;
-    }
-    $user = get_userdata( $user_id );
-    return $user ? $user : false;
+    return htax_edit_lock_holder( false === $lock ? '' : (string) $lock );
 }
 
 // ============================================================================
@@ -122,8 +121,7 @@ function htax_check_rt_edit_lock( string $slug ) {
  * @return array
  */
 function htax_heartbeat_refresh_lock( array $response, array $data ): array {
-    $options = HyperTaxonomy_Settings::get_instance()->get_options();
-    if ( empty( $options['edit_lock_enabled'] ) ) {
+    if ( ! htax_get_setting( 'edit_lock_enabled' ) ) {
         return $response;
     }
 
@@ -159,7 +157,7 @@ function htax_heartbeat_refresh_lock( array $response, array $data ): array {
 
         if ( $slug
             && wp_verify_nonce( $nonce, 'htax_lock_rt_' . $slug )
-            && current_user_can( 'manage_options' )
+            && current_user_can( 'manage_hypertaxonomy_settings' )
         ) {
             $locked_by = htax_check_rt_edit_lock( $slug );
             if ( $locked_by ) {
@@ -179,6 +177,36 @@ function htax_heartbeat_refresh_lock( array $response, array $data ): array {
 }
 add_filter( 'heartbeat_received', 'htax_heartbeat_refresh_lock', 10, 2 );
 
+/**
+ * Release the current user's edit lock on a term or relationship type when they leave its
+ * edit screen, so others can open it at once instead of waiting for the lock to expire.
+ * Sent by the lock script on pagehide; a lock someone else has taken over is left alone.
+ *
+ * @since 1.0.0
+ */
+function htax_ajax_release_edit_lock(): void {
+    $term_id = isset( $_POST['term_id'] ) ? absint( wp_unslash( $_POST['term_id'] ) ) : 0;
+    $slug    = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+    $own     = static function ( $lock ): bool {
+        $parts = explode( ':', (string) $lock, 2 );
+        return isset( $parts[1] ) && get_current_user_id() === (int) $parts[1];
+    };
+
+    if ( $term_id ) {
+        check_ajax_referer( 'htax_lock_term_' . $term_id, 'nonce' );
+        if ( current_user_can( 'edit_term', $term_id ) && $own( get_term_meta( $term_id, '_htax_edit_lock', true ) ) ) {
+            delete_term_meta( $term_id, '_htax_edit_lock' );
+        }
+    } elseif ( '' !== $slug ) {
+        check_ajax_referer( 'htax_lock_rt_' . $slug, 'nonce' );
+        if ( current_user_can( 'manage_hypertaxonomy_settings' ) && $own( htax_get_transient( 'htax_rt_lock_' . $slug ) ) ) {
+            htax_delete_transient( 'htax_rt_lock_' . $slug );
+        }
+    }
+    wp_die( '', '', array( 'response' => 204 ) );
+}
+add_action( 'wp_ajax_htax_release_edit_lock', 'htax_ajax_release_edit_lock' );
+
 // ============================================================================
 // SHARED HELPERS
 // ============================================================================
@@ -187,13 +215,16 @@ add_filter( 'heartbeat_received', 'htax_heartbeat_refresh_lock', 10, 2 );
  * Enqueue the lock JS and pass configuration data to the client.
  *
  * @since 1.0.0
- * @param array $config Script configuration. {
+ * @param array $config {
+ *     Script configuration.
+ *
  *     @type int|null    $term_id   Term ID (for term locks).
  *     @type string|null $rt_slug   Relationship type slug (for RT locks).
  *     @type string      $nonce     Per-item nonce.
  *     @type array|false $locked    Locking user data (name, avatar, take_over_url, back_url),
  *                                  or false if current user holds the lock.
  *     @type string      $list_url  URL of the relevant list screen.
+ *     @type string      $ajax_url  admin-ajax.php, for releasing the lock on leaving.
  * }
  */
 function htax_enqueue_lock_script( array $config ): void {
@@ -209,6 +240,7 @@ function htax_enqueue_lock_script( array $config ): void {
         'rt_slug'  => null,
         'locked'   => false,
         'list_url' => admin_url( 'edit-tags.php' ),
+        'ajax_url' => admin_url( 'admin-ajax.php' ),
         'i18n'     => array(
             'taken_over_suffix'  => __( 'has taken over editing this term.', 'hypertaxonomy' ),
             'taken_over_changes' => __( 'Your unsaved changes have been lost.', 'hypertaxonomy' ),
@@ -220,7 +252,7 @@ function htax_enqueue_lock_script( array $config ): void {
     if ( isset( $config['i18n'] ) ) {
         $merged['i18n'] = array_merge( $defaults['i18n'], $config['i18n'] );
     }
-    wp_localize_script( 'htax-term-edit-lock', 'HTAXLock', $merged );
+    wp_localize_script( 'htax-term-edit-lock', 'HTAX_Lock', $merged );
 }
 
 /**
@@ -234,35 +266,48 @@ function htax_enqueue_lock_script( array $config ): void {
  * @param WP_User|false $locked_by Locking user, or false if current user has the lock.
  * @param string        $back_url  URL for the "Go Back" / "Go to list" button.
  * @param string        $take_url  Nonce URL that forcibly takes the lock.
+ * @param string        $kind      What is locked: 'term' or 'relationship_type'.
  */
 function htax_render_lock_dialog( $locked_by, string $back_url, string $take_url, string $kind = 'term' ): void {
     $is_rt = ( 'relationship_type' === $kind );
     ?>
-    <div id="htax-term-lock-dialog" class="notification-dialog-wrap"<?php if ( ! $locked_by ) : ?> style="display:none"<?php endif; ?>>
+    <div id="htax-term-lock-dialog" class="notification-dialog-wrap"
+    <?php
+    if ( ! $locked_by ) :
+        ?>
+        style="display:none"<?php endif; ?>>
         <div class="notification-dialog-background"></div>
         <div class="notification-dialog htax-lock-dialog">
 
-            <div id="htax-lock-message-editing"<?php if ( ! $locked_by ) : ?> style="display:none"<?php endif; ?>>
-                <h2 class="htax-lock-heading"><?php
+            <div id="htax-lock-message-editing"
+            <?php
+            if ( ! $locked_by ) :
+                ?>
+                style="display:none"<?php endif; ?>>
+                <h2 class="htax-lock-heading">
+                <?php
                     echo $is_rt
                         ? esc_html__( 'This relationship type is currently being edited', 'hypertaxonomy' )
                         : esc_html__( 'This term is currently being edited', 'hypertaxonomy' );
-                ?></h2>
+                ?>
+                </h2>
                 <div class="htax-lock-user">
                     <?php if ( $locked_by ) : ?>
                         <?php echo get_avatar( $locked_by->ID, 64 ); ?>
                         <div class="htax-lock-user-info">
-                            <p><?php
-                                $editor_name = '<strong>' . esc_html( $locked_by->display_name ) . '</strong>';
-                                /* translators: %s: editor display name */
-                                printf(
-                                    $is_rt
-                                        /* translators: %s: name of the user editing it */
-                                        ? esc_html__( '%s is currently editing this relationship type, which means you cannot make changes unless you take over.', 'hypertaxonomy' )
-                                        /* translators: %s: name of the user editing it */
-                                        : esc_html__( '%s is currently editing this term, which means you cannot make changes unless you take over.', 'hypertaxonomy' ),
-                                    esc_html( $editor_name )
-                                ); ?></p>
+                            <p>
+                            <?php
+                                $editing_message = $is_rt
+                                    /* translators: %s: name of the user editing it */
+                                    ? esc_html__( '%s is currently editing this relationship type, which means you cannot make changes unless you take over.', 'hypertaxonomy' )
+                                    /* translators: %s: name of the user editing it */
+                                    : esc_html__( '%s is currently editing this term, which means you cannot make changes unless you take over.', 'hypertaxonomy' );
+                                echo wp_kses(
+                                    sprintf( $editing_message, '<strong>' . esc_html( $locked_by->display_name ) . '</strong>' ),
+                                    array( 'strong' => array() )
+                                );
+                            ?>
+                                </p>
                             <p><?php esc_html_e( 'If you take over, the other editor will lose access. Any unsaved changes they have will be lost.', 'hypertaxonomy' ); ?></p>
                         </div>
                     <?php endif; ?>
@@ -305,14 +350,19 @@ function htax_render_lock_dialog( $locked_by, string $back_url, string $take_url
  * @since 1.0.0
  */
 function htax_term_lock_on_load(): void {
-    $options = HyperTaxonomy_Settings::get_instance()->get_options();
-    if ( empty( $options['edit_lock_enabled'] ) ) {
+    if ( ! htax_get_setting( 'edit_lock_enabled' ) ) {
         return;
     }
 
     $term_id = isset( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0;
     if ( ! $term_id ) {
         return; // Add screen, not edit screen.
+    }
+
+    // Only users who can edit the term may lock it or take over its lock. WordPress refuses
+    // the screen to everyone else later, but this hook runs before that check.
+    if ( ! current_user_can( 'edit_term', $term_id ) ) {
+        return;
     }
 
     // Handle take-over request (GET param set by the "Take Over" button).
@@ -382,8 +432,7 @@ add_action( 'load-term.php', 'htax_term_lock_on_load' );
  * @since 1.0.0
  */
 function htax_rt_lock_on_admin_init(): void {
-    $options = HyperTaxonomy_Settings::get_instance()->get_options();
-    if ( empty( $options['edit_lock_enabled'] ) ) {
+    if ( ! htax_get_setting( 'edit_lock_enabled' ) ) {
         return;
     }
 
@@ -402,7 +451,7 @@ function htax_rt_lock_on_admin_init(): void {
     if ( ! isset( $custom_types[ $slug ] ) ) {
         return;
     }
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         return;
     }
 

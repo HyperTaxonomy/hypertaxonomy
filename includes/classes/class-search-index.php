@@ -12,6 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Main Search Index Manager Class
+ *
+ * @since 1.0.0
  */
 class HyperTaxonomy_Search_Index_Manager {
 
@@ -21,7 +23,7 @@ class HyperTaxonomy_Search_Index_Manager {
     /** @var int[] Terms whose inclusion or container caches a group being deleted shapes. */
     private $group_delete_cache_affected = array();
 
-    
+
     /**
      * Instance
      */
@@ -44,6 +46,8 @@ class HyperTaxonomy_Search_Index_Manager {
 
     /**
      * Get instance
+     *
+     * @since 1.0.0
      */
     public static function get_instance() {
         if ( null === self::$instance ) {
@@ -51,9 +55,11 @@ class HyperTaxonomy_Search_Index_Manager {
         }
         return self::$instance;
     }
-    
+
     /**
      * Constructor
+     *
+     * @since 1.0.0
      */
     private function __construct() {
         // Hook into all events that require index updates
@@ -81,7 +87,7 @@ class HyperTaxonomy_Search_Index_Manager {
         add_action( 'created_term', array( $this, 'on_term_created' ), 20, 3 );
 
         // Group hierarchy changes (when a group's parent changes, affects which terms are included via group expansion)
-        add_action( 'edited_group', array( $this, 'on_group_hierarchy_changed' ), 10, 2 );
+        add_action( 'edited_' . HTAX_GROUP_TAXONOMY, array( $this, 'on_group_hierarchy_changed' ), 10, 2 );
 
         // Term visibility changes (when a term is hidden/unhidden, affects search index)
         add_action( 'htax_term_visibility_changed', array( $this, 'on_term_visibility_changed' ), 10, 2 );
@@ -99,7 +105,7 @@ class HyperTaxonomy_Search_Index_Manager {
         add_action( 'update_option_htax_settings', array( $this, 'on_taxonomy_enabled_state_changed' ), 10, 2 );
 
         // Re-derive membership-based data when a taxonomy's Group Assignment is turned on or off
-        add_action( 'update_option_htax_settings', array( $this, 'on_group_assignment_changed' ), 10, 2 );
+        add_action( 'update_option_htax_settings', array( $this, 'on_index_features_changed' ), 10, 2 );
 
         // Recompute stored strengths when propagation weights change
         add_action( 'update_option_htax_settings', array( $this, 'on_relevance_weights_changed' ), 10, 2 );
@@ -108,9 +114,12 @@ class HyperTaxonomy_Search_Index_Manager {
         // Priority 20: after htax_sync_post_text_row (priority 10) refreshes the post text.
         add_action( 'save_post', array( $this, 'on_post_saved' ), 20, 2 );
     }
-    
+
     /**
      * When post is deleted
+     *
+     * @since 1.0.0
+     * @param int $post_id Post ID.
      */
     public function on_post_delete( $post_id ) {
         global $wpdb;
@@ -121,6 +130,8 @@ class HyperTaxonomy_Search_Index_Manager {
     /**
      * Remove a post from wp_htax_search_terms and clear the count cache for
      * whatever terms it was associated with.
+     *
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      */
@@ -154,11 +165,13 @@ class HyperTaxonomy_Search_Index_Manager {
      * Mark the last entry in $term_relationships as hidden if either the redirect
      * source or target term is hidden.
      *
-     * @param array $term_relationships Relationships array (modified in place).
-     * @param array $redirect_target    Redirect target info with 'term_id' key.
-     * @param int   $source_term_id     ID of the redirecting (source) term.
+     * @since 1.0.0
+     *
+     * @param array   $term_relationships Relationships array (modified in place).
+     * @param WP_Term $redirect_target    Term the source term redirects to.
+     * @param int     $source_term_id     ID of the redirecting (source) term.
      */
-    public static function mark_redirect_as_hidden_if_needed( array &$term_relationships, \WP_Term $redirect_target, int $source_term_id ): void {
+    public static function mark_redirect_as_hidden_if_needed( array &$term_relationships, WP_Term $redirect_target, int $source_term_id ): void {
         $last_idx = count( $term_relationships ) - 1;
         if ( $last_idx >= 0 ) {
             $is_target_hidden = htax_is_term_hidden( $redirect_target->term_id );
@@ -171,6 +184,8 @@ class HyperTaxonomy_Search_Index_Manager {
 
     /**
      * Group flat term rows by taxonomy and clear count cache for each group.
+     *
+     * @since 1.0.0
      *
      * @param array $terms_by_taxonomy Rows with 'taxonomy' and 'source_term_id' keys.
      */
@@ -195,9 +210,11 @@ class HyperTaxonomy_Search_Index_Manager {
      * Handles transitions between published and non-published states.
      * Only published posts should be in the search index.
      *
-     * @param string $new_status New post status
-     * @param string $old_status Old post status
-     * @param WP_Post $post Post object
+     * @since 1.0.0
+     *
+     * @param string  $new_status New post status.
+     * @param string  $old_status Old post status.
+     * @param WP_Post $post       Post object.
      */
     public function on_post_status_change( $new_status, $old_status, $post ) {
         $was_published = ( 'publish' === $old_status );
@@ -241,6 +258,12 @@ class HyperTaxonomy_Search_Index_Manager {
 
     /**
      * When terms are assigned/removed from a post
+     *
+     * @since 1.0.0
+     * @param int       $object_id Object (post) ID.
+     * @param WP_Term[] $terms     Term objects.
+     * @param int[]     $tt_ids    Term taxonomy IDs.
+     * @param string    $taxonomy  Taxonomy slug.
      */
     public function on_term_relationships_added( $object_id, $terms, $tt_ids, $taxonomy ) {
         // Only process taxonomies registered for an indexed post type
@@ -286,7 +309,7 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // Calculate delta: what was added and what was removed
-        $added_terms = array_diff( $new_term_ids, $current_term_ids );
+        $added_terms   = array_diff( $new_term_ids, $current_term_ids );
         $removed_terms = array_diff( $current_term_ids, $new_term_ids );
 
         // Clear count cache for affected terms
@@ -298,9 +321,14 @@ class HyperTaxonomy_Search_Index_Manager {
         // Perform incremental update instead of full rebuild
         $this->incremental_index_update( $object_id, $added_terms, $removed_terms, $taxonomy );
     }
-    
+
     /**
      * When term relationships are removed
+     *
+     * @since 1.0.0
+     * @param int    $object_id Object (post) ID.
+     * @param int[]  $tt_ids    Term taxonomy IDs.
+     * @param string $taxonomy  Taxonomy slug.
      */
     public function on_term_relationships_removed( $object_id, $tt_ids, $taxonomy ) {
         // Skip if we're in set_object_terms - on_term_relationships_added will handle it
@@ -312,9 +340,14 @@ class HyperTaxonomy_Search_Index_Manager {
         // remaining terms from the database).
         $this->on_term_relationships_added( $object_id, array(), $tt_ids, $taxonomy );
     }
-    
+
     /**
      * When a term is deleted
+     *
+     * @since 1.0.0
+     * @param int    $term_id  Term ID.
+     * @param int    $tt_id    Term taxonomy ID.
+     * @param string $taxonomy Taxonomy slug.
      */
     public function on_term_deleted( $term_id, $tt_id, $taxonomy ) {
         global $wpdb;
@@ -343,7 +376,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // A deleted group changes the containers of terms it reached: re-sync them once its
         // rows are gone (htax_cleanup_deleted_term() runs at priority 10).
-        if ( 'group' === $taxonomy && $this->group_delete_affected ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy && $this->group_delete_affected ) {
             add_action( 'delete_term', array( $this, 'resync_after_group_delete' ), 20, 0 );
         }
     }
@@ -353,11 +386,13 @@ class HyperTaxonomy_Search_Index_Manager {
      * the group and of its subgroups (group inclusions and container groups reach them),
      * and the terms it is a container group for.
      *
+     * @since 1.0.0
+     *
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy.
      */
     public function capture_group_delete_affected( $term_id, $taxonomy ) {
-        if ( 'group' !== $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY !== $taxonomy ) {
             return;
         }
         global $wpdb;
@@ -373,27 +408,27 @@ class HyperTaxonomy_Search_Index_Manager {
         // reach them, and container rows on these groups reach them.
         $members = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT source_term_id FROM {$table}
-             WHERE target_term_id IN ({$in( $below )}) AND target_taxonomy = 'group' AND relationship_type = 'member_of'",
-            ...$below
+             WHERE target_term_id IN ({$in( $below )}) AND target_taxonomy = %s AND relationship_type = 'member_of'",
+            ...array_merge( $below, array( HTAX_GROUP_TAXONOMY ) )
         ) );
         // Terms the group or a subgroup is a container group for.
         $targets = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT target_term_id FROM {$table}
-             WHERE source_term_id IN ({$in( $below )}) AND target_taxonomy != 'group' AND {$includes_in}",
-            ...$below
+             WHERE source_term_id IN ({$in( $below )}) AND target_taxonomy != %s AND {$includes_in}",
+            ...array_merge( $below, array( HTAX_GROUP_TAXONOMY ) )
         ) );
         // Terms including the group or a parent group, and members of the parent groups: their
         // inclusions change (the group's members, and its container rows, drop out).
-        $with_above = array_merge( array( (int) $term_id ), $above );
-        $includers  = $wpdb->get_col( $wpdb->prepare(
+        $with_above    = array_merge( array( (int) $term_id ), $above );
+        $includers     = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT source_term_id FROM {$table}
-             WHERE target_term_id IN ({$in( $with_above )}) AND target_taxonomy = 'group' AND source_taxonomy != 'group' AND {$includes_in}",
-            ...$with_above
+             WHERE target_term_id IN ({$in( $with_above )}) AND target_taxonomy = %s AND source_taxonomy != %s AND {$includes_in}",
+            ...array_merge( $with_above, array( HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY ) )
         ) );
         $above_members = $above ? $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT source_term_id FROM {$table}
-             WHERE target_term_id IN ({$in( $above )}) AND target_taxonomy = 'group' AND relationship_type = 'member_of'",
-            ...$above
+             WHERE target_term_id IN ({$in( $above )}) AND target_taxonomy = %s AND relationship_type = 'member_of'",
+            ...array_merge( $above, array( HTAX_GROUP_TAXONOMY ) )
         ) ) : array();
 
         // Index rows are per term on the included side; caches change on both sides.
@@ -404,6 +439,8 @@ class HyperTaxonomy_Search_Index_Manager {
     /**
      * After a group's rows are deleted, re-sync the container rows recorded by
      * capture_group_delete_affected().
+     *
+     * @since 1.0.0
      */
     public function resync_after_group_delete() {
         remove_action( 'delete_term', array( $this, 'resync_after_group_delete' ), 20 );
@@ -420,12 +457,14 @@ class HyperTaxonomy_Search_Index_Manager {
      * Re-sync the container index rows of the given terms from their recomputed container
      * sets, for changes that move relationships between terms (merges, group deletion).
      *
+     * @since 1.0.0
+     *
      * @param int[] $term_ids Term IDs.
      */
     public function refresh_container_rows( array $term_ids ) {
         foreach ( array_unique( array_map( 'intval', $term_ids ) ) as $term_id ) {
             $term = get_term( $term_id );
-            if ( $term instanceof WP_Term && 'group' !== $term->taxonomy && htax_is_taxonomy_enabled( $term->taxonomy ) ) {
+            if ( $term instanceof WP_Term && HTAX_GROUP_TAXONOMY !== $term->taxonomy && htax_is_taxonomy_enabled( $term->taxonomy ) ) {
                 $this->update_container_index( $term_id, $term->taxonomy );
             }
         }
@@ -434,17 +473,19 @@ class HyperTaxonomy_Search_Index_Manager {
     /**
      * When a term's group membership changes
      *
-     * @param int $term_id Term ID that changed groups
-     * @param string $taxonomy Taxonomy name
-     * @param array $new_groups New group IDs
-     * @param array $old_groups Old group IDs
+     * @since 1.0.0
+     *
+     * @param int    $term_id    Term ID that changed groups.
+     * @param string $taxonomy   Taxonomy name.
+     * @param array  $new_groups New group IDs.
+     * @param array  $old_groups Old group IDs.
      */
     public function on_term_groups_changed( $term_id, $taxonomy, $new_groups, $old_groups ) {
         // When Term A's group membership changes (joins/leaves Group X):
         // Effect 1: Posts with Term A - their container rows change: terms that include X now
-        //           include A, and X's container groups now apply to A (or no longer do)
+        // include A, and X's container groups now apply to A (or no longer do)
         // Effect 2: Terms with container_groups=X - A is now their container (or isn't anymore),
-        //           so their posts' container rows change
+        // so their posts' container rows change
         // Terms that include Group X gain or lose A, but their own posts' rows don't change:
         // the rows that do (A's posts) are Effect 1.
 
@@ -471,16 +512,16 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // Effect 2: Find terms that have any of these groups as container_groups
         // These terms now container Term A (or stop containering it)
-        $includes_in     = htax_relationship_type_sql_in( 'includes' );
-        $cg_placeholders = htax_sql_placeholders( count( $groups_for_container_query ) );
+        $includes_in                 = htax_relationship_type_sql_in( 'includes' );
+        $cg_placeholders             = htax_sql_placeholders( count( $groups_for_container_query ) );
         $terms_with_container_groups = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT target_term_id
              FROM {$wpdb->prefix}htax_term_relationships
              WHERE source_term_id IN ($cg_placeholders)
-             AND source_taxonomy = 'group'
+             AND source_taxonomy = %s
              AND target_taxonomy = %s
              AND {$includes_in}",
-            array_merge( $groups_for_container_query, array( $taxonomy ) )
+            array_merge( $groups_for_container_query, array( HTAX_GROUP_TAXONOMY, $taxonomy ) )
         ) );
 
         htax_handle_db_error( 'on_term_groups_changed: find terms with container_groups' );
@@ -488,7 +529,7 @@ class HyperTaxonomy_Search_Index_Manager {
         if ( ! empty( $terms_with_container_groups ) ) {
             // Batch query: Get posts with all these terms at once
             $post_ids_batch = $this->get_posts_directly_assigned_terms( $terms_with_container_groups, $taxonomy );
-            $post_ids = array_merge( $post_ids, $post_ids_batch );
+            $post_ids       = array_merge( $post_ids, $post_ids_batch );
         }
 
         if ( ! empty( $post_ids ) ) {
@@ -510,7 +551,7 @@ class HyperTaxonomy_Search_Index_Manager {
      * @param string $taxonomy Taxonomy slug.
      */
     public function on_term_created( $term_id, $tt_id, $taxonomy ) {
-        if ( 'group' === $taxonomy || ! is_taxonomy_hierarchical( $taxonomy ) || ! htax_is_taxonomy_enabled( $taxonomy ) ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy || ! is_taxonomy_hierarchical( $taxonomy ) || ! htax_is_taxonomy_enabled( $taxonomy ) ) {
             return;
         }
         $ancestors = array_map( 'intval', get_ancestors( (int) $term_id, $taxonomy, 'taxonomy' ) );
@@ -537,6 +578,11 @@ class HyperTaxonomy_Search_Index_Manager {
      *
      * Handles hierarchy index entries for any hierarchical taxonomy.
      * Group uses its own handler (on_group_hierarchy_changed) due to different semantics.
+     *
+     * @since 1.0.0
+     * @param int    $term_id  Term ID.
+     * @param int    $tt_id    Term taxonomy ID.
+     * @param string $taxonomy Taxonomy slug.
      */
     public function on_taxonomy_hierarchy_changed( $term_id, $tt_id, $taxonomy ) {
         // Only hierarchical taxonomies have ancestor entries in the index
@@ -545,7 +591,7 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // Group has its own handler with different logic
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             return;
         }
 
@@ -602,12 +648,12 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // Collect all unique ancestor IDs across all affected terms, then batch-fetch
         // their term objects in one query to avoid one get_term() call per ancestor per source.
-        $ancestor_map = array(); // source_id => int[]
+        $ancestor_map     = array(); // source_id => int[]
         $all_ancestor_ids = array();
         foreach ( $affected_term_ids as $source_id ) {
-            $ancestors = get_ancestors( $source_id, $taxonomy, 'taxonomy' );
+            $ancestors                  = get_ancestors( $source_id, $taxonomy, 'taxonomy' );
             $ancestor_map[ $source_id ] = $ancestors;
-            $all_ancestor_ids = array_merge( $all_ancestor_ids, $ancestors );
+            $all_ancestor_ids           = array_merge( $all_ancestor_ids, $ancestors );
         }
 
         $ancestor_terms = array(); // ancestor_id => WP_Term
@@ -638,7 +684,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
                     foreach ( $post_ids as $post_id ) {
                         foreach ( $ancestors as $parent_id ) {
-                            if ( htax_get_redirect_target( $parent_id ) ) {
+                            if ( htax_is_redirect_in_effect( (int) $parent_id, $taxonomy ) ) {
                                 break; // Redirect in chain — don't index this or any higher ancestor.
                             }
                             $parent_term = $ancestor_terms[ $parent_id ] ?? null;
@@ -710,6 +756,8 @@ class HyperTaxonomy_Search_Index_Manager {
      * assigned to any descendant of B. The ancestor chain is walked with break-on-redirect
      * semantics so intermediate redirects are correctly respected.
      *
+     * @since 1.0.0
+     *
      * @param int    $term_id  Term ID that is no longer a redirect.
      * @param string $taxonomy Taxonomy name.
      */
@@ -723,8 +771,8 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // The ancestors we need to restore entries for: $term_id itself plus its own ancestors.
-        $ancestors_of_term    = get_ancestors( $term_id, $taxonomy, 'taxonomy' );
-        $term_and_ancestors   = array_merge( array( $term_id ), $ancestors_of_term );
+        $ancestors_of_term  = get_ancestors( $term_id, $taxonomy, 'taxonomy' );
+        $term_and_ancestors = array_merge( array( $term_id ), $ancestors_of_term );
 
         // Delete stale entries: any hierarchy row whose source is a descendant of $term_id
         // and whose term_id is $term_id or higher (these were stripped when B became a redirect).
@@ -756,7 +804,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
             $ancestors = get_ancestors( $descendant_id, $taxonomy, 'taxonomy' );
             foreach ( $ancestors as $ancestor_id ) {
-                if ( htax_get_redirect_target( $ancestor_id ) ) {
+                if ( htax_is_redirect_in_effect( (int) $ancestor_id, $taxonomy ) ) {
                     break; // Redirect in chain — stop here.
                 }
                 if ( ! in_array( $ancestor_id, $term_and_ancestors, true ) ) {
@@ -794,8 +842,10 @@ class HyperTaxonomy_Search_Index_Manager {
      * This handler retrieves the old parent from the cached data and processes both the old
      * and new hierarchy branches to ensure complete reindex coverage.
      *
-     * @param int $group_id Group term ID
-     * @param int $tt_id Term taxonomy ID
+     * @since 1.0.0
+     *
+     * @param int $group_id Group term ID.
+     * @param int $tt_id    Term taxonomy ID.
      */
     public function on_group_hierarchy_changed( $group_id, $tt_id ) {
         $group = htax_get_valid_term( $group_id );
@@ -804,7 +854,7 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // Get old parent from cached data (cached before edit by htax_cache_term_taxonomy_before_edit)
-        $old_data = htax_get_transient( 'htax_term_data_' . $tt_id );
+        $old_data   = htax_get_transient( 'htax_term_data_' . $tt_id );
         $old_parent = isset( $old_data['parent'] ) ? (int) $old_data['parent'] : 0;
         $new_parent = (int) $group->parent;
 
@@ -827,7 +877,7 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // Get all descendant groups and their members
-        $descendant_groups = get_term_children( $group_id, 'group' );
+        $descendant_groups = get_term_children( $group_id, HTAX_GROUP_TAXONOMY );
         if ( ! is_wp_error( $descendant_groups ) && ! empty( $descendant_groups ) ) {
             foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
                 $tax_terms = htax_get_terms_in_groups( $descendant_groups, $taxonomy );
@@ -849,22 +899,22 @@ class HyperTaxonomy_Search_Index_Manager {
         $post_ids = array();
         foreach ( $affected_terms_by_taxonomy as $taxonomy => $term_ids ) {
             if ( ! empty( $term_ids ) ) {
-                $term_ids = array_unique( $term_ids );
+                $term_ids       = array_unique( $term_ids );
                 $post_ids_batch = $this->get_posts_directly_assigned_terms( $term_ids, $taxonomy );
-                $post_ids = array_merge( $post_ids, $post_ids_batch );
+                $post_ids       = array_merge( $post_ids, $post_ids_batch );
             }
         }
 
         // "Terms including groups": Term B's stored include group W, expanded downward, reaches
         // members of this group iff W is this group or an ancestor. Expand upward (ancestor chain).
         $groups_for_includes_query = array( $group_id );
-        $new_ancestors = get_ancestors( $group_id, 'group', 'taxonomy' );
+        $new_ancestors             = get_ancestors( $group_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
         if ( ! empty( $new_ancestors ) ) {
             $groups_for_includes_query = array_merge( $groups_for_includes_query, $new_ancestors );
         }
         if ( $old_parent > 0 ) {
             $groups_for_includes_query[] = $old_parent;
-            $old_ancestors = get_ancestors( $old_parent, 'group', 'taxonomy' );
+            $old_ancestors               = get_ancestors( $old_parent, HTAX_GROUP_TAXONOMY, 'taxonomy' );
             if ( ! empty( $old_ancestors ) ) {
                 $groups_for_includes_query = array_merge( $groups_for_includes_query, $old_ancestors );
             }
@@ -889,10 +939,10 @@ class HyperTaxonomy_Search_Index_Manager {
                 "SELECT DISTINCT source_term_id
                  FROM {$wpdb->prefix}htax_term_relationships
                  WHERE target_term_id IN ($ig_placeholders)
-                 AND target_taxonomy = 'group'
+                 AND target_taxonomy = %s
                  AND source_taxonomy = %s
                  AND {$includes_in}",
-                array_merge( $groups_for_includes_query, array( $taxonomy ) )
+                array_merge( $groups_for_includes_query, array( HTAX_GROUP_TAXONOMY, $taxonomy ) )
             ) );
 
             htax_handle_db_error( 'on_group_hierarchy_changed: find terms including groups' );
@@ -902,10 +952,10 @@ class HyperTaxonomy_Search_Index_Manager {
                 "SELECT DISTINCT target_term_id
                  FROM {$wpdb->prefix}htax_term_relationships
                  WHERE source_term_id IN ($cg_placeholders)
-                 AND source_taxonomy = 'group'
+                 AND source_taxonomy = %s
                  AND target_taxonomy = %s
                  AND {$includes_in}",
-                array_merge( $groups_for_container_query, array( $taxonomy ) )
+                array_merge( $groups_for_container_query, array( HTAX_GROUP_TAXONOMY, $taxonomy ) )
             ) );
 
             htax_handle_db_error( 'on_group_hierarchy_changed: find terms with container groups' );
@@ -933,7 +983,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // Clear count cache - group hierarchy changes affect {total_count} in shortcodes
         // htax_clear_count_cache will find ancestors automatically
-        htax_clear_count_cache( array( $group_id ), 'group' );
+        htax_clear_count_cache( array( $group_id ), HTAX_GROUP_TAXONOMY );
     }
 
     /**
@@ -942,10 +992,12 @@ class HyperTaxonomy_Search_Index_Manager {
      * Optimized handler that directly updates container rows instead of full reindex.
      * Updates all posts that have the source term assigned, changing their container relationships.
      *
-     * @param int $term_id Source term whose containers changed
-     * @param string $taxonomy Taxonomy of the source term
-     * @param array $new_containers New container term IDs
-     * @param array $old_containers Old container term IDs
+     * @since 1.0.0
+     *
+     * @param int    $term_id        Source term whose containers changed.
+     * @param string $taxonomy       Taxonomy of the source term.
+     * @param array  $new_containers New container term IDs.
+     * @param array  $old_containers Old container term IDs.
      */
     public function on_containers_changed( $term_id, $taxonomy, $new_containers, $old_containers ) {
         // Delegate to unified handler
@@ -958,10 +1010,12 @@ class HyperTaxonomy_Search_Index_Manager {
      * Optimized handler that directly updates container rows instead of full reindex.
      * Updates all posts that have the source term assigned, changing their container relationships.
      *
-     * @param int $term_id Source term whose container groups changed
-     * @param string $taxonomy Taxonomy of the source term
-     * @param array $new_groups New container group IDs
-     * @param array $old_groups Old container group IDs
+     * @since 1.0.0
+     *
+     * @param int    $term_id    Source term whose container groups changed.
+     * @param string $taxonomy   Taxonomy of the source term.
+     * @param array  $new_groups New container group IDs.
+     * @param array  $old_groups Old container group IDs.
      */
     public function on_container_groups_changed( $term_id, $taxonomy, $new_groups, $old_groups ) {
         // Delegate to unified handler
@@ -979,8 +1033,10 @@ class HyperTaxonomy_Search_Index_Manager {
      * - Delta-based updates: Calculate difference between old and new state, only update what changed
      * - Unified storage: Index uses only relationship_type='container' (not 'container_group')
      *
-     * @param int    $term_id   Term whose containers changed
-     * @param string $taxonomy  Term's taxonomy
+     * @since 1.0.0
+     *
+     * @param int    $term_id  Term whose containers changed.
+     * @param string $taxonomy Term's taxonomy.
      */
     private function update_container_index( $term_id, $taxonomy ) {
         global $wpdb;
@@ -998,7 +1054,7 @@ class HyperTaxonomy_Search_Index_Manager {
         // 3. Get NEW container state from cache (lazy-loads if needed)
         // Returns WP_Term objects indexed by term_id
         // All containers guaranteed to match source term's taxonomy (filtered in query)
-        $container_terms = htax_get_container_terms( $term_id, true );
+        $container_terms   = htax_get_container_terms( $term_id, true );
         $new_container_ids = array_map( 'intval', array_keys( $container_terms ) );
 
         // Index rows cover each container plus its WP descendants in hierarchical
@@ -1019,7 +1075,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // 5. Calculate delta (what changed)
         $removed = array_diff( $old_container_ids, $new_container_ids );
-        $added = array_diff( $new_container_ids, $old_container_ids );
+        $added   = array_diff( $new_container_ids, $old_container_ids );
 
         // 6. Delete removed containers (delta-based, surgical)
         if ( ! empty( $removed ) ) {
@@ -1035,7 +1091,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // 7. Insert added containers (delta-based, surgical)
         if ( ! empty( $added ) ) {
-            $values = array();
+            $values              = array();
             $insert_placeholders = array();
 
             // Cache source term's hidden state once — constant across all inner iterations
@@ -1044,13 +1100,13 @@ class HyperTaxonomy_Search_Index_Manager {
             foreach ( $post_ids as $post_id ) {
                 foreach ( $added as $container_id ) {
                     // $added is already hierarchy-expanded (see step 3).
-                    $insert_placeholders[] = "(%d, %d, %d, %s, %s, %d)";
-                    $values[] = $post_id;
-                    $values[] = $container_id;
-                    $values[] = $term_id;
-                    $values[] = $taxonomy;
-                    $values[] = 'container';
-                    $values[] = ( $source_is_hidden || htax_is_term_hidden( $container_id ) ) ? 1 : 0;
+                    $insert_placeholders[] = '(%d, %d, %d, %s, %s, %d)';
+                    $values[]              = $post_id;
+                    $values[]              = $container_id;
+                    $values[]              = $term_id;
+                    $values[]              = $taxonomy;
+                    $values[]              = 'container';
+                    $values[]              = ( $source_is_hidden || htax_is_term_hidden( $container_id ) ) ? 1 : 0;
                 }
             }
 
@@ -1074,10 +1130,12 @@ class HyperTaxonomy_Search_Index_Manager {
      *
      * Note: This does NOT affect posts with Term A directly assigned - those are unaffected.
      *
-     * @param int $term_id Container term whose includes changed
-     * @param string $taxonomy Taxonomy of the container term
-     * @param array $new_included New included term IDs
-     * @param array $old_included Old included term IDs
+     * @since 1.0.0
+     *
+     * @param int    $term_id      Container term whose includes changed.
+     * @param string $taxonomy     Taxonomy of the container term.
+     * @param array  $new_included New included term IDs.
+     * @param array  $old_included Old included term IDs.
      */
     public function on_includes_changed( $term_id, $taxonomy, $new_included, $old_included ) {
         if ( null === $new_included || null === $old_included ) {
@@ -1091,13 +1149,13 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // Get all affected source term IDs (terms that are no longer included or newly included)
         $removed_term_ids = array_diff( $old_included, $new_included );
-        $added_term_ids = array_diff( $new_included, $old_included );
+        $added_term_ids   = array_diff( $new_included, $old_included );
 
         // Step 1: DELETE old container rows
         // Remove Term A as container from posts with terms that are no longer included
         if ( ! empty( $removed_term_ids ) ) {
             $placeholders = htax_sql_placeholders( count( $removed_term_ids ) );
-            $query_args = array_merge(
+            $query_args   = array_merge(
                 array( $term_id, $taxonomy ),
                 $removed_term_ids
             );
@@ -1132,7 +1190,7 @@ class HyperTaxonomy_Search_Index_Manager {
             $is_container_hidden = htax_is_term_hidden( $term_id );
 
             // Build values for batch INSERT
-            $values = array();
+            $values           = array();
             $placeholders_arr = array();
             $reindex_post_ids = array();
 
@@ -1142,12 +1200,12 @@ class HyperTaxonomy_Search_Index_Manager {
             // For each newly included term, find posts with that term and add container relationship
             foreach ( $added_term_ids as $included_term_id ) {
                 // Get posts that have this included term directly assigned
-                $post_ids = $this->get_posts_directly_assigned_terms( $included_term_id, $taxonomy );
+                $post_ids         = $this->get_posts_directly_assigned_terms( $included_term_id, $taxonomy );
                 $reindex_post_ids = array_merge( $reindex_post_ids, $post_ids );
 
                 // Get whether source term is hidden (hits object cache primed above)
                 $is_source_hidden = htax_is_term_hidden( $included_term_id );
-                $is_hidden = $is_source_hidden || $is_container_hidden ? 1 : 0;
+                $is_hidden        = $is_source_hidden || $is_container_hidden ? 1 : 0;
 
                 foreach ( $post_ids as $post_id ) {
                     $values[] = $post_id;
@@ -1184,6 +1242,8 @@ class HyperTaxonomy_Search_Index_Manager {
      * every term A now includes or excludes is re-synced (update_container_index() only
      * writes the difference).
      *
+     * @since 1.0.0
+     *
      * @param int        $term_id      Term whose exclusions changed.
      * @param string     $taxonomy     Taxonomy of the term.
      * @param array|null $new_excluded New excluded term IDs, or null.
@@ -1212,10 +1272,12 @@ class HyperTaxonomy_Search_Index_Manager {
      * When Term A's included groups change, posts with members of those groups need reindexing
      * because they now have (or no longer have) Term A as a container (via Path 3).
      *
-     * @param int $term_id Container term whose included groups changed
-     * @param string $taxonomy Taxonomy of the container term
-     * @param array $new_groups New included group IDs
-     * @param array $old_groups Old included group IDs
+     * @since 1.0.0
+     *
+     * @param int    $term_id    Container term whose included groups changed.
+     * @param string $taxonomy   Taxonomy of the container term.
+     * @param array  $new_groups New included group IDs.
+     * @param array  $old_groups Old included group IDs.
      */
     public function on_included_groups_changed( $term_id, $taxonomy, $new_groups, $old_groups ) {
         // Get all affected groups (both added and removed)
@@ -1242,7 +1304,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         // Reindex posts with any of these terms (batched query)
         $affected_term_ids = array_unique( $affected_term_ids );
-        $post_ids = $this->get_posts_directly_assigned_terms( $affected_term_ids, $taxonomy );
+        $post_ids          = $this->get_posts_directly_assigned_terms( $affected_term_ids, $taxonomy );
 
         $this->queue_post_reindex( $post_ids );
     }
@@ -1272,57 +1334,58 @@ class HyperTaxonomy_Search_Index_Manager {
      * indexed. When a term becomes hidden or unhidden, we need to reindex all posts
      * that might be affected by this term's relationships.
      *
-     * @param int $term_id Term ID
-     * @param string $taxonomy Taxonomy name
+     * @since 1.0.0
+     *
+     * @param int    $term_id  Term ID.
+     * @param string $taxonomy Taxonomy name.
      */
     public function on_term_visibility_changed( $term_id, $taxonomy ) {
         // Group visibility does not affect the search index: group expansion and
         // archive contribution are shared across all users regardless of visibility.
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             return;
         }
 
-        global $wpdb;
-        $table_name = $wpdb->prefix . 'htax_search_terms';
-
-        // Recalculate is_hidden for all affected rows
-        // is_hidden = (source is hidden OR term is hidden)
-        //
-        // Update rows where changed term appears as EITHER source_term_id OR term_id
-        // Use LEFT JOIN so we get 0 when term is not hidden (no meta row)
-        // Note: We don't filter by taxonomy to handle cross-taxonomy redirects
-        // (e.g., tag redirecting to category - index row has category taxonomy,
-        // but we need to update when tag visibility changes)
-        $wpdb->query(
-            $wpdb->prepare(
-                "UPDATE {$table_name} idx
-                 LEFT JOIN {$wpdb->prefix}termmeta tm_source
-                   ON idx.source_term_id = tm_source.term_id
-                   AND tm_source.meta_key = '_htax_is_hidden'
-                 LEFT JOIN {$wpdb->prefix}termmeta tm_term
-                   ON idx.term_id = tm_term.term_id
-                   AND tm_term.meta_key = '_htax_is_hidden'
-                 SET idx.is_hidden = (
-                   CASE WHEN tm_source.meta_value = '1' OR tm_term.meta_value = '1' THEN 1 ELSE 0 END
-                 )
-                 WHERE idx.source_term_id = %d OR idx.term_id = %d",
-                $term_id,
-                $term_id
-            )
-        );
-
-        htax_handle_db_error( 'on_term_visibility_changed' );
+        $this->refresh_hidden_flags( (int) $term_id );
 
         // Clear count cache - visibility changes affect {total_count} in shortcodes
         htax_clear_count_cache( array( $term_id ), $taxonomy );
     }
 
     /**
+     * Recompute which index rows are hidden: those whose source term or indexed term is.
+     *
+     * Covers rows where the changed term is either one, in any taxonomy: a tag redirecting to
+     * a category has rows in the category's taxonomy.
+     *
+     * @since 1.0.0
+     *
+     * @param int $term_id Optional. Only update this term's rows. Default all rows.
+     */
+    public function refresh_hidden_flags( int $term_id = 0 ): void {
+        global $wpdb;
+        $table_name   = $wpdb->prefix . 'htax_search_terms';
+        $hidden_ids   = array_map( 'intval', htax_get_all_hidden_term_ids() );
+        $hidden_ids   = $hidden_ids ? $hidden_ids : array( 0 ); // No term has ID 0.
+        $placeholders = htax_sql_placeholders( count( $hidden_ids ) );
+
+        // A term ID of 0 matches every row.
+        $wpdb->query( $wpdb->prepare(
+            "UPDATE {$table_name} SET is_hidden = ( source_term_id IN ($placeholders) OR term_id IN ($placeholders) )
+             WHERE %d = 0 OR source_term_id = %d OR term_id = %d",
+            ...array_merge( $hidden_ids, $hidden_ids, array( $term_id, $term_id, $term_id ) )
+        ) );
+        htax_handle_db_error( 'refresh_hidden_flags' );
+    }
+
+    /**
      * AJAX handler for rebuilding the entire search index
+     *
+     * @since 1.0.0
      */
     public function ajax_rebuild_indexes() {
         // Check nonce and capabilities
-        if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'htax-rebuild-index' ) ) {
+        if ( ! check_ajax_referer( 'htax_rebuild_index', 'nonce', false ) ) {
             wp_send_json_error( array( 'message' => __( 'Security check failed.', 'hypertaxonomy' ) ) );
             return;
         }
@@ -1340,7 +1403,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         if ( $wpdb->last_error ) {
             htax_log_error( 'Failed to truncate index tables', array(
-                'error' => $wpdb->last_error
+                'error' => $wpdb->last_error,
             ) );
             wp_send_json_error( array( 'message' => __( 'Database error. Check logs.', 'hypertaxonomy' ) ) );
             return;
@@ -1354,13 +1417,13 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         htax_log_debug( 'Search index truncated, starting rebuild', array(
-            'total_posts' => $count
+            'total_posts' => $count,
         ) );
 
         wp_send_json_success( array(
             /* translators: %d: number of posts */
             'message' => sprintf( __( 'Index cleared. Rebuilding %d posts...', 'hypertaxonomy' ), $count ),
-            'total' => $count
+            'total' => $count,
         ) );
     }
 
@@ -1372,6 +1435,8 @@ class HyperTaxonomy_Search_Index_Manager {
      * scores can't be recomputed here; htax_index_post_terms() re-derives them as
      * each post is rebuilt. External rows of posts that won't be reindexed (no
      * longer published, or of a post type that is no longer indexed) are deleted.
+     *
+     * @since 1.0.0
      */
     private function clear_search_terms_for_rebuild(): void {
         global $wpdb;
@@ -1381,28 +1446,37 @@ class HyperTaxonomy_Search_Index_Manager {
         htax_handle_db_error( 'clear_search_terms_for_rebuild: built-in rows' );
 
         $indexed_types = htax_get_indexed_post_types();
-        $type_in       = empty( $indexed_types )
-            ? "''"
-            : "'" . implode( "','", array_map( 'esc_sql', $indexed_types ) ) . "'";
+        if ( empty( $indexed_types ) ) {
+            $indexed_types = array( '' );
+        }
         $wpdb->query(
-            "DELETE st FROM {$table} st
-             LEFT JOIN {$wpdb->posts} p
-               ON p.ID = st.post_id AND p.post_status = 'publish' AND p.post_type IN ({$type_in})
-             WHERE p.ID IS NULL"
+            $wpdb->prepare(
+                "DELETE st FROM {$table} st
+                 LEFT JOIN {$wpdb->posts} p
+                   ON p.ID = st.post_id AND p.post_status = %s AND p.post_type IN (" . implode( ',', array_fill( 0, count( $indexed_types ), '%s' ) ) . ')
+                 WHERE p.ID IS NULL',
+                array_merge( array( 'publish' ), $indexed_types )
+            )
         );
         htax_handle_db_error( 'clear_search_terms_for_rebuild: orphaned external rows' );
     }
 
+    /**
+     * AJAX: index the next batch of published posts while the search index is rebuilt from
+     * the Settings screen; reports progress and whether the rebuild is done.
+     *
+     * @since 1.0.0
+     */
     public function ajax_bulk_rebuild() {
-        check_ajax_referer( 'htax-rebuild-index', 'nonce' );
+        check_ajax_referer( 'htax_rebuild_index', 'nonce' );
 
-        if (!current_user_can('manage_hypertaxonomy_settings')) {
+        if ( ! current_user_can('manage_hypertaxonomy_settings') ) {
             wp_die( esc_html__( 'Unauthorized access.', 'hypertaxonomy' ), 403 );
         }
 
         set_time_limit( 300 );
 
-        $offset = isset( $_POST['offset'] ) ? intval( wp_unslash( $_POST['offset'] ) ) : 0;
+        $offset     = isset( $_POST['offset'] ) ? intval( wp_unslash( $_POST['offset'] ) ) : 0;
         $batch_size = 50;
 
         $post_ids = $this->get_indexable_post_ids( array( 'publish' ), $batch_size, $offset );
@@ -1445,6 +1519,8 @@ class HyperTaxonomy_Search_Index_Manager {
      *
      * Runs as a background WP Cron job (htax_rebuild_indexes) scheduled 30 seconds
      * after activation so repair scans complete before the index is built.
+     *
+     * @since 1.0.0
      */
     public function rebuild_indexes(): void {
         ini_set( 'memory_limit', '512M' );
@@ -1477,6 +1553,8 @@ class HyperTaxonomy_Search_Index_Manager {
      * draft text is available for editor tag suggestions. Public search queries
      * filter by post_status = 'publish' at query time.
      * Processes posts in chunks of 100 to keep memory usage bounded.
+     *
+     * @since 1.0.0
      */
     private function rebuild_post_text_table(): void {
         global $wpdb;
@@ -1524,28 +1602,28 @@ class HyperTaxonomy_Search_Index_Manager {
             return array();
         }
 
-        $sql = $wpdb->prepare(
+        // MySQL has no OFFSET without LIMIT: with no limit, use the largest row count it accepts.
+        $ids = $wpdb->get_col( $wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts}
-             WHERE post_type IN (" . htax_sql_placeholders( count( $post_types ), 's' ) . ")
-               AND post_status IN (" . htax_sql_placeholders( count( $statuses ), 's' ) . ")
-             ORDER BY ID ASC",
-            array_merge( $post_types, $statuses )
-        );
-        if ( $limit > 0 ) {
-            $sql .= $wpdb->prepare( ' LIMIT %d OFFSET %d', $limit, $offset );
-        }
-
-        $ids = $wpdb->get_col( $sql );
+             WHERE post_type IN (" . htax_sql_placeholders( count( $post_types ), 's' ) . ')
+               AND post_status IN (' . htax_sql_placeholders( count( $statuses ), 's' ) . ')
+             ORDER BY ID ASC
+             LIMIT %d OFFSET %d',
+            array_merge( $post_types, $statuses, array( $limit > 0 ? $limit : PHP_INT_MAX, $limit > 0 ? $offset : 0 ) )
+        ) );
         htax_handle_db_error( 'get_indexable_post_ids' );
 
         return array_map( 'intval', (array) $ids );
     }
-    
+
     /**
      * Get posts that have these terms (by term_id)
      *
      * Finds posts where the specified terms appear in the term_id column,
-     * meaning posts that "have" these terms through any relationship type.
+     * meaning posts that "have" these terms: directly, or through the relationship types
+     * each taxonomy's features enable (htax_relationship_gate_sql()).
+     *
+     * @since 1.0.0
      *
      * @param array|int $term_ids Single term ID or array of term IDs.
      * @return array Array of post IDs.
@@ -1564,14 +1642,16 @@ class HyperTaxonomy_Search_Index_Manager {
 
         $placeholders = htax_sql_placeholders( count( $term_ids ) );
 
+        // Through the paths each taxonomy's relationship features enable, as its archives show.
+        $gate     = htax_relationship_gate_sql( htax_get_enabled_taxonomies(), 'st', HTAX_RELATIONSHIP_EXPANSIONS );
         $post_ids = $wpdb->get_col(
             $wpdb->prepare(
-                "SELECT DISTINCT post_id
-                 FROM {$table_name}
-                 WHERE term_id IN ($placeholders)
-                   AND is_hidden = 0",
+                "SELECT DISTINCT st.post_id
+                 FROM {$table_name} st
+                 WHERE st.term_id IN ($placeholders)
+                   AND st.is_hidden = 0",
                 $term_ids
-            )
+            ) . $gate
         );
 
         htax_handle_db_error( 'get_posts_with_term_ids' );
@@ -1587,6 +1667,8 @@ class HyperTaxonomy_Search_Index_Manager {
      *
      * This is used when we need to update derived relationships (containers, includes, etc.)
      * that depend on which terms are directly assigned to posts.
+     *
+     * @since 1.0.0
      *
      * @param array|int $term_ids  Single term ID or array of term IDs.
      * @param string    $taxonomy  Taxonomy name.
@@ -1605,7 +1687,7 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         $placeholders = htax_sql_placeholders( count( $term_ids ) );
-        $query_args = array_merge( $term_ids, array( $taxonomy ) );
+        $query_args   = array_merge( $term_ids, array( $taxonomy ) );
 
         $post_ids = $wpdb->get_col(
             $wpdb->prepare(
@@ -1629,8 +1711,10 @@ class HyperTaxonomy_Search_Index_Manager {
      * Returns the list of directly assigned terms (where relationship_type = 'direct')
      * that are currently in the index for this post.
      *
-     * @param int $post_id Post ID
-     * @param string $taxonomy Taxonomy name
+     * @since 1.0.0
+     *
+     * @param int    $post_id  Post ID.
+     * @param string $taxonomy Taxonomy name.
      * @return array Array of term IDs
      */
     private function get_source_terms_from_index( $post_id, $taxonomy ) {
@@ -1660,16 +1744,18 @@ class HyperTaxonomy_Search_Index_Manager {
      * Adds direct relationship plus all indirect relationships (containers, hierarchy, redirects, etc.)
      * for a single term assigned to a post.
      *
-     * @param int $post_id Post ID
-     * @param int $term_id Term ID to add
-     * @param string $taxonomy Taxonomy name
+     * @since 1.0.0
+     *
+     * @param int    $post_id  Post ID.
+     * @param int    $term_id  Term ID to add.
+     * @param string $taxonomy Taxonomy name.
      * @return array Array of relationship data to be inserted
      */
     private function add_term_relationships_to_index( $post_id, $term_id, $taxonomy ) {
         $term_relationships = array();
 
         // Helper closure to add term relationship
-        $add_term_rel = function( $tid, $source_tid, $tax, $rel_type ) use ( &$term_relationships ) {
+        $add_term_rel = function ( $tid, $source_tid, $tax, $rel_type ) use ( &$term_relationships ) {
             $term_relationships[] = array(
                 'term_id'           => $tid,
                 'source_term_id'    => $source_tid,
@@ -1679,81 +1765,11 @@ class HyperTaxonomy_Search_Index_Manager {
             );
         };
 
-        // Track indexed pairs to avoid duplicates
+        // The same relationships as a full rebuild (htax_build_post_search_index()).
         $indexed_pairs = array();
+        htax_index_post_taxonomy_terms( $taxonomy, array( (int) $term_id ), $term_relationships, $indexed_pairs, $add_term_rel );
 
-        // 1. Add direct relationship (source = itself)
-        $pair_key = $term_id . ':' . $term_id . ':direct';
-        if ( ! isset( $indexed_pairs[$pair_key] ) ) {
-            $add_term_rel( $term_id, $term_id, $taxonomy, 'direct' );
-            $indexed_pairs[$pair_key] = true;
-        }
-
-        // 2. Add indirect relationships based on taxonomy capabilities.
-        // Applies to any HT-enabled taxonomy — flat or hierarchical, with or without inclusion.
-        $is_hierarchical = is_taxonomy_hierarchical( $taxonomy );
-
-        // Add parent hierarchy relationships (hierarchical taxonomies only).
-        // Stop the chain at any redirect ancestor: a redirect term has no archive,
-        // so neither it nor ancestors above it should match descendants.
-        if ( $is_hierarchical ) {
-            $ancestors = get_ancestors( $term_id, $taxonomy, 'taxonomy' );
-            foreach ( $ancestors as $parent_id ) {
-                if ( htax_get_redirect_target( $parent_id ) ) {
-                    break; // Redirect in chain — don't index this or any higher ancestor.
-                }
-                $pair_key = $parent_id . ':' . $term_id . ':hierarchy';
-
-                if ( ! isset( $indexed_pairs[$pair_key] ) ) {
-                    $add_term_rel( $parent_id, $term_id, $taxonomy, 'hierarchy' );
-                    $indexed_pairs[$pair_key] = true;
-                }
-            }
-        }
-
-        // Add container relationships. Always indexed regardless of whether the
-        // inclusion feature is currently enabled — feature gates happen at query time.
-        // In hierarchical taxonomies each container is expanded to itself plus its WP
-        // descendants, so a search on a container's child term also matches these posts.
-        $containers = array_keys( htax_get_container_terms( $term_id, true ) );
-
-            foreach ( $containers as $container_id ) {
-                $container_ids = $is_hierarchical
-                    ? htax_expand_term_hierarchy( array( $container_id ), $taxonomy )
-                    : array( $container_id );
-
-                foreach ( $container_ids as $hier_id ) {
-                    $pair_key = $hier_id . ':' . $term_id . ':container';
-
-                    if ( ! isset( $indexed_pairs[$pair_key] ) ) {
-                        $add_term_rel( $hier_id, $term_id, $taxonomy, 'container' );
-                        $indexed_pairs[$pair_key] = true;
-                    }
-                }
-            }
-
-        // 3. Add redirect_target relationship. Always indexed regardless of whether the
-        // redirects feature is currently enabled — feature gates happen at query time.
-        $redirect_target = htax_get_redirect_target( $term_id );
-
-        if ( $redirect_target ) {
-            $pair_key = $redirect_target->term_id . ':' . $term_id . ':redirect_target';
-
-            if ( ! isset( $indexed_pairs[$pair_key] ) ) {
-                // When term X redirects to term Y, posts with X directly assigned
-                // should be found when searching for Y
-                // term_id = redirect target (what user searches for)
-                // source_term_id = redirecting term (what's assigned to post)
-                $add_term_rel( $redirect_target->term_id, $term_id, $redirect_target->taxonomy, 'redirect_target' );
-
-                // Mark as hidden if EITHER redirecting term OR target is hidden
-                self::mark_redirect_as_hidden_if_needed( $term_relationships, $redirect_target, $term_id );
-
-                $indexed_pairs[$pair_key] = true;
-            }
-        }
-
-        // 4. Insert all collected relationships
+        // Insert all collected relationships
         if ( ! empty( $term_relationships ) ) {
             global $wpdb;
             $table_name = $wpdb->prefix . 'htax_search_terms';
@@ -1786,10 +1802,12 @@ class HyperTaxonomy_Search_Index_Manager {
      * for terms that were added or removed. This is much faster for typical
      * small changes (1-3 terms).
      *
-     * @param int $post_id Post ID
-     * @param array $added_terms Term IDs that were added
-     * @param array $removed_terms Term IDs that were removed
-     * @param string $taxonomy Taxonomy name
+     * @since 1.0.0
+     *
+     * @param int    $post_id       Post ID.
+     * @param array  $added_terms   Term IDs that were added.
+     * @param array  $removed_terms Term IDs that were removed.
+     * @param string $taxonomy      Taxonomy name.
      */
     private function incremental_index_update( $post_id, $added_terms, $removed_terms, $taxonomy ) {
         global $wpdb;
@@ -1832,7 +1850,9 @@ class HyperTaxonomy_Search_Index_Manager {
      * Posts are queued and deduplicated, then processed once at shutdown.
      * This prevents the same post from being reindexed multiple times in a single request.
      *
-     * @param array|int $post_ids Single post ID or array of post IDs to queue
+     * @since 1.0.0
+     *
+     * @param array|int $post_ids Single post ID or array of post IDs to queue.
      */
     public function queue_post_reindex( $post_ids ) {
         // Normalize to array
@@ -1855,6 +1875,8 @@ class HyperTaxonomy_Search_Index_Manager {
      * Process the reindex queue
      *
      * Called automatically at shutdown. Deduplicates queued posts and processes them.
+     *
+     * @since 1.0.0
      */
     public function process_reindex_queue() {
         if ( empty( self::$pending_reindex_posts ) ) {
@@ -1878,7 +1900,9 @@ class HyperTaxonomy_Search_Index_Manager {
      * WP Cron processing, which works through the queue in batches of
      * REINDEX_BATCH_SIZE (see process_async_reindex_batch()).
      *
-     * @param array $post_ids Array of post IDs to reindex
+     * @since 1.0.0
+     *
+     * @param array $post_ids Array of post IDs to reindex.
      */
     private function batch_reindex_posts( $post_ids ) {
         if ( empty( $post_ids ) ) {
@@ -1889,12 +1913,15 @@ class HyperTaxonomy_Search_Index_Manager {
         $post_ids = htax_sanitize_term_ids( $post_ids );
 
         // Always defer to cron — no reindex batch belongs in the save request's shutdown.
-        $existing = get_option( 'htax_pending_reindex', array() );
-        update_option(
-            'htax_pending_reindex',
-            htax_sanitize_term_ids( array_merge( (array) $existing, $post_ids ) ),
-            false
-        );
+        // Other requests add to the queue and the cron batch takes from it at the same time,
+        // so this adds to its current value under its lock. If the lock can't be had, adding
+        // without it still beats dropping the posts.
+        $append = static function ( $queue ) use ( $post_ids ): array {
+            return htax_sanitize_term_ids( array_merge( (array) $queue, $post_ids ) );
+        };
+        if ( ! htax_update_option_locked( 'htax_pending_reindex', $append, array(), false ) ) {
+            update_option( 'htax_pending_reindex', $append( htax_get_option_fresh( 'htax_pending_reindex', array() ) ), false );
+        }
 
         if ( ! wp_next_scheduled( 'htax_process_reindex_batch' ) ) {
             wp_schedule_single_event( time(), 'htax_process_reindex_batch' );
@@ -1907,30 +1934,16 @@ class HyperTaxonomy_Search_Index_Manager {
      * Disabled taxonomies: existing index rows are deleted immediately.
      * Newly enabled taxonomies: posts that carry terms in the taxonomy are queued for reindex.
      *
+     * @since 1.0.0
+     *
      * @param mixed $old_value Previous htax_settings value.
      * @param mixed $new_value New htax_settings value.
      */
     public function on_taxonomy_enabled_state_changed( $old_value, $new_value ) {
-        $old_enabled = isset( $old_value['enabled_taxonomies'] ) && is_array( $old_value['enabled_taxonomies'] )
-            ? $old_value['enabled_taxonomies'] : array();
-        $new_enabled = isset( $new_value['enabled_taxonomies'] ) && is_array( $new_value['enabled_taxonomies'] )
-            ? $new_value['enabled_taxonomies'] : array();
-
-        $all_keys = array_unique( array_merge( array_keys( $old_enabled ), array_keys( $new_enabled ) ) );
-
-        $newly_disabled = array();
-        $newly_enabled  = array();
-
-        foreach ( $all_keys as $taxonomy ) {
-            $was_enabled = ! empty( $old_enabled[ $taxonomy ] );
-            $is_enabled  = ! empty( $new_enabled[ $taxonomy ] );
-
-            if ( $was_enabled && ! $is_enabled ) {
-                $newly_disabled[] = $taxonomy;
-            } elseif ( ! $was_enabled && $is_enabled ) {
-                $newly_enabled[] = $taxonomy;
-            }
-        }
+        $old_enabled    = htax_get_configured_taxonomies( is_array( $old_value ) ? $old_value : array() );
+        $new_enabled    = htax_get_configured_taxonomies( is_array( $new_value ) ? $new_value : array() );
+        $newly_disabled = array_values( array_diff( $old_enabled, $new_enabled ) );
+        $newly_enabled  = array_values( array_diff( $new_enabled, $old_enabled ) );
 
         if ( empty( $newly_disabled ) && empty( $newly_enabled ) ) {
             return;
@@ -1974,25 +1987,24 @@ class HyperTaxonomy_Search_Index_Manager {
     }
 
     /**
-     * When a taxonomy's Group Assignment is turned on or off, re-derive what depends on its
-     * group memberships.
+     * When a taxonomy's Group Assignment or Redirects feature is turned on or off, re-derive
+     * what depends on it.
      *
-     * While the feature is off the taxonomy's memberships stay stored but are ignored by
+     * While Group Assignment is off the taxonomy's memberships stay stored but are ignored by
      * group inclusions, container groups, group archives and filters, so turning it either
      * way changes the inclusion and container caches, the index rows of the taxonomy's posts
-     * and the groups' term counts.
+     * and the groups' term counts. While Redirects is off, a stored redirect doesn't stop the
+     * index's hierarchy rows at its term, so turning it either way changes those rows.
+     *
+     * @since 1.0.0
      *
      * @param mixed $old_value Previous htax_settings value.
      * @param mixed $new_value New htax_settings value.
      */
-    public function on_group_assignment_changed( $old_value, $new_value ) {
-        $uses_groups = static function ( $settings, string $taxonomy ): bool {
-            $features = $settings['taxonomy_features'][ $taxonomy ] ?? array();
-            // Tags and categories default to every feature on until their features are saved.
-            if ( empty( $features ) && in_array( $taxonomy, array( 'post_tag', 'category' ), true ) ) {
-                return true;
-            }
-            return ! empty( $features['group_assignment'] );
+    public function on_index_features_changed( $old_value, $new_value ) {
+        $features_of = static function ( $settings, string $taxonomy ): array {
+            $features = htax_get_taxonomy_features( $taxonomy, is_array( $settings ) ? $settings : array() );
+            return array( ! empty( $features['group_assignment'] ), ! empty( $features['redirects'] ) );
         };
 
         $old_features = isset( $old_value['taxonomy_features'] ) && is_array( $old_value['taxonomy_features'] ) ? $old_value['taxonomy_features'] : array();
@@ -2000,7 +2012,7 @@ class HyperTaxonomy_Search_Index_Manager {
 
         $changed = array();
         foreach ( array_unique( array_merge( array( 'post_tag', 'category' ), array_keys( $old_features ), array_keys( $new_features ) ) ) as $taxonomy ) {
-            if ( 'group' !== $taxonomy && $uses_groups( $old_value, (string) $taxonomy ) !== $uses_groups( $new_value, (string) $taxonomy ) ) {
+            if ( HTAX_GROUP_TAXONOMY !== $taxonomy && $features_of( $old_value, (string) $taxonomy ) !== $features_of( $new_value, (string) $taxonomy ) ) {
                 $changed[] = (string) $taxonomy;
             }
         }
@@ -2145,30 +2157,40 @@ class HyperTaxonomy_Search_Index_Manager {
      * propagation weight change) drains over several cron events instead of one
      * request that could exceed PHP time or memory limits.
      * Called automatically by WP Cron when scheduled.
+     *
+     * @since 1.0.0
      */
     public function process_async_reindex_batch() {
-        $queue = (array) get_option( 'htax_pending_reindex', array() );
-
-        if ( empty( $queue ) ) {
+        // Take this batch off the queue under its lock, before processing: posts queued during
+        // this run are added to the stored remainder by batch_reindex_posts(). Without the
+        // lock, the next run takes it.
+        $post_ids  = array();
+        $remaining = array();
+        $taken     = htax_update_option_locked(
+            'htax_pending_reindex',
+            static function ( $queue ) use ( &$post_ids, &$remaining ): ?array {
+                $queue = array_values( (array) $queue );
+                if ( ! $queue ) {
+                    return null;
+                }
+                $post_ids  = array_slice( $queue, 0, self::REINDEX_BATCH_SIZE );
+                $remaining = array_slice( $queue, self::REINDEX_BATCH_SIZE );
+                return $remaining;
+            },
+            array(),
+            false
+        );
+        if ( ! $taken && ! wp_next_scheduled( 'htax_process_reindex_batch' ) ) {
+            wp_schedule_single_event( time() + 60, 'htax_process_reindex_batch' );
+        }
+        if ( empty( $post_ids ) ) {
             return;
         }
 
-        $post_ids  = array_slice( $queue, 0, self::REINDEX_BATCH_SIZE );
-        $remaining = array_slice( $queue, self::REINDEX_BATCH_SIZE );
-
-        // Write the remainder back BEFORE processing. Posts queued during this run are
-        // merged into that stored remainder by batch_reindex_posts(); updating the queue
-        // after processing instead would silently discard those additions.
-        if ( empty( $remaining ) ) {
-            delete_option( 'htax_pending_reindex' );
-        } else {
-            update_option( 'htax_pending_reindex', array_values( $remaining ), false );
-
-            // WP Cron unschedules a single event before running it, so this schedules
-            // the next batch unless a post queued meanwhile already did.
-            if ( ! wp_next_scheduled( 'htax_process_reindex_batch' ) ) {
-                wp_schedule_single_event( time(), 'htax_process_reindex_batch' );
-            }
+        // WP Cron unschedules a single event before running it, so this schedules the next
+        // batch unless a post queued meanwhile already did.
+        if ( $remaining && ! wp_next_scheduled( 'htax_process_reindex_batch' ) ) {
+            wp_schedule_single_event( time(), 'htax_process_reindex_batch' );
         }
 
         // Sync post_text rows first (same as the manual rebuild path). If a row was
@@ -2180,7 +2202,7 @@ class HyperTaxonomy_Search_Index_Manager {
             }
         }
 
-        $old_term_ids = htax_get_post_index_term_ids( $post_ids );
+        $old_rows = $this->get_index_row_signatures( $post_ids );
 
         htax_prewarm_redirect_cache();
         $post_text_map = htax_fetch_post_text_batch( $post_ids );
@@ -2189,10 +2211,56 @@ class HyperTaxonomy_Search_Index_Manager {
         }
 
         // Clear post lists now the index is current: anything cached since the change that
-        // queued these posts, or missed because the index was still empty, was built from old rows.
-        htax_invalidate_post_list_cache( array_merge( $old_term_ids, htax_get_post_index_term_ids( $post_ids ) ) );
+        // queued these posts, or missed because the index was still empty, was built from old
+        // rows. A term whose rows a post gained or lost (or whose hidden state changed) changes
+        // membership, so all its lists go; a changed strength only reorders relevance lists.
+        $new_rows   = $this->get_index_row_signatures( $post_ids );
+        $membership = array();
+        $strength   = array();
+        foreach ( array_keys( $old_rows + $new_rows ) as $pair ) {
+            $term_id = (int) substr( $pair, strpos( $pair, ':' ) + 1 );
+            if ( ! isset( $old_rows[ $pair ], $new_rows[ $pair ] ) || $old_rows[ $pair ]['h'] !== $new_rows[ $pair ]['h'] ) {
+                $membership[ $term_id ] = true;
+            } elseif ( $old_rows[ $pair ]['s'] !== $new_rows[ $pair ]['s'] ) {
+                $strength[ $term_id ] = true;
+            }
+        }
+        htax_invalidate_post_list_cache( array_keys( $membership ) );
+        htax_invalidate_post_list_cache( array_keys( array_diff_key( $strength, $membership ) ), 'r' );
     }
 
+    /**
+     * Summarize the index rows of some posts, per post and term: summed strength (rounded)
+     * and whether any row is hidden. Compared before and after a reindex to tell which
+     * terms' post lists changed membership and which only changed relevance order.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs.
+     * @return array<string, array{s: string, h: int}> Keyed "{post_id}:{term_id}".
+     */
+    private function get_index_row_signatures( array $post_ids ): array {
+        global $wpdb;
+        $post_ids = array_values( array_filter( array_map( 'intval', $post_ids ) ) );
+        if ( empty( $post_ids ) ) {
+            return array();
+        }
+        $rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT post_id, term_id, ROUND( SUM( strength ), 6 ) AS s, MAX( is_hidden ) AS h
+             FROM {$wpdb->prefix}htax_search_terms
+             WHERE post_id IN (" . htax_sql_placeholders( count( $post_ids ) ) . ')
+             GROUP BY post_id, term_id',
+            $post_ids
+        ) );
+        $out  = array();
+        foreach ( (array) $rows as $row ) {
+            $out[ (int) $row->post_id . ':' . (int) $row->term_id ] = array(
+                's' => (string) $row->s,
+                'h' => (int) $row->h,
+            );
+        }
+        return $out;
+    }
 }
 
 // Initialize the index manager
@@ -2216,7 +2284,7 @@ HyperTaxonomy_Search_Index_Manager::get_instance();
 function htax_create_search_term_index_table() {
     global $wpdb;
 
-    $table_name = $wpdb->prefix . 'htax_search_terms';
+    $table_name      = $wpdb->prefix . 'htax_search_terms';
     $charset_collate = $wpdb->get_charset_collate();
 
     $sql = "CREATE TABLE $table_name (
@@ -2228,7 +2296,7 @@ function htax_create_search_term_index_table() {
         model varchar(64) NOT NULL DEFAULT '" . HTAX_DEFAULT_STRENGTH_MODEL . "',
         is_hidden tinyint(1) NOT NULL DEFAULT 0,
         strength float NOT NULL DEFAULT 1.0,
-        PRIMARY KEY (post_id, term_id, source_term_id, relationship_type, model),
+        PRIMARY KEY  (post_id, term_id, source_term_id, relationship_type, model),
         KEY idx_taxonomy (taxonomy),
         KEY idx_term_lookup (term_id),
         KEY idx_model (model, relationship_type, taxonomy),
@@ -2237,7 +2305,7 @@ function htax_create_search_term_index_table() {
         KEY idx_source_term (source_term_id)
     ) $charset_collate ENGINE=InnoDB;";
 
-    require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta( $sql );
 }
 
@@ -2266,9 +2334,9 @@ function htax_calculate_direct_term_strength( int $term_id, array $post_text, ar
     }
 
     $name    = strtolower( $term->name );
-    $title   = strtolower( $post_text['title']   ?? '' );
+    $title   = strtolower( $post_text['title'] ?? '' );
     $excerpt = strtolower( $post_text['excerpt'] ?? '' );
-    $body    = strtolower( $post_text['body']    ?? '' );
+    $body    = strtolower( $post_text['body'] ?? '' );
 
     $body_words = str_word_count( $body );
     $body_tf    = $body_words > 0
@@ -2278,7 +2346,7 @@ function htax_calculate_direct_term_strength( int $term_id, array $post_text, ar
     $score = $field_weights['floor']
            + $body_tf * $field_weights['body']
            + ( str_contains( $excerpt, $name ) ? $field_weights['excerpt'] : 0.0 )
-           + ( str_contains( $title,   $name ) ? $field_weights['title']   : 0.0 );
+           + ( str_contains( $title, $name ) ? $field_weights['title'] : 0.0 );
 
     return (float) min( 1.0, $score );
 }
@@ -2294,11 +2362,13 @@ function htax_calculate_direct_term_strength( int $term_id, array $post_text, ar
  * current structure. For each registered external model, directly assigned terms
  * it has not scored are reported via 'htax_term_strength_missing'.
  *
+ * @since 1.0.0
+ *
  * @param int   $post_id       Post ID.
  * @param array $relationships Array of arrays, each containing: ['term_id' => int, 'source_term_id' => int, 'taxonomy' => string, 'relationship_type' => string, 'is_hidden' => bool].
  * @param array $post_text     Plain-text post fields ('title', 'body', 'excerpt') from wp_htax_post_text. Empty array falls back to neutral strength 1.0.
  */
-function htax_index_post_terms( $post_id, $relationships, array $post_text = [] ) {
+function htax_index_post_terms( $post_id, $relationships, array $post_text = array() ) {
     global $wpdb;
     $table_name = $wpdb->prefix . 'htax_search_terms';
     $post_id    = (int) $post_id;
@@ -2401,9 +2471,12 @@ function htax_fetch_post_text_batch( array $post_ids ): array {
         return array();
     }
 
-    $ids_str = implode( ',', array_map( 'intval', $post_ids ) );
-    $rows    = $wpdb->get_results(
-        "SELECT post_id, title, body, excerpt FROM {$wpdb->prefix}htax_post_text WHERE post_id IN ($ids_str)",
+    $post_ids = array_map( 'intval', $post_ids );
+    $rows     = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT post_id, title, body, excerpt FROM {$wpdb->prefix}htax_post_text WHERE post_id IN (" . implode( ',', array_fill( 0, count( $post_ids ), '%d' ) ) . ')',
+            $post_ids
+        ),
         ARRAY_A
     );
 
@@ -2430,22 +2503,22 @@ function htax_fetch_post_text_batch( array $post_ids ): array {
  * @param string   $error_context Passed to htax_handle_db_error(); omit to skip error check.
  */
 function htax_upsert_search_rows( string $table_name, array $placeholders, array $values, string $error_context = '' ): void {
-	global $wpdb;
-	if ( empty( $placeholders ) ) {
-		return;
-	}
-	$wpdb->query(
-		$wpdb->prepare(
-			"INSERT INTO {$table_name}
+    global $wpdb;
+    if ( empty( $placeholders ) ) {
+        return;
+    }
+    $wpdb->query(
+        $wpdb->prepare(
+            "INSERT INTO {$table_name}
 			 (post_id, term_id, source_term_id, taxonomy, relationship_type, is_hidden)
-			 VALUES " . implode( ', ', $placeholders ) . "
-			 ON DUPLICATE KEY UPDATE is_hidden = VALUES(is_hidden)",
-			$values
-		)
-	);
-	if ( '' !== $error_context ) {
-		htax_handle_db_error( $error_context );
-	}
+			 VALUES " . implode( ', ', $placeholders ) . '
+			 ON DUPLICATE KEY UPDATE is_hidden = VALUES(is_hidden)',
+            $values
+        )
+    );
+    if ( '' !== $error_context ) {
+        htax_handle_db_error( $error_context );
+    }
 }
 
 /**
@@ -2457,12 +2530,15 @@ function htax_upsert_search_rows( string $table_name, array $placeholders, array
  * Relationship types:
  * - direct: term is directly assigned to the post
  * - hierarchy: term is an ancestor of a directly assigned term (hierarchical taxonomies only;
- *   chain stops at any redirect ancestor, which has no archive of its own)
+ *   chain stops at any redirect ancestor, which has no archive of its own, while the
+ *   taxonomy's Redirects feature is on: turning it on or off reindexes the taxonomy)
  * - container: term includes the directly assigned term (via direct inclusion or group membership)
  * - redirect_target: term redirects to the directly assigned term
  *
  * All types are always written to the index; feature gates (redirects disabled, inclusions
  * disabled) are enforced at query time, not at index time.
+ *
+ * @since 1.0.0
  *
  * @param string   $taxonomy         Taxonomy to process.
  * @param int[]    $direct_term_ids  Terms directly assigned to the post in this taxonomy.
@@ -2496,7 +2572,7 @@ function htax_index_post_taxonomy_terms(
         if ( $is_hierarchical ) {
             $ancestors = get_ancestors( $term_id, $taxonomy, 'taxonomy' );
             foreach ( $ancestors as $parent_id ) {
-                if ( htax_get_redirect_target( $parent_id ) ) {
+                if ( htax_is_redirect_in_effect( (int) $parent_id, $taxonomy ) ) {
                     break; // Redirect in chain — don't index this or any higher ancestor.
                 }
                 $pair_key = $parent_id . ':' . $term_id . ':hierarchy';
@@ -2551,8 +2627,12 @@ function htax_index_post_taxonomy_terms(
  *
  * Feature gates (redirects disabled, inclusions disabled) are enforced at query time,
  * not at index time, so the index stays correct across settings changes without a rebuild.
+ *
+ * @since 1.0.0
+ * @param int   $post_id   Post ID.
+ * @param array $post_text Post title, body and excerpt text to index.
  */
-function htax_build_post_search_index( $post_id, array $post_text = [] ) {
+function htax_build_post_search_index( $post_id, array $post_text = array() ) {
     global $wpdb;
 
     $post = get_post( $post_id );
@@ -2569,7 +2649,7 @@ function htax_build_post_search_index( $post_id, array $post_text = [] ) {
     $indexed_pairs      = array();
 
     // Appends one relationship row to $term_relationships.
-    $add_term_rel = function( $term_id, $source_term_id, $taxonomy, $relationship_type ) use ( &$term_relationships ) {
+    $add_term_rel = function ( $term_id, $source_term_id, $taxonomy, $relationship_type ) use ( &$term_relationships ) {
         $term_relationships[] = array(
             'term_id'           => $term_id,
             'source_term_id'    => $source_term_id,
@@ -2603,6 +2683,8 @@ function htax_build_post_search_index( $post_id, array $post_text = [] ) {
 /**
  * Helper: Expand term IDs to include all children (any hierarchical taxonomy)
  *
+ * @since 1.0.0
+ *
  * @param int[]  $term_ids  Term IDs to expand.
  * @param string $taxonomy  Taxonomy slug.
  * @return int[]
@@ -2616,7 +2698,7 @@ function htax_expand_term_hierarchy( $term_ids, $taxonomy ) {
 
     foreach ( $term_ids as $term_id ) {
         $all_ids[] = $term_id;
-        $children = get_term_children( $term_id, $taxonomy );
+        $children  = get_term_children( $term_id, $taxonomy );
         if ( ! is_wp_error( $children ) && ! empty( $children ) ) {
             $all_ids = array_merge( $all_ids, $children );
         }
@@ -2627,13 +2709,15 @@ function htax_expand_term_hierarchy( $term_ids, $taxonomy ) {
 
 /**
  * Get the search index manager instance.
+ *
+ * @since 1.0.0
  */
 function htax_get_search_index() {
     return HyperTaxonomy_Search_Index_Manager::get_instance();
 }
 
 // Hook to reindex when redirect changes
-add_action( 'htax_redirect_changed', function( $term_id, $term_taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
+add_action( 'htax_redirect_changed', function ( $term_id, $term_taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
     global $wpdb;
     $table_name = $wpdb->prefix . 'htax_search_terms';
 
@@ -2656,16 +2740,16 @@ add_action( 'htax_redirect_changed', function( $term_id, $term_taxonomy, $new_ta
         $post_ids = htax_get_search_index()->get_posts_directly_assigned_terms( $term_id, $term_taxonomy );
 
         if ( ! empty( $post_ids ) ) {
-            $is_target_hidden = get_term_meta( $new_target_id, '_htax_is_hidden', true ) ? 1 : 0;
+            $is_hidden = htax_is_term_hidden( $term_id ) || htax_is_term_hidden( $new_target_id ) ? 1 : 0;
 
-            $values = array();
+            $values       = array();
             $placeholders = array();
             foreach ( $post_ids as $post_id ) {
-                $values[] = $post_id;
-                $values[] = $new_target_id;
-                $values[] = $term_id;
-                $values[] = $new_target_taxonomy;
-                $values[] = $is_target_hidden;
+                $values[]       = $post_id;
+                $values[]       = $new_target_id;
+                $values[]       = $term_id;
+                $values[]       = $new_target_taxonomy;
+                $values[]       = $is_hidden;
                 $placeholders[] = '(%d, %d, %d, %s, \'redirect_target\', %d)';
             }
 
@@ -2678,7 +2762,7 @@ add_action( 'htax_redirect_changed', function( $term_id, $term_taxonomy, $new_ta
 }, 10, 5 );
 
 // Hook to reindex when redirect is removed
-add_action( 'htax_redirect_removed', function( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
+add_action( 'htax_redirect_removed', function ( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
     global $wpdb;
     $table_name = $wpdb->prefix . 'htax_search_terms';
 
@@ -2700,7 +2784,7 @@ add_action( 'htax_redirect_removed', function( $term_id, $term_taxonomy, $old_ta
 // A redirect term has no archive of its own, so it must not appear in search as a container or
 // as a hierarchy ancestor. If the term was already a redirect ($old_target is set), these entries
 // are already absent.
-add_action( 'htax_redirect_changed', function( $term_id, $term_taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
+add_action( 'htax_redirect_changed', function ( $term_id, $term_taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
     if ( $old_target ) {
         return; // Already a redirect — entries were removed when redirect was first set.
     }
@@ -2745,7 +2829,7 @@ add_action( 'htax_redirect_changed', function( $term_id, $term_taxonomy, $new_ta
 
 // When a redirect is removed, restore container entries for any inclusions the term has.
 // The inclusions were preserved in the DB while the term was a redirect; this rebuilds the index.
-add_action( 'htax_redirect_removed', function( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
+add_action( 'htax_redirect_removed', function ( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
     $included_ids = array_keys( htax_get_included_terms( $term_id, false, true ) );
     if ( empty( $included_ids ) ) {
         return;
@@ -2756,7 +2840,7 @@ add_action( 'htax_redirect_removed', function( $term_id, $term_taxonomy, $old_ta
 // When a redirect is removed from a hierarchical term, restore its hierarchy entries.
 // Posts in descendants that were blocked by the redirect chain are reconnected to this term
 // and its ancestors.
-add_action( 'htax_redirect_removed', function( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
+add_action( 'htax_redirect_removed', function ( $term_id, $term_taxonomy, $old_target_id, $old_target_taxonomy ) {
     if ( ! is_taxonomy_hierarchical( $term_taxonomy ) ) {
         return;
     }
@@ -2780,16 +2864,16 @@ add_action( 'htax_custom_inclusions_changed', array( HyperTaxonomy_Search_Index_
 
 // Cache reload handler for relationship changes
 // Reload caches for terms that were added or removed from relationships
-$htax_relationship_cache_invalidation_handler = function( $term_id, $taxonomy, $new_relations = null, $old_relations = null ) {
+$htax_relationship_cache_invalidation_handler = function ( $term_id, $taxonomy, $new_relations = null, $old_relations = null ) {
     // Which side of the changed relationship each action concerns: inclusions (the term's own
     // archive changes) or containers (only its container list changes).
     $action        = current_filter();
     $term_includes = in_array( $action, array( 'htax_includes_changed', 'htax_excludes_changed', 'htax_included_groups_changed' ), true );
 
     // 1. The changed term. The callers that change rows clear the raw row caches of the types
-    //    they changed; its redirect and groups are unaffected. The term edit save and the API
-    //    relationship functions clear the term's caches themselves just before firing and mark
-    //    them fresh, so they aren't cleared again for each action fired.
+    // they changed; its redirect and groups are unaffected. The term edit save and the API
+    // relationship functions clear the term's caches themselves just before firing and mark
+    // them fresh, so they aren't cleared again for each action fired.
     $fresh = &htax_request_cache( 'term_caches_fresh' );
     if ( empty( $fresh[ (int) $term_id ] ) ) {
         if ( $term_includes ) {
@@ -2803,9 +2887,9 @@ $htax_relationship_cache_invalidation_handler = function( $term_id, $taxonomy, $
     }
 
     // 2. Terms on the other side whose relationship to this one was added or removed (terms in
-    //    both lists kept theirs). A term this one includes or excludes has a changed container
-    //    list; a container of this one has changed inclusions and archive. For group fields the
-    //    other side is groups, whose members the save itself clears.
+    // both lists kept theirs). A term this one includes or excludes has a changed container
+    // list; a container of this one has changed inclusions and archive. For group fields the
+    // other side is groups, whose members the save itself clears.
     if ( in_array( $action, array( 'htax_included_groups_changed', 'htax_container_groups_changed' ), true ) ) {
         return;
     }
@@ -2828,6 +2912,8 @@ $htax_relationship_cache_invalidation_handler = function( $term_id, $taxonomy, $
  * When a term starts or stops redirecting, its inclusions stop or start applying, however they
  * reach the included terms (directly, through groups, through container groups): re-sync the
  * caches and container index rows of every term in its stored inclusion set.
+ *
+ * @since 1.0.0
  *
  * @param int $term_id Term that redirects or stopped redirecting.
  */

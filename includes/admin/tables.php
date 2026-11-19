@@ -64,6 +64,8 @@ add_filter( 'get_terms', 'htax_prime_term_list_caches', 5 );
  * WordPress makes a column sortable when it appears in the array returned by
  * this filter. The column key maps to the orderby value used in the URL.
  *
+ * @since 1.0.0
+ *
  * @param array $columns Already-registered sortable columns.
  * @return array
  */
@@ -96,15 +98,17 @@ function htax_register_sortable_columns( $columns ) {
  * appear regardless of whether they have the relevant meta or relationship —
  * the sort puts terms that "have" the attribute first (DESC) or last (ASC).
  *
+ * @since 1.0.0
+ *
  * @param array $clauses    SQL clause fragments from WP_Term_Query.
  * @param array $taxonomies Taxonomy slugs being queried.
- * @param array $_args      Original query args (unused).
+ * @param array $_args      Query args.
  * @return array
  */
 function htax_sortable_column_terms_clauses( $clauses, $taxonomies, $_args ) {
     global $wpdb;
 
-    if ( ! htax_is_term_list_request() ) {
+    if ( ! htax_is_term_list_request( (array) $_args ) ) {
         return $clauses;
     }
 
@@ -183,7 +187,28 @@ add_filter( 'terms_clauses', 'htax_sortable_column_terms_clauses', 10, 3 );
 // ============================================================================
 
 /**
+ * Mark term list screens of HyperTaxonomy-enabled taxonomies with the body class
+ * htax-term-list, which scopes the list table styles (htax-tables.css) to them.
+ *
+ * @since 1.0.0
+ *
+ * @param string $classes Space-separated admin body classes.
+ * @return string
+ */
+function htax_term_list_body_class( $classes ) {
+    $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+    if ( $screen && 'edit-tags' === $screen->base && htax_is_taxonomy_enabled( (string) $screen->taxonomy ) ) {
+        $classes .= ' htax-term-list';
+    }
+    return $classes;
+}
+add_filter( 'admin_body_class', 'htax_term_list_body_class' );
+
+/**
  * Enqueue list table assets for term list tables
+ *
+ * @since 1.0.0
+ * @param string $hook Admin page hook suffix.
  */
 function htax_enqueue_table_assets( $hook ) {
     // Only load on edit-tags screen
@@ -192,14 +217,14 @@ function htax_enqueue_table_assets( $hook ) {
     }
 
     $current_screen = get_current_screen();
-    $taxonomy = $current_screen ? $current_screen->taxonomy : '';
+    $taxonomy       = $current_screen ? $current_screen->taxonomy : '';
 
     if ( ! htax_is_taxonomy_enabled( $taxonomy ) ) {
         return;
     }
 
     // Check if redirect feature is enabled for this taxonomy
-    $has_redirects = htax_taxonomy_has_feature( $taxonomy, 'redirects' );
+    $has_redirects        = htax_taxonomy_has_feature( $taxonomy, 'redirects' );
     $show_redirect_column = $has_redirects;
 
     // Check if icons are enabled for this taxonomy
@@ -220,15 +245,15 @@ function htax_enqueue_table_assets( $hook ) {
     wp_enqueue_script(
         'htax-tables-js',
         HTAX_PLUGIN_URL . 'admin/js/htax-tables.js',
-        array( 'jquery', 'wp-i18n' ),
+        array( 'jquery', 'wp-i18n', 'underscore' ),
         HTAX_VERSION,
         true
     );
     wp_set_script_translations( 'htax-tables-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
 
     // Get current filter values and sanitize
-    $redirect_filter = isset( $_GET['htax_redirect_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_redirect_filter'] ) ) : '';
-    $icon_filter = isset( $_GET['htax_icon_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_icon_filter'] ) ) : '';
+    $redirect_filter   = isset( $_GET['htax_redirect_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_redirect_filter'] ) ) : '';
+    $icon_filter       = isset( $_GET['htax_icon_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_icon_filter'] ) ) : '';
     $visibility_filter = isset( $_GET['htax_visibility_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_visibility_filter'] ) ) : '';
 
     // Build config for JavaScript
@@ -287,8 +312,7 @@ function htax_enqueue_table_assets( $hook ) {
                 'hidden'  => __( 'Hidden', 'hypertaxonomy' ),
             ),
         );
-        $config['visibilityNonce']  = wp_create_nonce( 'htax-visibility' );
-        $config['isHierarchical']   = is_taxonomy_hierarchical( $taxonomy );
+        $config['visibilityNonce']  = wp_create_nonce( 'htax_visibility' );
     }
 
     // Add term groups filter if enabled for this taxonomy
@@ -308,7 +332,7 @@ function htax_enqueue_table_assets( $hook ) {
 
         // Get all groups in hierarchical order
         $all_groups = get_terms( array(
-            'taxonomy'   => 'group',
+            'taxonomy'   => HTAX_GROUP_TAXONOMY,
             'hide_empty' => false,
             'orderby'    => 'name',
             'order'      => 'ASC',
@@ -338,9 +362,7 @@ function htax_enqueue_table_assets( $hook ) {
         // stick only to be reverted on the next import (htax_save_term_groups()
         // already discards a change to these regardless of this UI treatment).
         $locked_group_ids = array();
-        if ( function_exists( 'htax_tag_groups_taxonomy_is_managed' )
-            && htax_tag_groups_taxonomy_is_managed( $taxonomy ) && ! empty( $all_groups ) && ! is_wp_error( $all_groups )
-        ) {
+        if ( htax_tag_groups_taxonomy_is_managed( $taxonomy ) && ! empty( $all_groups ) && ! is_wp_error( $all_groups ) ) {
             foreach ( $all_groups as $g ) {
                 if ( get_term_meta( $g->term_id, '_htax_tag_groups_source_id', true ) ) {
                     $locked_group_ids[] = $g->term_id;
@@ -361,14 +383,19 @@ function htax_enqueue_table_assets( $hook ) {
 
 /**
  * Build hierarchical group structure for filter display
+ *
+ * @since 1.0.0
+ * @param WP_Term[] $groups Group terms.
+ * @param int       $parent Parent term ID.
+ * @param int       $depth  Nesting depth, 0 at the top level.
  */
 function htax_get_group_display_tree( $groups, $parent = 0, $depth = 0 ) {
     $result = array();
 
     foreach ( $groups as $group ) {
-        if ( $group->parent == $parent ) {
+        if ( (int) $group->parent === (int) $parent ) {
             $group->depth = $depth;
-            $result[] = $group;
+            $result[]     = $group;
 
             // Recursively add children
             $children = htax_get_group_display_tree( $groups, $group->term_id, $depth + 1 );
@@ -390,10 +417,12 @@ add_action( 'admin_enqueue_scripts', 'htax_enqueue_table_assets' );
  * Insert a column into a columns array after a specific key.
  * If $after_key is not found, the new column is appended at the end.
  *
- * @param array  $columns    Existing columns array
- * @param string $after_key  Key of the column to insert after
- * @param string $new_key    Key for the new column
- * @param string $new_label  Label for the new column
+ * @since 1.0.0
+ *
+ * @param array  $columns   Existing columns array.
+ * @param string $after_key Key of the column to insert after.
+ * @param string $new_key   Key for the new column.
+ * @param string $new_label Label for the new column.
  * @return array Updated columns array
  */
 function htax_insert_column_after( $columns, $after_key, $new_key, $new_label ) {
@@ -417,6 +446,9 @@ function htax_insert_column_after( $columns, $after_key, $new_key, $new_label ) 
 
 /**
  * Add icon column to term list tables
+ *
+ * @since 1.0.0
+ * @param array $columns List table columns, keyed by column ID.
  */
 function htax_add_icon_column( $columns ) {
     $taxonomy = htax_get_current_taxonomy();
@@ -435,6 +467,11 @@ function htax_add_icon_column( $columns ) {
 
 /**
  * Render icon column content
+ *
+ * @since 1.0.0
+ * @param string|null $content     Column content from earlier filters.
+ * @param string      $column_name Column ID.
+ * @param int         $term_id     Term ID.
  */
 function htax_render_icon_column( $content, $column_name, $term_id ) {
     if ( 'htax_icon' !== $column_name ) {
@@ -442,7 +479,7 @@ function htax_render_icon_column( $content, $column_name, $term_id ) {
     }
 
     $current_screen = get_current_screen();
-    $taxonomy = $current_screen ? $current_screen->taxonomy : '';
+    $taxonomy       = $current_screen ? $current_screen->taxonomy : '';
 
     $icon_html = htax_get_term_icon_html( $term_id, 'small' );
 
@@ -460,6 +497,9 @@ function htax_render_icon_column( $content, $column_name, $term_id ) {
 
 /**
  * Add hidden column to term list tables
+ *
+ * @since 1.0.0
+ * @param array $columns List table columns, keyed by column ID.
  */
 function htax_add_hidden_column( $columns ) {
     $taxonomy = htax_get_current_taxonomy();
@@ -478,6 +518,11 @@ function htax_add_hidden_column( $columns ) {
 
 /**
  * Display hidden column content
+ *
+ * @since 1.0.0
+ * @param string|null $content     Column content from earlier filters.
+ * @param string      $column_name Column ID.
+ * @param int         $term_id     Term ID.
  */
 function htax_display_hidden_column( $content, $column_name, $term_id ) {
     if ( 'htax_hidden' !== $column_name ) {
@@ -486,30 +531,13 @@ function htax_display_hidden_column( $content, $column_name, $term_id ) {
 
     $is_hidden = get_term_meta( $term_id, '_htax_is_hidden', true );
 
-    // Check whether any ancestor is hidden so Quick Edit can disable the checkbox.
-    // Use a static cache to avoid repeated array_flip() across rows on the same page load.
-    static $hidden_set = null;
-    $parent_hidden = false;
-    $term_obj      = get_term( $term_id );
-    if ( $term_obj && ! is_wp_error( $term_obj ) && $term_obj->parent && is_taxonomy_hierarchical( $term_obj->taxonomy ) ) {
-        if ( null === $hidden_set ) {
-            $hidden_set = array_flip( htax_get_all_hidden_term_ids() );
-        }
-        $ancestor = (int) $term_obj->parent;
-        while ( $ancestor ) {
-            if ( isset( $hidden_set[ $ancestor ] ) ) {
-                $parent_hidden = true;
-                break;
-            }
-            $anc_obj  = get_term( $ancestor );
-            $ancestor = ( $anc_obj && ! is_wp_error( $anc_obj ) ) ? (int) $anc_obj->parent : 0;
-        }
-    }
+    // Why the term can't be made visible, if so; Quick Edit disables the checkbox.
+    $blocked = '1' === $is_hidden ? htax_get_unhide_blocker_message( htax_get_unhide_blocker( (int) $term_id ) ) : '';
 
     // Hidden span carries current state for Quick Edit JS to read.
     $data_span = '<span class="htax-qe-vis-data"'
         . ' data-hidden="' . ( '1' === $is_hidden ? '1' : '0' ) . '"'
-        . ' data-parent-hidden="' . ( $parent_hidden ? '1' : '0' ) . '"'
+        . ' data-blocked="' . esc_attr( $blocked ) . '"'
         . ' style="display:none;"></span>';
 
     if ( '1' === $is_hidden ) {
@@ -529,6 +557,9 @@ function htax_display_hidden_column( $content, $column_name, $term_id ) {
 
 /**
  * Add redirect column to term list tables
+ *
+ * @since 1.0.0
+ * @param array $columns List table columns, keyed by column ID.
  */
 function htax_add_redirect_column( $columns ) {
     $taxonomy = htax_get_current_taxonomy();
@@ -543,7 +574,7 @@ function htax_add_redirect_column( $columns ) {
 
     // Check if our HyperTaxonomy Term Groups column or the Tag Groups plugin's column exists
     // (Tag Groups was rebranded "PublishPress Tag Groups" in Oct 2026; its column key is unchanged)
-    $groups_column_key = null;
+    $groups_column_key   = null;
     $groups_column_names = array( 'htax_term_groups', 'term_group', 'tag_groups', 'term-group' );
 
     foreach ( $groups_column_names as $column_name ) {
@@ -565,26 +596,23 @@ function htax_add_redirect_column( $columns ) {
 
 /**
  * Display redirect information in the column
+ *
+ * @since 1.0.0
+ * @param string|null $content     Column content from earlier filters.
+ * @param string      $column_name Column ID.
+ * @param int         $term_id     Term ID.
  */
 function htax_display_redirect_column( $content, $column_name, $term_id ) {
     if ( 'htax_redirect' !== $column_name ) {
         return $content;
     }
 
-    // Get taxonomy from screen object, AJAX request, or term object
-    $current_screen = get_current_screen();
-    if ( $current_screen && isset( $current_screen->taxonomy ) ) {
-        $taxonomy = $current_screen->taxonomy;
-    } elseif ( isset( $_REQUEST['taxonomy'] ) ) {
-        $taxonomy = sanitize_key( wp_unslash( $_REQUEST['taxonomy'] ) );
+    // The term's own taxonomy (term IDs are unique across taxonomies).
+    $term = get_term( $term_id );
+    if ( $term && ! is_wp_error( $term ) ) {
+        $taxonomy = $term->taxonomy;
     } else {
-        // Fallback: get from term object
-        $term = get_term( $term_id );
-        if ( $term && ! is_wp_error( $term ) ) {
-            $taxonomy = $term->taxonomy;
-        } else {
-            return '—';
-        }
+        return '—';
     }
 
     if ( ! htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
@@ -592,7 +620,7 @@ function htax_display_redirect_column( $content, $column_name, $term_id ) {
     }
 
     $redirect_term = htax_get_redirect_target( $term_id );
-    $is_redirect = (bool) $redirect_term;
+    $is_redirect   = (bool) $redirect_term;
 
     if ( $is_redirect ) {
         // Check if this is an auto-redirect
@@ -637,8 +665,16 @@ function htax_display_redirect_column( $content, $column_name, $term_id ) {
 
 /**
  * Add class to redirect term rows in admin list
+ *
+ * @since 1.0.0
+ * @param string[] $classes Row CSS classes.
+ * @param WP_Term  $tag     Term of the row.
  */
 function htax_tag_row_class( $classes, $tag ) {
+    if ( ! htax_taxonomy_has_feature( $tag->taxonomy, 'redirects' ) ) {
+        return $classes;
+    }
+
     $redirect_term = htax_get_redirect_target( $tag->term_id );
 
     if ( $redirect_term ) {
@@ -653,58 +689,40 @@ function htax_tag_row_class( $classes, $tag ) {
 // ============================================================================
 
 /**
- * Add sticky indicators to term lists in admin post list table.
+ * Mark the terms a post is pinned to in the Posts list's taxonomy columns.
  *
- * Operates on the raw array of term link HTML strings passed by the
- * term_links-{taxonomy} filter, avoiding fragile implode/explode on ', '.
+ * Hooked to post_column_taxonomy_links, whose $term_links line up with $terms.
+ * Uses the row's post meta, which the list query has already primed.
  *
- * @param string[] $term_list Array of term link HTML strings.
- * @param string   $taxonomy  The taxonomy slug.
- * @param int      $post_id   The post ID.
- * @return string[] Modified array of term link HTML strings.
+ * @since 1.0.0
+ *
+ * @param string[]  $term_links Term link HTML, one per term.
+ * @param string    $taxonomy   The taxonomy slug.
+ * @param WP_Term[] $terms      The post's terms, in the same order.
+ * @return string[] Term links, pinned ones followed by a pin icon.
  */
-function htax_add_sticky_indicators( $term_list, $taxonomy, $post_id ) {
-    if ( ! htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
-        return $term_list;
+function htax_add_sticky_indicators( $term_links, $taxonomy, $terms ) {
+    $post = get_post();
+    if ( ! $post || ! htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
+        return $term_links;
     }
 
-    // Collect sticky term IDs for this post+taxonomy by scanning postmeta once.
-    $prefix          = '_htax_sticky_';
-    $prefix_len      = strlen( $prefix );
-    $all_post_meta   = get_post_meta( $post_id );
-    $sticky_term_ids = array();
-
-    foreach ( $all_post_meta as $meta_key => $values ) {
-        if ( 0 !== strpos( $meta_key, $prefix ) ) {
-            continue;
-        }
-        $t_id = (int) substr( $meta_key, $prefix_len );
-        if ( $t_id <= 0 ) {
-            continue;
-        }
-        $t = get_term( $t_id );
-        if ( $t && ! is_wp_error( $t ) && $t->taxonomy === $taxonomy ) {
-            $sticky_term_ids[] = $t_id;
-        }
-    }
-
+    $sticky_term_ids = htax_get_post_sticky_term_ids( $post->ID );
     if ( empty( $sticky_term_ids ) ) {
-        return $term_list;
+        return $term_links;
     }
 
-    // Add indicators to each term link HTML string in the array.
-    foreach ( $term_list as $i => $term_html ) {
-        if ( preg_match( '/tag_ID=(\d+)/', $term_html, $matches ) ||
-             preg_match( '/category&amp;tag_ID=(\d+)/', $term_html, $matches ) ) {
-            if ( in_array( (int) $matches[1], $sticky_term_ids ) ) {
-                $term_list[ $i ] .= ' <span class="dashicons dashicons-admin-post" title="' .
-                                    esc_attr__( 'Sticky for this term', 'hypertaxonomy' ) .
-                                    '" style="font-size: 14px; width: 14px; height: 14px; vertical-align: text-top;"></span>';
-            }
+    $icon = ' <span class="dashicons dashicons-admin-post" title="'
+        . esc_attr__( 'Sticky for this term', 'hypertaxonomy' )
+        . '" style="font-size: 14px; width: 14px; height: 14px; vertical-align: text-top;"></span>';
+
+    foreach ( array_values( $terms ) as $i => $term ) {
+        if ( isset( $term_links[ $i ] ) && in_array( (int) $term->term_id, $sticky_term_ids, true ) ) {
+            $term_links[ $i ] .= $icon;
         }
     }
 
-    return $term_list;
+    return $term_links;
 }
 
 // ============================================================================
@@ -726,7 +744,7 @@ function htax_add_term_groups_column( $columns ) {
     }
 
     // Skip for group taxonomy itself
-    if ( 'group' === $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return $columns;
     }
 
@@ -763,7 +781,7 @@ function htax_term_groups_column_content( $content, $column_name, $term_id ) {
 
     // Hidden span carries current group IDs for Quick Edit JS to read.
     $group_ids_str = empty( $groups ) ? '' : implode( ',', wp_list_pluck( $groups, 'term_id' ) );
-    $data_span = '<span class="htax-qe-grp-data" data-group-ids="' . esc_attr( $group_ids_str ) . '" style="display:none;"></span>';
+    $data_span     = '<span class="htax-qe-grp-data" data-group-ids="' . esc_attr( $group_ids_str ) . '" style="display:none;"></span>';
 
     if ( empty( $groups ) ) {
         return '—' . $data_span;
@@ -771,7 +789,7 @@ function htax_term_groups_column_content( $content, $column_name, $term_id ) {
 
     $group_links = array();
     foreach ( $groups as $group ) {
-        $edit_link = get_edit_term_link( $group->term_id, 'group' );
+        $edit_link = get_edit_term_link( $group->term_id, HTAX_GROUP_TAXONOMY );
         if ( $edit_link ) {
             $group_links[] = sprintf(
                 '<a href="%s">%s</a>',
@@ -801,6 +819,8 @@ function htax_term_groups_column_content( $content, $column_name, $term_id ) {
  * Saving reuses the existing edited_{taxonomy} hooks (htax_save_term_data
  * and htax_save_term_groups) which read the same $_POST field names.
  *
+ * @since 1.0.0
+ *
  * @param string $column_name Column name triggering this action.
  * @param string $screen      Admin screen identifier.
  * @param string $taxonomy    Current taxonomy slug.
@@ -810,11 +830,11 @@ function htax_quick_edit_fields( $column_name, $screen, $taxonomy ) {
     $has_groups     = htax_taxonomy_has_feature( $taxonomy, 'group_assignment' );
 
     // Render once, anchored to the most appropriate column.
-    if ( $has_groups && 'htax_term_groups' === $column_name ) {
-        // Groups column is the anchor when group_assignment is enabled.
-    } elseif ( $has_visibility && ! $has_groups && 'htax_hidden' === $column_name ) {
-        // Visibility column is the anchor when only visibility is enabled.
-    } else {
+    // The Groups column is the anchor when group_assignment is enabled; otherwise the
+    // visibility column is, when only visibility is enabled.
+    $is_anchor = ( $has_groups && 'htax_term_groups' === $column_name )
+        || ( $has_visibility && ! $has_groups && 'htax_hidden' === $column_name );
+    if ( ! $is_anchor ) {
         return;
     }
     ?>
@@ -846,12 +866,12 @@ add_action( 'quick_edit_custom_box', 'htax_quick_edit_fields', 10, 3 );
 // Hook into enabled taxonomies dynamically
 add_action(
     'init',
-    function() {
+    function () {
         $enabled_taxonomies = htax_get_enabled_taxonomies();
 
         foreach ( $enabled_taxonomies as $taxonomy ) {
             // Skip group taxonomy
-            if ( 'group' === $taxonomy ) {
+            if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
                 continue;
             }
 

@@ -166,7 +166,7 @@ function htax_tag_groups_taxonomy_is_managed( string $taxonomy ): bool {
  * @return array
  */
 function htax_lock_tag_groups_mapped_name( $data, $term_id, $taxonomy, $args ) {
-    if ( 'group' !== $taxonomy || htax_tag_groups_import_in_progress() ) {
+    if ( HTAX_GROUP_TAXONOMY !== $taxonomy || htax_tag_groups_import_in_progress() ) {
         return $data;
     }
     if ( 'independent' === htax_tag_groups_integration_mode() ) {
@@ -176,7 +176,7 @@ function htax_lock_tag_groups_mapped_name( $data, $term_id, $taxonomy, $args ) {
         return $data;
     }
 
-    $current = get_term( $term_id, 'group' );
+    $current = get_term( $term_id, HTAX_GROUP_TAXONOMY );
     if ( $current && ! is_wp_error( $current ) ) {
         $data['name'] = $current->name;
     }
@@ -255,7 +255,7 @@ function htax_parse_tag_groups_source_key( string $key ): ?int {
  */
 function htax_find_ht_group_by_tag_groups_id( int $tg_group_id ): ?int {
     $matches = get_terms( array(
-        'taxonomy'   => 'group',
+        'taxonomy'   => HTAX_GROUP_TAXONOMY,
         'hide_empty' => false,
         'meta_key'   => '_htax_tag_groups_source_id',
         'meta_value' => htax_make_tag_groups_source_key( $tg_group_id ),
@@ -310,7 +310,10 @@ function htax_get_tag_groups_parent_map(): array {
  * @return WP_Term[]
  */
 function htax_find_group_terms_by_label( string $label ): array {
-    $terms = get_terms( array( 'taxonomy' => 'group', 'hide_empty' => false ) );
+    $terms = get_terms( array(
+        'taxonomy' => HTAX_GROUP_TAXONOMY,
+        'hide_empty' => false,
+    ) );
     if ( is_wp_error( $terms ) ) {
         return array();
     }
@@ -407,10 +410,10 @@ function htax_resolve_or_create_tag_group( int $tg_group_id, string $label, ?str
 
     if ( null !== $existing_id ) {
         $term_id = $existing_id;
-        $term    = get_term( $term_id, 'group' );
+        $term    = get_term( $term_id, HTAX_GROUP_TAXONOMY );
         $target  = htax_get_tag_groups_display_name( $label, $parent_label, $source_key, $term_id );
         if ( $term && ! is_wp_error( $term ) && html_entity_decode( $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) !== $target ) {
-            wp_update_term( $term_id, 'group', array( 'name' => $target ) );
+            wp_update_term( $term_id, HTAX_GROUP_TAXONOMY, array( 'name' => $target ) );
             ++$stats['renamed'];
             if ( $target !== $label ) {
                 $stats['disambiguated'][] = $target;
@@ -425,7 +428,10 @@ function htax_resolve_or_create_tag_group( int $tg_group_id, string $label, ?str
     // Only groups not yet mapped to a Tag Groups group are candidates: a mapped group
     // already belongs to another Tag Groups ID, and taking it over would re-point its mapping.
     $by_name = null;
-    foreach ( get_terms( array( 'taxonomy' => 'group', 'hide_empty' => false ) ) as $candidate ) {
+    foreach ( get_terms( array(
+        'taxonomy' => HTAX_GROUP_TAXONOMY,
+        'hide_empty' => false,
+    ) ) as $candidate ) {
         if ( html_entity_decode( $candidate->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) !== $label ) {
             continue;
         }
@@ -445,9 +451,14 @@ function htax_resolve_or_create_tag_group( int $tg_group_id, string $label, ?str
     }
 
     $target = htax_get_tag_groups_display_name( $label, $parent_label, $source_key );
-    $result = wp_insert_term( $target, 'group' );
+    $result = wp_insert_term( $target, HTAX_GROUP_TAXONOMY );
     if ( is_wp_error( $result ) ) {
-        $stats['errors'][] = sprintf( 'Group "%s": %s', $target, $result->get_error_message() );
+        $stats['errors'][] = sprintf(
+            /* translators: 1: group name, 2: error message */
+            __( 'Group "%1$s": %2$s', 'hypertaxonomy' ),
+            $target,
+            $result->get_error_message()
+        );
         return 0;
     }
 
@@ -467,11 +478,14 @@ function htax_resolve_or_create_tag_group( int $tg_group_id, string $label, ?str
  * term itself, matching HT's non-destructive philosophy everywhere else.
  *
  * @since 1.0.0
- * @param int[] $current_tg_group_ids Tag Groups' current `term_groups` option, already filtered to > 0.
+ * @param array $current_tg_group_ids Tag Groups' current `term_groups` option.
  * @return int[] HT term IDs that were orphaned this run.
  */
 function htax_orphan_deleted_tag_groups( array $current_tg_group_ids ): array {
     global $wpdb;
+
+    // Compared strictly below: a group ID stored as a string must still count as current.
+    $current_tg_group_ids = array_map( 'intval', $current_tg_group_ids );
 
     $site_token = htax_get_tag_groups_site_token();
     $like       = $wpdb->esc_like( $site_token . ':' ) . '%';
@@ -498,7 +512,7 @@ function htax_orphan_deleted_tag_groups( array $current_tg_group_ids ): array {
  * terms, once, at the moment they're first mapped — never on subsequent runs.
  *
  * This is deliberately a one-time seed, not an ongoing sync. HT's native
- * `group` taxonomy hierarchy supports arbitrary depth; Tag Groups Pro's is
+ * `htax_group` taxonomy hierarchy supports arbitrary depth; Tag Groups Pro's is
  * capped at exactly two levels (confirmed by its own documentation). If this
  * re-applied Tag Groups' structure on every run, an admin's own deeper
  * reorganization in HT would get silently flattened back to Tag Groups' two
@@ -545,7 +559,7 @@ function htax_import_tag_groups_hierarchy( array $group_mapping, array $newly_ma
         $child_term_id  = (int) $group_mapping[ $old_id ];
         $parent_term_id = (int) $group_mapping[ $parent_old_id ];
 
-        $child_term = get_term( $child_term_id, 'group' );
+        $child_term = get_term( $child_term_id, HTAX_GROUP_TAXONOMY );
         if ( ! $child_term || is_wp_error( $child_term ) ) {
             continue;
         }
@@ -565,7 +579,7 @@ function htax_import_tag_groups_hierarchy( array $group_mapping, array $newly_ma
             }
         }
 
-        wp_update_term( $child_term_id, 'group', array( 'parent' => $parent_term_id ) );
+        wp_update_term( $child_term_id, HTAX_GROUP_TAXONOMY, array( 'parent' => $parent_term_id ) );
         ++$parents_applied;
     }
 
@@ -771,12 +785,12 @@ function htax_import_tag_groups_process_batch( array $group_mapping, int $offset
 
     foreach ( $rows as $row ) {
         // Parse the comma-delimited group ID list, e.g. ",2,5,".
-        $old_ids = array_filter( explode( ',', trim( $row->meta_value, ',' ) ), 'is_numeric' );
+        $old_ids           = array_filter( explode( ',', trim( $row->meta_value, ',' ) ), 'is_numeric' );
         $tg_mapped_new_ids = array();
         foreach ( $old_ids as $old_id ) {
             $old_id = (int) $old_id;
             if ( isset( $group_mapping[ $old_id ] ) ) {
-                $tg_mapped_new_ids[] = $group_mapping[ $old_id ];
+                $tg_mapped_new_ids[] = (int) $group_mapping[ $old_id ];
             }
         }
 

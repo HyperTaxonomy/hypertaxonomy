@@ -21,10 +21,21 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
     /** @var array Pre-fetched map of parent_term_id => WP_Term[] children */
     private $children_map = array();
 
+    /**
+     * Register the [htax_term_list] shortcode.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_term_list', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_term_list', array( $this, 'shortcode_handler' ) );
     }
 
+    /**
+     * Default shortcode attributes, with sorting and depth options.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         return array_merge( parent::get_default_atts(), array(
             // Sorting parameters (only term-list supports user-controlled sorting)
@@ -51,6 +62,9 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Main shortcode handler
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         $transient_batch = new HyperTaxonomy_Transient_Batch();
@@ -75,7 +89,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
         // Apply global settings for max_depth if set to -1
         if ( intval( $this->htax_atts['max_depth'] ) === -1 ) {
-            $this->htax_atts['max_depth'] = intval( htax_get_setting( 'max_depth', -1 ) );
+            $this->htax_atts['max_depth'] = intval( htax_get_setting( 'max_depth' ) );
         }
 
         // A negative depth (the setting's -1) means unlimited: show the whole tree.
@@ -102,6 +116,8 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
     /**
      * Fetch and filter terms for the current taxonomy, applying orderby/order settings.
      *
+     * @since 1.0.0
+     *
      * @param string $taxonomy Taxonomy slug.
      * @return WP_Term[] Filtered term objects, or empty array.
      */
@@ -115,6 +131,9 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render flat (non-hierarchical) term list
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     private function render_flat_list( $atts ) {
         $taxonomy = $this->htax_atts['taxonomy'];
@@ -129,7 +148,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
         $is_collapsible = in_array( $this->htax_atts['collapsible'], array( 'true', 'collapsed' ), true );
 
         // Build container classes
-        $classes = $this->build_container_classes( 'htax-term-list' );
+        $classes   = $this->build_container_classes( 'htax-term-list' );
         $classes[] = 'htax-flat';
 
         $output = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $this->build_container_id_attr() . '>';
@@ -137,13 +156,13 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
         // Show header if header parameter is specified (but not if collapsible, handled by summary)
         if ( ! $is_collapsible && ! empty( $this->htax_atts['header'] ) ) {
             $header_text = $this->process_header_placeholders( $this->htax_atts['header'], $terms, $taxonomy );
-            $output .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
+            $output     .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
         }
 
         // Render terms
-        $output .= '<div class="htax-term-list-tags">';
+        $output   .= '<div class="htax-term-list-tags">';
         $separator = wp_kses_post( $this->htax_atts['separator'] );
-        $first = true;
+        $first     = true;
 
         foreach ( $terms as $term ) {
             if ( ! $first && ! empty( $separator ) ) {
@@ -165,18 +184,22 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
     /**
      * Fetch all terms for a taxonomy and group them by parent ID.
      * Stored in $this->children_map to avoid per-term queries in add_children().
+     *
+     * @since 1.0.0
+     * @param string $taxonomy Taxonomy slug.
      */
     private function build_children_map( string $taxonomy ): void {
         $this->children_map = array();
 
         $all_terms = get_terms( array(
             'taxonomy'   => $taxonomy,
-            'hide_empty' => $this->htax_atts['hide_empty'] === '1',
+            'hide_empty' => '1' === $this->htax_atts['hide_empty'],
         ) );
 
         if ( is_wp_error( $all_terms ) || empty( $all_terms ) ) {
             return;
         }
+        $this->prime_term_icons( $all_terms, (string) $this->htax_atts['show_icons'] );
 
         foreach ( $all_terms as $term ) {
             $this->children_map[ (int) $term->parent ][] = $term;
@@ -185,6 +208,9 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render hierarchical term list with subcategories
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     private function render_hierarchical_list( $atts ) {
         $taxonomy = $this->htax_atts['taxonomy'];
@@ -224,6 +250,10 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Build hierarchical structure including subcategories
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $terms    Term objects.
+     * @param string    $taxonomy Taxonomy slug.
      */
     private function build_hierarchy( $terms, $taxonomy ) {
         $hierarchical = array();
@@ -235,7 +265,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
             $hierarchical[ $term->term_id ] = array(
                 'term' => $term,
                 'depth' => 0,
-                'children' => array()
+                'children' => array(),
             );
 
             // Get children if max_depth allows
@@ -249,6 +279,11 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Recursively add children to hierarchy using the pre-fetched children_map.
+     *
+     * @since 1.0.0
+     * @param array  $parent_array  Terms grouped by parent term ID.
+     * @param string $taxonomy      Taxonomy slug.
+     * @param int    $current_depth Current nesting depth.
      */
     private function add_children( &$parent_array, $taxonomy, $current_depth ) {
         if ( $current_depth > $this->htax_atts['max_depth'] ) {
@@ -258,13 +293,13 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
         $children = $this->children_map[ (int) $parent_array['term']->term_id ] ?? array();
 
         foreach ( $children as $child ) {
-            $this->term_depths[ $child->term_id ] = $current_depth;
+            $this->term_depths[ $child->term_id ]  = $current_depth;
             $this->term_anchors[ $child->term_id ] = 'htax-term-' . $child->term_id;
 
             $child_array = array(
                 'term' => $child,
                 'depth' => $current_depth,
-                'children' => array()
+                'children' => array(),
             );
 
             // Recursively add children
@@ -278,13 +313,18 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render the hierarchical structure
+     *
+     * @since 1.0.0
+     * @param array     $hierarchical_terms Terms arranged in their hierarchy.
+     * @param WP_Term[] $terms              Term objects.
+     * @param string    $taxonomy           Taxonomy slug.
      */
     private function render_hierarchy( $hierarchical_terms, $terms, $taxonomy ) {
         // Check if collapsible
         $is_collapsible = in_array( $this->htax_atts['collapsible'], array( 'true', 'collapsed' ), true );
 
         // Build container classes
-        $classes = $this->build_container_classes( 'htax-term-list' );
+        $classes   = $this->build_container_classes( 'htax-term-list' );
         $classes[] = 'htax-hierarchical';
 
         $output = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $this->build_container_id_attr() . '>';
@@ -292,7 +332,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
         // Show header if header parameter is specified (but not if collapsible, handled by summary)
         if ( ! $is_collapsible && ! empty( $this->htax_atts['header'] ) ) {
             $header_text = $this->process_header_placeholders( $this->htax_atts['header'], $terms, $taxonomy );
-            $output .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
+            $output     .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
         }
 
         foreach ( $hierarchical_terms as $term_data ) {
@@ -315,9 +355,12 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render a single term with its children
+     *
+     * @since 1.0.0
+     * @param array $term_data A term and its children: 'term' and 'children' entries.
      */
     private function render_term_with_children( $term_data ) {
-        $term = $term_data['term'];
+        $term  = $term_data['term'];
         $depth = $term_data['depth'];
 
         // Skip if already processed (to avoid duplicates)
@@ -342,12 +385,16 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render a single term
+     *
+     * @since 1.0.0
+     * @param WP_Term $term  Term object.
+     * @param int     $depth Nesting depth, 0 at the top level.
      */
     private function render_single_term( $term, $depth ) {
         $is_redirect = $this->is_term_redirect( $term );
 
         // Build classes
-        $classes = array( 'htax-term-item' );
+        $classes   = array( 'htax-term-item' );
         $classes[] = 'htax-depth-' . $depth;
 
         if ( $is_redirect ) {
@@ -359,9 +406,9 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
         // Build styles
         $styles = array();
-        if ( $depth > 0 && $this->htax_atts['indent_style'] === 'padding' ) {
-            $indent = $depth * intval( $this->htax_atts['indent_size'] );
-            $styles[] = 'padding-left: ' . $indent . 'px';
+        if ( $depth > 0 && 'padding' === $this->htax_atts['indent_style'] ) {
+            $indent   = $depth * intval( $this->htax_atts['indent_size'] );
+            $styles[] = 'padding-inline-start: ' . $indent . 'px';
         }
 
         // Process template prepend/append parameters
@@ -376,9 +423,9 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
         // Determine link behavior for redirects
         $link_attrs_result = $this->build_redirect_link_attributes( $term, $classes );
-        $link_tag = $link_attrs_result['link_tag'];
-        $link_href = $link_attrs_result['link_href'];
-        $link_attrs = $link_attrs_result['link_attrs'];
+        $link_tag          = $link_attrs_result['link_tag'];
+        $link_href         = $link_attrs_result['link_href'];
+        $link_attrs        = $link_attrs_result['link_attrs'];
 
         // Add redirect target name to attrs (term-list specific)
         if ( $is_redirect ) {
@@ -394,13 +441,13 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
             $output .= ' style="' . esc_attr( implode( '; ', $styles ) ) . '"';
         }
         // Add anchor ID if available and generate_anchors is enabled
-        if ( $this->htax_atts['generate_anchors'] === 'true' && isset( $this->term_anchors[ $term->term_id ] ) ) {
+        if ( 'true' === $this->htax_atts['generate_anchors'] && isset( $this->term_anchors[ $term->term_id ] ) ) {
             $output .= ' id="' . esc_attr( $this->term_anchors[ $term->term_id ] ) . '"';
         }
         $output .= '>';
 
         // Add indent dashes if specified
-        if ( $depth > 0 && $this->htax_atts['indent_style'] === 'dash' ) {
+        if ( $depth > 0 && 'dash' === $this->htax_atts['indent_style'] ) {
             $output .= str_repeat( '– ', $depth );
         }
 
@@ -408,6 +455,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
         if ( ! empty( $prepend_content ) ) {
             $output .= $prepend_content;
         }
+        $output .= $this->term_marker_html( $term );
 
         // Add the term link or span
         $output .= '<' . $link_tag;
@@ -438,6 +486,10 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Process placeholders for a term
+     *
+     * @since 1.0.0
+     * @param WP_Term $term  Term object.
+     * @param int     $depth Nesting depth, 0 at the top level.
      */
     private function process_term_placeholders( $term, $depth ) {
         $append = $this->htax_atts['append'];
@@ -451,9 +503,11 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
     /**
      * Wrap content with collapsible details/summary if needed
      *
-     * @param string $content The content to wrap
-     * @param array $terms Array of term objects (for header placeholders)
-     * @param string $taxonomy Taxonomy name
+     * @since 1.0.0
+     *
+     * @param string $content  The content to wrap.
+     * @param array  $terms    Array of term objects (for header placeholders).
+     * @param string $taxonomy Taxonomy name.
      * @return string Wrapped content or original content
      */
     private function wrap_collapsible( $content, $terms, $taxonomy ) {
@@ -463,7 +517,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
             return $content;
         }
 
-        $is_initially_open = ( $this->htax_atts['collapsible'] === 'true' );
+        $is_initially_open = ( 'true' === $this->htax_atts['collapsible'] );
 
         // Prepare header text
         $header_text = '';
@@ -493,12 +547,7 @@ class HyperTaxonomy_Term_List extends HyperTaxonomy_Term_Display_Base {
 
         return $output;
     }
-
 }
 
 // Initialize class
 new HyperTaxonomy_Term_List();
-
-
-
-

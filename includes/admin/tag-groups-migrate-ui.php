@@ -18,7 +18,7 @@ global $wpdb;
 
 // Tag Groups stores groups in WordPress options: term_groups, term_group_labels
 // Term assignments are stored in termmeta with key '_cm_term_group_array'
-$tag_groups_ids = array_filter( get_option( 'term_groups', array() ), function( $id ) {
+$tag_groups_ids = array_filter( get_option( 'term_groups', array() ), function ( $id ) {
     return $id > 0;
 } );
 
@@ -164,138 +164,29 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
     </div>
 </div>
 
-<script>
-jQuery(document).ready(function($) {
-    var nonce      = '<?php echo esc_js( wp_create_nonce( 'htax_import_tag_groups' ) ); ?>';
-    var BATCH_SIZE = 50;
-
-    $('#htax-open-import-modal').on('click', function() {
-        $('#htax-import-modal').show();
-    });
-
-    $('#htax-close-modal, #htax-import-modal-backdrop').on('click', function() {
-        $('#htax-import-modal').hide();
-    });
-
-    function showError(msg) {
-        $('#htax-import-progress').html(
-            '<div style="background:#f8d7da;border-left:4px solid #d63638;padding:12px">' +
-            '<p style="margin:0"><strong><?php esc_html_e( 'Error:', 'hypertaxonomy' ); ?></strong> ' +
-            $('<div>').text(msg).html() + '</p></div>'
-        );
-        $('#htax-start-import').prop('disabled', false).text('<?php esc_html_e( 'Retry', 'hypertaxonomy' ); ?>');
-    }
-
-    function setProgress(pct, label) {
-        $('#htax-progress-bar').css('width', pct + '%').attr('aria-valuenow', pct);
-        $('#htax-progress-label').text(label);
-    }
-
-    function runBatch(groupMapping, offset, totalTerms, totals, mode) {
-        $.post(ajaxurl, {
-            action:        'htax_import_tag_groups_batch',
-            nonce:         nonce,
-            group_mapping: JSON.stringify(groupMapping),
-            offset:        offset,
-            batch_size:    BATCH_SIZE,
-            mode:          mode
-        })
-        .done(function(r) {
-            if (!r.success) { showError(r.data || '<?php esc_html_e( 'Batch failed.', 'hypertaxonomy' ); ?>'); return; }
-            var d = r.data;
-            totals.assigned += d.assigned;
-            totals.skipped  += d.skipped;
-            totals.errors   += d.errors;
-
-            var processed = Math.min(d.next_offset, totalTerms);
-            var pct       = totalTerms > 0 ? Math.round(processed / totalTerms * 100) : 100;
-            setProgress(pct, <?php /* translators: %1$d: number of terms processed, %2$d: total number of terms */ echo wp_json_encode( __( '%1$d / %2$d terms', 'hypertaxonomy' ) ); ?>.replace('%1$d', processed).replace('%2$d', totalTerms));
-
-            if (d.row_count === BATCH_SIZE && d.next_offset < totalTerms) {
-                runBatch(groupMapping, d.next_offset, totalTerms, totals, mode);
-            } else {
-                finish(totals);
-            }
-        })
-        .fail(function(xhr) { showError(xhr.statusText); });
-    }
-
-    function finish(totals) {
-        $.post(ajaxurl, { action: 'htax_import_tag_groups_finish', nonce: nonce })
-        .always(function() {
-            setProgress(100, '<?php esc_html_e( 'Complete', 'hypertaxonomy' ); ?>');
-            var problems = '';
-            if (totals.errors > 0) {
-                problems += '<p style="margin:0 0 6px 0">' + <?php /* translators: %d: number of terms */ echo wp_json_encode( __( '%d terms could not be updated.', 'hypertaxonomy' ) ); ?>.replace('%d', totals.errors) + '</p>';
-            }
-            if (totals.groupErrors && totals.groupErrors.length) {
-                problems += '<p style="margin:0 0 4px 0">' + <?php echo wp_json_encode( __( 'Groups that could not be created:', 'hypertaxonomy' ) ); ?> + '</p><ul style="margin:0 0 0 18px">' +
-                    totals.groupErrors.map(function(e) { return '<li>' + $('<div>').text(e).html() + '</li>'; }).join('') + '</ul>';
-            }
-            if (problems) {
-                problems = '<div style="background:#fcf9e8;border-left:4px solid #dba617;padding:12px;margin-top:12px">' + problems + '</div>';
-            }
-            $('#htax-import-progress').append(
-                '<div style="background:#d1f0d1;border-left:4px solid #46b450;padding:12px;margin-top:16px">' +
-                '<p style="margin:0 0 6px 0"><strong><?php esc_html_e( 'Migration Complete!', 'hypertaxonomy' ); ?></strong></p>' +
-                '<p style="margin:0">' + <?php /* translators: %1$d: number of group assignments added, %2$d: number skipped */ echo wp_json_encode( __( '%1$d assigned, %2$d skipped.', 'hypertaxonomy' ) ); ?>.replace('%1$d', totals.assigned).replace('%2$d', totals.skipped) + '</p>' +
-                '</div>' +
-                problems +
-                '<p style="margin-top:12px"><a href="<?php echo esc_url( admin_url( 'edit-tags.php?taxonomy=group' ) ); ?>" class="button button-primary">' +
-                '<?php esc_html_e( 'View Term Groups', 'hypertaxonomy' ); ?></a></p>'
-            );
-            $('#htax-start-import').hide();
-            $('#htax-close-modal').text('<?php esc_html_e( 'Done', 'hypertaxonomy' ); ?>');
-        });
-    }
-
-    $('#htax-start-import').on('click', function() {
-        $(this).prop('disabled', true).text('<?php esc_html_e( 'Migrating...', 'hypertaxonomy' ); ?>');
-        $('#htax-import-progress').html(
-            '<p style="margin:0 0 8px 0"><strong><?php esc_html_e( 'Creating groups...', 'hypertaxonomy' ); ?></strong></p>' +
-            '<div style="background:#e0e0e0;border-radius:4px;height:20px;overflow:hidden">' +
-            '<div id="htax-progress-bar" style="background:#2271b1;height:100%;width:0%;transition:width .3s" aria-valuenow="0"></div>' +
-            '</div>' +
-            '<p id="htax-progress-label" style="margin:6px 0 0 0;font-size:12px;color:#666">0%</p>'
-        );
-
-        $('#htax-run-mode').hide();
-        var runMode = $('input[name="htax_run_mode"]:checked').val() || 'keep';
-
-        $.post(ajaxurl, { action: 'htax_import_tag_groups_init', nonce: nonce, mode: runMode })
-        .done(function(r) {
-            if (!r.success) { showError(r.data || '<?php esc_html_e( 'Init failed.', 'hypertaxonomy' ); ?>'); return; }
-            var d = r.data;
-            setProgress(0, <?php /* translators: %1$d: number of terms processed, %2$d: total number of terms */ echo wp_json_encode( __( '%1$d / %2$d terms', 'hypertaxonomy' ) ); ?>.replace('%1$d', 0).replace('%2$d', d.total_terms));
-
-            var summary = <?php /* translators: %1$d: groups created, %2$d: groups that already existed, %3$d: groups renamed, %4$d: groups whose hierarchy was set */ echo wp_json_encode( __( 'Created %1$d groups, %2$d already existed, %3$d renamed. Hierarchy applied to %4$d.', 'hypertaxonomy' ) ); ?>
-                .replace('%1$d', d.groups_created)
-                .replace('%2$d', d.groups_existing)
-                .replace('%3$d', d.groups_renamed)
-                .replace('%4$d', d.parents_applied);
-            if (d.groups_orphaned && d.groups_orphaned.length) {
-                summary += ' ' + <?php /* translators: %1$d: number of group mappings cleared */ echo wp_json_encode( __( 'Group mappings cleared (deleted in Tag Groups): %1$d.', 'hypertaxonomy' ) ); ?>.replace('%1$d', d.groups_orphaned.length);
-            }
-            if (d.groups_adopted && d.groups_adopted.length) {
-                summary += ' ' + <?php /* translators: %s: comma-separated list of group names */ echo wp_json_encode( __( 'Matched existing groups by name, now managed by Tag Groups: %s.', 'hypertaxonomy' ) ); ?>.replace('%s', d.groups_adopted.join(', '));
-            }
-            if (d.groups_disambiguated && d.groups_disambiguated.length) {
-                summary += ' ' + <?php /* translators: %s: comma-separated list of group names */ echo wp_json_encode( __( 'Renamed to tell apart groups that share a label: %s.', 'hypertaxonomy' ) ); ?>.replace('%s', d.groups_disambiguated.join(', '));
-            }
-            $('#htax-import-progress p:first').text(summary + ' <?php esc_html_e( 'Assigning terms...', 'hypertaxonomy' ); ?>');
-
-            if (d.total_terms === 0) {
-                finish({ assigned: 0, skipped: 0, errors: 0, groupErrors: d.errors });
-            } else {
-                runBatch(d.group_mapping, 0, d.total_terms, { assigned: 0, skipped: 0, errors: 0, groupErrors: d.errors }, runMode);
-            }
-        })
-        .fail(function(xhr) { showError(xhr.statusText); });
-    });
-
-    <?php if ( $auto_resync ) : ?>
-    $('#htax-open-import-modal').trigger('click');
-    $('#htax-start-import').trigger('click');
-    <?php endif; ?>
-});
-</script>
+<?php
+htax_enqueue_page_script( 'tag-groups-migrate', 'htaxTagGroupsMigrate', array(
+    'nonce' => wp_create_nonce( 'htax_import_tag_groups' ),
+    'autoResync' => $auto_resync,
+    'error' => esc_html__( 'Error:', 'hypertaxonomy' ),
+    'retry' => esc_html__( 'Retry', 'hypertaxonomy' ),
+    'batchFailed' => esc_html__( 'Batch failed.', 'hypertaxonomy' ),
+    'termsProgress' => /* translators: %1$d: number of terms processed, %2$d: total number of terms */ __( '%1$d / %2$d terms', 'hypertaxonomy' ),
+    'complete' => esc_html__( 'Complete', 'hypertaxonomy' ),
+    'dTermsCouldNotBe' => /* translators: %d: number of terms */ __( '%d terms could not be updated.', 'hypertaxonomy' ),
+    'groupsThatCouldNotBe' => __( 'Groups that could not be created:', 'hypertaxonomy' ),
+    'migrationComplete' => esc_html__( 'Migration Complete!', 'hypertaxonomy' ),
+    'assignedSkipped' => /* translators: %1$d: number of group assignments added, %2$d: number skipped */ __( '%1$d assigned, %2$d skipped.', 'hypertaxonomy' ),
+    'value2' => esc_url( admin_url( 'edit-tags.php?taxonomy=' . HTAX_GROUP_TAXONOMY ) ),
+    'viewTermGroups' => esc_html__( 'View Term Groups', 'hypertaxonomy' ),
+    'done' => esc_html__( 'Done', 'hypertaxonomy' ),
+    'migrating' => esc_html__( 'Migrating...', 'hypertaxonomy' ),
+    'creatingGroups' => esc_html__( 'Creating groups...', 'hypertaxonomy' ),
+    'initFailed' => esc_html__( 'Init failed.', 'hypertaxonomy' ),
+    'created1DGroups2' => /* translators: %1$d: groups created, %2$d: groups that already existed, %3$d: groups renamed, %4$d: groups whose hierarchy was set */ __( 'Created %1$d groups, %2$d already existed, %3$d renamed. Hierarchy applied to %4$d.', 'hypertaxonomy' ),
+    'groupMappingsClearedDeletedIn' => /* translators: %1$d: number of group mappings cleared */ __( 'Group mappings cleared (deleted in Tag Groups): %1$d.', 'hypertaxonomy' ),
+    'matchedExistingGroupsByName' => /* translators: %s: comma-separated list of group names */ __( 'Matched existing groups by name, now managed by Tag Groups: %s.', 'hypertaxonomy' ),
+    'renamedToTellApartGroups' => /* translators: %s: comma-separated list of group names */ __( 'Renamed to tell apart groups that share a label: %s.', 'hypertaxonomy' ),
+    'assigningTerms' => esc_html__( 'Assigning terms...', 'hypertaxonomy' ),
+) );
+?>

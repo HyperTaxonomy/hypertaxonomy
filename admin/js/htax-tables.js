@@ -11,11 +11,7 @@ jQuery(document).ready(function($) {
 
 	// Escape a string for safe insertion into HTML attributes and text content.
 	function htaxEscHtml(str) {
-		return String(str)
-			.replace(/&/g, '&amp;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;')
-			.replace(/"/g, '&quot;');
+		return _.escape(String(str)); // WordPress's underscore library.
 	}
 
 	// Only run if filter config is available
@@ -266,8 +262,8 @@ jQuery(document).ready(function($) {
 				'htax_icon':        function() { return $filterContainer.find('#htax_icon_filter').first(); },
 				'htax_hidden':      function() { return $filterContainer.find('#htax_visibility_filter').first(); },
 				'atcf_locations':   function() { return $filterContainer.find('#atcf_has_locations').first(); },
-				'tc_ext_links':     function() { return $filterContainer.find('#tc_ext_links_filter').first(); },
-				'tc_di_issues':     function() { return $filterContainer.find('#tc_di_issues_filter').first(); }
+				'tconn_ext_links':     function() { return $filterContainer.find('#tconn_ext_links_filter').first(); },
+				'tconn_di_issues':     function() { return $filterContainer.find('#tconn_di_issues_filter').first(); }
 			};
 			$('.wp-list-table thead th').each(function() {
 				var m = this.className.match(/\bcolumn-(\S+)/);
@@ -638,14 +634,14 @@ jQuery(document).ready(function($) {
 			// Populate visibility checkbox from the data span in the visibility column.
 			var $visData = $row.find('.htax-qe-vis-data');
 			if ($visData.length) {
-				var $cb          = $('#htax_qe_is_hidden');
-				var parentHidden = !!parseInt($visData.data('parentHidden') || 0, 10);
-				$cb.prop('checked', !!$visData.data('hidden'));
-				if (parentHidden) {
-					$cb.prop('disabled', true);
-					$cb.closest('label').attr('title', 'A parent term is hidden — make the parent visible first.');
+				var $cb     = $('#htax_qe_is_hidden');
+				var blocked = $visData.attr('data-blocked') || '';
+				$cb.prop('checked', !!$visData.data('hidden')).prop('disabled', !!blocked);
+				// A disabled checkbox is not submitted; post "1" so the term stays hidden.
+				$cb.siblings('input[name="htax_is_hidden"]').val(blocked ? '1' : '0');
+				if (blocked) {
+					$cb.closest('label').attr('title', blocked);
 				} else {
-					$cb.prop('disabled', false);
 					$cb.closest('label').removeAttr('title');
 				}
 			}
@@ -888,7 +884,7 @@ jQuery(document).ready(function($) {
 	// MAKE VISIBLE CASCADE PROMPT
 	// ============================================================================
 
-	if (filterConfig.isHierarchical && filterConfig.visibilityNonce) {
+	if (filterConfig.visibilityNonce) {
 
 		// Intercept "Make Visible" bulk action before the form submits.
 		$('#posts-filter').on('submit.htaxmv', function(e) {
@@ -919,16 +915,12 @@ jQuery(document).ready(function($) {
 			}
 
 			$.post(ajaxurl, {
-				action:   'htax_count_hidden_descendants',
+				action:   'htax_count_hidden_dependents',
 				nonce:    filterConfig.visibilityNonce,
-				term_ids: termIds,
-				taxonomy: filterConfig.taxonomy
+				term_ids: termIds
 			})
 			.done(function(response) {
-				var totalHidden = 0;
-				if (response.success) {
-					$.each(response.data.counts, function(_, cnt) { totalHidden += cnt; });
-				}
+				var totalHidden = response.success ? response.data.count : 0;
 
 				if (totalHidden > 0) {
 					showMakeVisibleModal(totalHidden, function(cascade) {
@@ -969,8 +961,7 @@ jQuery(document).ready(function($) {
 				var wasHidden   = !!$visData.data('hidden');
 				var isNowHidden = !!$hiddenCb.prop('checked');
 
-				// If the checkbox is disabled the parent is hidden — pass through;
-				// the server will silently reject any visibility change.
+				// A disabled checkbox means the term has to stay hidden.
 				if ($hiddenCb.prop('disabled')) {
 					return _htaxOrigTaxSave.call(this, id);
 				}
@@ -987,16 +978,12 @@ jQuery(document).ready(function($) {
 				}
 
 				$.post(ajaxurl, {
-					action:   'htax_count_hidden_descendants',
+					action:   'htax_count_hidden_dependents',
 					nonce:    filterConfig.visibilityNonce,
-					term_ids: [termId],
-					taxonomy: filterConfig.taxonomy
+					term_ids: [termId]
 				})
 				.done(function(response) {
-					var count = 0;
-					if (response.success && response.data.counts) {
-						count = response.data.counts[termId] || 0;
-					}
+					var count = response.success ? response.data.count : 0;
 
 					if (count > 0) {
 						showMakeVisibleModal(count, function(cascade) {
@@ -1020,7 +1007,7 @@ jQuery(document).ready(function($) {
 	/**
 	 * Show the make-visible cascade confirmation modal.
 	 *
-	 * @param {number}   count    Number of hidden descendants that would be affected.
+	 * @param {number}   count    Number of hidden child terms and redirects that would be affected.
 	 * @param {Function} callback Called with true (cascade) or false (selected terms only).
 	 */
 	function showMakeVisibleModal(count, callback) {
@@ -1037,15 +1024,15 @@ jQuery(document).ready(function($) {
 						'</div>' +
 						'<div style="padding:12px 20px;border-top:1px solid #ddd;text-align:right;background:#f5f5f5;">' +
 							'<button type="button" class="button button-secondary htax-mv-no" style="margin-right:8px;">' + htaxEscHtml(__('No, selected terms only', 'hypertaxonomy')) + '</button>' +
-							'<button type="button" class="button button-primary htax-mv-yes">' + htaxEscHtml(__('Yes, also make descendants visible', 'hypertaxonomy')) + '</button>' +
+							'<button type="button" class="button button-primary htax-mv-yes">' + htaxEscHtml(__('Yes, make them visible too', 'hypertaxonomy')) + '</button>' +
 						'</div>' +
 					'</div>' +
 				'</div>';
 			$('body').append(modalHtml);
 		}
 
-		/* translators: %d: number of hidden descendant terms */
-		var descText = sprintf(_n('%d descendant term is also hidden. Make it visible too?', '%d descendant terms are also hidden. Make them visible too?', count, 'hypertaxonomy'), count);
+		/* translators: %d: number of terms */
+		var descText = sprintf(_n('%d child term or redirect is also marked as hidden. Make it visible too?', '%d child terms and redirects are also marked as hidden. Make them visible too?', count, 'hypertaxonomy'), count);
 		$('#htax-mv-body').text(descText);
 
 		$('#htax-make-visible-modal .htax-mv-close, #htax-make-visible-modal .htax-mv-no')

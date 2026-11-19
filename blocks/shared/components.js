@@ -7,8 +7,8 @@
 import { useState, useMemo, useEffect } from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
-import { Button, FormTokenField, SelectControl } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { BaseControl, Button, FormTokenField, SelectControl, TextControl } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -265,7 +265,7 @@ export function SortOrderBuilder( { value, onChange, fields = SORT_FIELDS } ) {
 // ---------------------------------------------------------------------------
 
 /**
- * FormTokenField with search-as-you-type for Term Groups (the 'group' taxonomy).
+ * FormTokenField with search-as-you-type for Term Groups (the 'htax_group' taxonomy).
  *
  * Stores a comma-separated list of group IDs as a string; displays group names
  * as tokens. Preloads all groups (typically a small set) and augments with
@@ -287,13 +287,13 @@ export function GroupTokenField( { value, onChange, label, help } ) {
 				// No ?? [] fallback: null = still loading, array = complete list.
 				// Groups use per_page:-1 so an array means we have everything.
 				preloaded:
-					store.getEntityRecords( 'taxonomy', 'group', {
+					store.getEntityRecords( 'taxonomy', 'htax_group', {
 						per_page: -1,
 						hide_empty: false,
 					} ),
 				searched:
 					input.length >= 2
-						? store.getEntityRecords( 'taxonomy', 'group', {
+						? store.getEntityRecords( 'taxonomy', 'htax_group', {
 								search: input,
 								per_page: 20,
 								hide_empty: false,
@@ -354,5 +354,94 @@ export function GroupTokenField( { value, onChange, label, help } ) {
 				onChange( ids );
 			} }
 		/>
+	);
+}
+
+// Suggestions for an emoji marker; any emoji or text can be typed instead.
+const MARKER_EMOJI_PRESETS = [ '🏷️', '📁', '📂', '🗂️', '🔖', '📌', '⭐', '🔹', '▪️', '✔️', '➤', '•' ];
+
+// Values of the show_icons / show_group_icons attributes that show icons.
+const ICON_MARKERS = [ '', 'always', 'when_available' ];
+
+/**
+ * The marker shown before each term or group name: an icon, an emoji, or none. Saves one
+ * attribute: '' (icon, as the taxonomy's Icon Display setting says), 'always' or
+ * 'when_available' (icon, overriding it), 'emoji' (the default emoji), any other text
+ * (that emoji), or 'never' (none).
+ *
+ * @param {Object}   props
+ * @param {string}   props.label     Control label.
+ * @param {string}   props.value     Attribute value.
+ * @param {string}   props.emptyHelp What an empty emoji field shows.
+ * @param {Function} props.onChange  Receives the new attribute value.
+ */
+export function MarkerControl( { label, value, emptyHelp, onChange } ) {
+	const current = value ?? '';
+	let mode = 'emoji';
+	if ( 'never' === current ) {
+		mode = 'none';
+	} else if ( ICON_MARKERS.includes( current ) ) {
+		mode = 'icon';
+	}
+	const emoji = 'emoji' === current ? '' : current;
+
+	return (
+		<>
+			<SelectControl
+				label={ label }
+				value={ mode }
+				options={ [
+					{ label: __( 'Icon', 'hypertaxonomy' ),  value: 'icon' },
+					{ label: __( 'Emoji', 'hypertaxonomy' ), value: 'emoji' },
+					{ label: __( 'None', 'hypertaxonomy' ),  value: 'none' },
+				] }
+				onChange={ ( val ) => onChange( { icon: '', emoji: 'emoji', none: 'never' }[ val ] ) }
+				__nextHasNoMarginBottom
+			/>
+			{ 'icon' === mode && (
+				<SelectControl
+					label={ __( 'Placeholders', 'hypertaxonomy' ) }
+					help={ __( 'For terms without an uploaded icon. Taxonomy default follows the Icon Display setting in Settings › HyperTaxonomy › Icons.', 'hypertaxonomy' ) }
+					value={ current }
+					options={ [
+						{ label: __( 'Taxonomy default', 'hypertaxonomy' ),      value: '' },
+						{ label: __( 'Show placeholders', 'hypertaxonomy' ),     value: 'always' },
+						{ label: __( 'Only when icon exists', 'hypertaxonomy' ), value: 'when_available' },
+					] }
+					onChange={ onChange }
+					__nextHasNoMarginBottom
+				/>
+			) }
+			{ 'emoji' === mode && (
+				<>
+					<TextControl
+						label={ __( 'Emoji', 'hypertaxonomy' ) }
+						value={ emoji }
+						onChange={ ( val ) => onChange( val || 'emoji' ) }
+						help={ __( "Type or paste any emoji or text, or open your system's emoji picker: Windows key + period on Windows, Control + Command + Space on a Mac.", 'hypertaxonomy' ) + ' ' + emptyHelp }
+					/>
+					<BaseControl __nextHasNoMarginBottom>
+						<div style={ { display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '16px' } }>
+							{ MARKER_EMOJI_PRESETS.map( ( preset ) => (
+								<Button
+									key={ preset }
+									variant={ preset === emoji ? 'primary' : 'secondary' }
+									size="compact"
+									onClick={ () => onChange( preset ) }
+									label={ sprintf(
+										/* translators: %s: an emoji */
+										__( 'Use %s', 'hypertaxonomy' ),
+										preset
+									) }
+									showTooltip
+								>
+									{ preset }
+								</Button>
+							) ) }
+						</div>
+					</BaseControl>
+				</>
+			) }
+		</>
 	);
 }

@@ -8,11 +8,11 @@ nav_order: 3
 
 Comparing **HyperTaxonomy** with **Tag Groups** (rebranded "PublishPress Tag Groups" in October 2026) — a popular plugin, commonly used for taxonomy term organization and management.
 
-**Legend:** ✓ Included · ~ Partial/limited · ✗ Not supported
+**Legend:** ✓&nbsp;Included · ~ Partial/limited · ✗&nbsp;Not supported
 
-Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, the Tag Groups column notes it, for example `✗ · ~ *(TaxoPress Pro)*`. TaxoPress (rebranded "PublishPress Taxonomies" in September 2026) is a separate plugin from the same publisher.
+Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, the Tag Groups column shows TaxoPress's mark instead, for example `~ *(TaxoPress Pro)*`. TaxoPress (rebranded "PublishPress Taxonomies" in September 2026) is a separate plugin from the same publisher.
 
-**A mark means a plugin has a feature in that area, not that the feature is equivalent.** Plugins can use the same name for things that differ widely in scope and behavior, so a ✓ in two columns doesn't make them interchangeable. The notes below each table explain the differences.
+**A mark means a plugin has a feature in that area, not that the feature is equivalent.** Plugins can use the same name for things that differ widely in scope and behavior, so a ✓&nbsp;in two columns doesn't make them interchangeable. The notes below each table explain the differences.
 
 ## Table of contents
 {: .no_toc .text-delta }
@@ -27,9 +27,9 @@ Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, 
 | Feature | HyperTaxonomy | Tag Groups |
 |---------|:---:|:---:|
 | Term groups | ✓ | ✓ |
-| Term may belong to multiple groups | ✓ | ✓ *(TG Pro)* |
-| Hierarchical groups (parent/child) | ✓ | ✓ *(TG Pro)* |
-| Supports categories | ✓ | ~ *(TG, experimental)* |
+| Term may belong to multiple groups | ✓ | ✓&nbsp;*(TG Pro)* |
+| Hierarchical groups (parent/child) | ✓ | ✓&nbsp;*(TG Pro)* |
+| Supports categories | ✓ | ~ |
 | Supports custom taxonomies | ✓ | ✓ |
 | Groups implemented as native WordPress taxonomy | ✓ | ✗ |
 | Group archive pages | ✓ | ✗ |
@@ -50,8 +50,8 @@ Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, 
 
 | Feature | HyperTaxonomy | Tag Groups |
 |---------|:---:|:---:|
-| Non-transitive term inclusion | ✓ | ✗ · ~ *(TaxoPress Pro)* |
-| Term synonyms (bidirectional inclusion) | ✓ | ✗ · ~ *(TaxoPress Pro)* |
+| Non-transitive term inclusion | ✓ | ~ *(TaxoPress Pro)* |
+| Term synonyms (bidirectional inclusion) | ✓ | ~ *(TaxoPress Pro)* |
 | Term group inclusion | ✓ | ✗ |
 | Reverse term inclusion/container groups | ✓ | ✗ |
 | Term redirects | ✓ | ✗ |
@@ -95,17 +95,17 @@ Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, 
 | Term list | ✓ | ✓ |
 | Term cloud | ✓ | ✓ |
 | Term index (A–Z with letter anchors) | ✓ | ✓ |
-| Term group hierarchy | ✓ | ✓ *(TG Pro)* |
+| Term group hierarchy | ✓ | ✓&nbsp;*(TG Pro)* |
 | Post list by specified terms or groups | ✓ | ✗ |
-| Related posts | ✓ | ✗ · ✓ *(TaxoPress)* |
+| Related posts | ✓ | ✓&nbsp;*(TaxoPress)* |
 | Tabbed display layout | ✗ | ✓ |
 | Accordion display layout | ✗ | ✓ |
-| Table layout | ✗ | ✓ *(TG Pro)* |
-| Search/filter within term display | ✗ | ✓ *(TG Pro)* |
+| Table layout | ✗ | ✓&nbsp;*(TG Pro)* |
+| Search/filter within term display | ✗ | ✓&nbsp;*(TG Pro)* |
 
-**Term display.** Four shortcodes cover standard term presentation: `[ht_term_list]`, `[ht_term_cloud]`, `[ht_term_index]` (A–Z with letter anchors), and `[ht_term_groups]` (collapsible group tree). All support icons and redirect-term handling; each has a Gutenberg block. HyperTaxonomy does not have Tag Groups' tabbed, accordion, or table layouts, or client-side filter within term display.
+**Term display.** Four shortcodes cover standard term presentation: `[htax_term_list]`, `[htax_term_cloud]`, `[htax_term_index]` (A–Z with letter anchors), and `[htax_term_groups]` (collapsible group tree). All support icons and redirect-term handling; each has a Gutenberg block. HyperTaxonomy does not have Tag Groups' tabbed, accordion, or table layouts, or client-side filter within term display.
 
-**Post list and related posts.** `[ht_post_list]` displays posts for any combination of terms or Term Groups; `[ht_related_posts]` derives the term set from the current post. Both factor in term inclusion relationships so semantically related posts surface without exact tag matches, and support relevance-based sort where posts that centrally cover the queried term rank above posts that mention it only in passing. Tag Groups has no equivalent. TaxoPress also offers Related Posts, which favors posts sharing more terms with the current post; it doesn't use inclusion relationships or strength-based ranking, and creating additional displays requires TaxoPress Pro. TaxoPress has no equivalent of `[ht_post_list]`.
+**Post list and related posts.** `[htax_post_list]` displays posts for any combination of terms or Term Groups; `[htax_related_posts]` derives the term set from the current post. Both factor in term inclusion relationships so semantically related posts surface without exact tag matches, and support relevance-based sort where posts that centrally cover the queried term rank above posts that mention it only in passing. Tag Groups has no equivalent. TaxoPress also offers Related Posts, which favors posts sharing more terms with the current post; it doesn't use inclusion relationships or strength-based ranking, and creating additional displays requires TaxoPress Pro. TaxoPress has no equivalent of `[htax_post_list]`.
 
 ---
 
@@ -136,16 +136,17 @@ Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, 
 
 | Feature | HyperTaxonomy | Tag Groups |
 |---------|:---:|:---:|
-| Hidden terms with role-based visibility controls | ✓ | ✗ · ~ *(TaxoPress)* |
+| Hidden terms with role-based visibility controls | ✓ | ~ *(TaxoPress)* |
 | Quick Edit (term list table) | ✓ | ✗ |
-| Bulk actions on terms | ✓ | ✗ · ~ *(TaxoPress)* |
-| Merge terms | ✓ | ✗ · ✓ *(TaxoPress)* |
-| Handle term taxonomy conversion | ✓ | ✗ · ~ *(TaxoPress)* |
+| Bulk actions on terms | ✓ | ~ *(TaxoPress)* |
+| Merge terms | ✓ | ✓&nbsp;*(TaxoPress)* |
+| Handle term taxonomy conversion | ✓ | ~ *(TaxoPress)* |
 | Concurrent term edit locking with take-over flow | ✓ | ✗ |
 | Unsaved-changes warning when navigating away from term edit | ✓ | ✗ |
-| Content-based tag suggestions in post editor | ✓ | ✗ · ✓ *(TaxoPress Pro)* |
+| Content-based tag suggestions in post editor | ✓ | ✓&nbsp;*(TaxoPress Pro)* |
 | Prevent accidental term creation in post editor | ✓ | ✗ |
-| Term icons (media library images and placeholders) | ✓ | ✗ |
+| Term images from the media library | ✓ | ✓ |
+| Per-term icons from a built-in set, no upload | ✗ | ✓ |
 
 **Hidden terms.** HyperTaxonomy allows admins to hide individual terms. Visibility is role-based: configured roles can see hidden terms while others cannot. Hidden terms remain accessible to authorized users and still appear in archives for those users. TaxoPress's Hidden Terms is a different feature despite the name: it automatically hides every term used on fewer posts than a set minimum, rather than terms an admin chooses. It has no per-role visibility on the front end, and a hidden term's archive redirects to the homepage.
 
@@ -161,7 +162,7 @@ Where Tag Groups lacks a feature but **TaxoPress** offers something comparable, 
 
 **Prevent accidental term creation.** An optional setting blocks new tags from being created in the post editor. Existing tags can still be assigned freely; only creation of new ones is blocked.
 
-**Term icons.** HyperTaxonomy allows assigning a media library image to any term. Where no image is assigned, a color placeholder is shown instead. Icons appear in term lists, clouds, and index displays, and alongside term labels in search widget filter controls.
+**Term images and icons.** HyperTaxonomy's term icons are images from the media library, so a term's icon can be any picture, logo or photo. Each taxonomy has a fixed icon size: larger images are cropped to it, and three sizes are generated. Icons appear in term lists, clouds, indexes and Term Groups, alongside term labels in search widget filter controls, in archive headings, the REST API and the post editor. Where a term has no image, displays can show a color placeholder, or an emoji chosen in the block (HT Term List, HT Term Index and HT Term Groups); that emoji is the same for every term in the display. Tag Groups added two features in version 3.0.2 (November 2026), both off by default. Its term images, chosen from the media library, correspond to HyperTaxonomy's icons, but are shown only by its Image Cards tag style, at WordPress's medium size, with a placeholder when a tag has none. Its term icons have no HyperTaxonomy equivalent: each tag can get its own icon from a bundled set of free Font Awesome icons, chosen without uploading anything and drawn as inline SVG in the text color. Since version 3.0.4 its blocks offer the icon option. Tag Groups' icons and images aren't carried over by HyperTaxonomy's [migration from Tag Groups](user-guide/export-import-migration.html#migrating-from-tag-groups).
 
 ---
 
@@ -185,7 +186,7 @@ HyperTaxonomy's JSON format covers groups, memberships, inclusions, exclusions, 
 
 | Feature | HyperTaxonomy | Tag Groups |
 |---------|:---:|:---:|
-| Term Icons API for theme templates | ✓ | ✗ |
+| Term Icons API for theme templates | ✓ | ~ |
 | Term Groups via standard WordPress REST API | ✓ | ✗ |
 | PHP API for relationships, groups, and visibility | ✓ | ~ |
 | Automatic expansion of third-party WP_Query instances | ✓ | ✗ |
@@ -194,7 +195,7 @@ HyperTaxonomy's JSON format covers groups, memberships, inclusions, exclusions, 
 | Custom relationship types via shared table | ✓ | ✗ |
 | Actions and filters for relationship changes | ✓ | ~ |
 
-**Term Icons in theme templates.** A PHP API allows displaying term icons anywhere in a theme — post templates, archive headers, sidebars — without using shortcodes. Icons can also be injected into WordPress's native term link output without modifying theme markup.
+**Term Icons in theme templates.** A PHP API allows displaying term icons anywhere in a theme — post templates, archive headers, sidebars — without using shortcodes. Icons can also be injected into WordPress's native term link output without modifying theme markup. Tag Groups has no documented functions for this: its icons and images appear in its own shortcodes and blocks. Its icon and image classes (`TagGroups_Icons`, `TagGroups_Term_Image`) have public methods a theme could call, but they're internal and undocumented.
 
 **Term Groups via the WordPress REST API.** Because Term Groups is a native WordPress taxonomy, all standard WordPress REST API conventions apply automatically — no custom endpoints needed. HyperTaxonomy also enriches standard term REST responses with additional fields for icons, redirects, inclusions, and visibility, present only when they carry a value so existing REST clients are unaffected.
 
@@ -242,9 +243,9 @@ The plugins below address capabilities outside the scope of this comparison and 
 
 **Choose HyperTaxonomy** when taxonomy is a core part of the content model. The features where it leads — semantic term relationships, FULLTEXT search, archive query expansion, per-term archive customization, and a denormalized search index — are foundational: they affect every archive page and search result across the site. A well-built taxonomy compounds in value over time as inclusions, synonyms, and group memberships make it progressively more meaningful without manual re-tagging.
 
-**Choose Tag Groups** when rich display layouts — tabbed panels, accordions, a live-filter search box inside the term list — are the primary requirement and semantic relationships are not needed.
+**Choose Tag Groups** when rich display layouts — tabbed panels, accordions, image cards, a live-filter search box inside the term list — are the primary requirement and semantic relationships are not needed.
 
-**Using both together.** This isn't necessarily an either/or choice. HyperTaxonomy's Migrate and Sync tools (Export/Import → Migrate / Sync) read Tag Groups' group and term-assignment data directly from its database tables and keep HyperTaxonomy's native Term Groups taxonomy in step with it — as a one-time migration, or continuously. Under Locked integration mode, Tag Groups can remain the day-to-day tool for creating groups and assigning terms to them (its own field is promoted to the term edit screen's primary group-assignment spot), while HyperTaxonomy layers archive pages, search indexing, hierarchy, and relationships on top of the same group structure. See [Export, Import & Migration](user-guide/export-import-migration.html#migrating-from-tag-groups) for the integration modes and sync options.
+**Using both together.** This isn't necessarily an either/or choice. HyperTaxonomy's Migrate and Sync tools (Export/Import&nbsp;→ Migrate / Sync) read Tag Groups' group and term-assignment data directly from its database tables and keep HyperTaxonomy's native Term Groups taxonomy in step with it — as a one-time migration, or continuously. Under Locked integration mode, Tag Groups can remain the day-to-day tool for creating groups and assigning terms to them (its own field is promoted to the term edit screen's primary group-assignment spot), while HyperTaxonomy layers archive pages, search indexing, hierarchy, and relationships on top of the same group structure. See [Export, Import & Migration](user-guide/export-import-migration.html#migrating-from-tag-groups) for the integration modes and sync options.
 
 **TaxoPress** focuses on a different problem, automated term assignment and linking, and is a natural complement to HyperTaxonomy rather than an alternative, despite the overlaps noted above. TaxoPress (now PublishPress Taxonomies) and Tag Groups (now PublishPress Tag Groups) are both published by PublishPress as of their respective late-2026 rebrands, but remain independent plugins with no cross-dependency.
 

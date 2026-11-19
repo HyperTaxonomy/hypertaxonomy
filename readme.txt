@@ -1,15 +1,14 @@
-=== HyperTaxonomy – Semantic Term Relationships – tag/category/custom term groups, inclusions, synonyms, redirects, rich archives, and more ===
+=== HyperTaxonomy – Semantic Term Relationships ===
 Tags: tags, categories, taxonomy, relationships, archive, organization, synonyms, redirect, sticky posts, icons, search, SEO
 Contributors: eugenevv
-Author: Eugene Weinstein
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Model any semantic connection in your domain — better search, archive expansion, and more. A foundation for TermConnect, WP-SKOS, and other plugins.
+Semantic relationships, groups and synonyms for tags, categories and custom taxonomies: better search and archives. A foundation for TermConnect.
 
 == Description ==
 
@@ -158,9 +157,9 @@ Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order co
 3. Go to Settings → HyperTaxonomy to configure
 4. Edit any tag/category to start creating relationships
 
-= No Dependencies Required =
+= Dependencies =
 
-All core features work out of the box with no additional plugins required. The Term Groups taxonomy, supplied by this plugin, provides group management.
+All core features work out of the box with no additional plugins required. The Term Groups taxonomy, supplied by this plugin, provides group management. The only exceptions are the geographic search features — PowerSearch's `near:` operators and the search widget's Geo Distance Filter — which need the free [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin for term locations; without it they are simply not offered.
 
 == Visual Indicators in Admin UI ==
 
@@ -170,12 +169,12 @@ For the complete color and symbol reference — including custom relationship ty
 
 == Term Icons ==
 
-Upload a custom icon for any term, with configurable dimensions and border-radius style per taxonomy. Icons appear in display shortcodes and search widget pills according to the per-taxonomy icon display setting; a colored placeholder (deterministic per term slug) can be shown when no icon is set.
+Upload a custom icon for any term, with configurable dimensions and border-radius style per taxonomy. Icons appear in display shortcodes, blocks and search widget pills according to the per-taxonomy Icon Display setting, which each display can override; a colored placeholder (deterministic per term slug) can be shown when no icon is set. Turning off Icon Uploads keeps the icons showing but stops editors from changing them.
 
 ```php
 htax_the_term_pills( get_the_ID(), 'post_tag', array(
-    'icon_size'        => 'small',
-    'show_placeholder' => true,
+    'icon_size'  => 'small',
+    'show_icons' => 'always',
 ) );
 ```
 
@@ -189,7 +188,7 @@ Term Groups is a hierarchical taxonomy supplied by this plugin for organizing te
 
 = Do I need additional plugins? =
 
-No. All features — Term Groups, display shortcodes, search widget, relationship management, import/export — are built in. No external dependencies.
+No, with one exception. Term Groups, display shortcodes, the search widget, relationship management and import/export are all built in. The geographic search features (PowerSearch's `near:` operators and the Geo Distance Filter) need the free [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin, which supplies term locations; without it those features are hidden and everything else works.
 
 = Does this work with custom taxonomies? =
 
@@ -201,7 +200,7 @@ HyperTaxonomy keeps its own data in transients and clears them when data changes
 
 = How do hidden terms work? =
 
-Mark a term as hidden to use it for internal organization without showing it publicly. Enable this per taxonomy in **Settings → HyperTaxonomy → Features**, then hide a term on its edit screen (Hidden checkbox), in Quick Edit, or with the **Make Hidden** / **Make Visible** bulk actions. Hiding a term also hides all its descendants.
+Mark a term as hidden to use it for internal organization without showing it publicly. Enable this per taxonomy in **Settings → HyperTaxonomy → Features**, then hide a term on its edit screen (Hidden checkbox), in Quick Edit, or with the **Make Hidden** / **Make Visible** bulk actions. Hiding a term also hides all its descendants and the terms that redirect to it.
 
 Who can see hidden terms is set in **Settings → HyperTaxonomy → Display → Hidden Terms**:
 
@@ -211,7 +210,7 @@ Who can see hidden terms is set in **Settings → HyperTaxonomy → Display → 
 
 For everyone else, a hidden term's archive returns 404, and the term is treated as if it didn't exist: it's left out of shortcodes, search, the REST API and post queries, so it can't be used to find posts. Posts that carry a hidden term stay discoverable through their other terms. Hidden terms are always visible in the WordPress admin.
 
-Some places leave hidden terms out for everyone, whatever the setting: term lists and clouds, search option lists and filter panels, and the related terms HyperTaxonomy shares with other tools (REST relationship fields, and term meta for GraphQL plugins and page builders). For cascade rules and known limitations with native category hierarchy, see [User Guide → Per-Term Settings](https://hypertaxonomy.org/hypertaxonomy/user-guide/per-term-settings.html).
+Some places leave hidden terms out for everyone, whatever the setting: term lists and clouds, the term groups tree, archive filter panels, and the related terms HyperTaxonomy shares with other tools (REST relationship fields, and term meta for GraphQL plugins and page builders). For details, including how hiding a term affects its child terms, see [User Guide → Per-Term Settings](https://hypertaxonomy.org/hypertaxonomy/user-guide/per-term-settings.html).
 
 = Relationships seem broken. What should I check? =
 
@@ -264,7 +263,7 @@ For the complete developer API — PHP functions, actions, filters, REST endpoin
 **Required:** WordPress 6.6+, PHP 7.4+, MySQL 5.7+ (or MariaDB 10.3+)
 **Editors:** Classic Editor, Gutenberg
 **Multisite:** Fully supported
-**No Plugin Dependencies:** Works standalone
+**Plugin Dependencies:** None required; geographic search features need [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/)
 
 == Screenshots ==
 

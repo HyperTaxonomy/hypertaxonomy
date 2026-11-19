@@ -69,6 +69,7 @@ function htax_register_group_taxonomy() {
             'delete_terms' => 'manage_term_relationships',
             'assign_terms' => 'edit_posts',
         ),
+        // The public URLs keep the short name: /group/{slug}/ and ?group={slug}.
         'rewrite'               => array(
             'slug'         => 'group',
             'with_front'   => false,
@@ -79,7 +80,7 @@ function htax_register_group_taxonomy() {
     );
 
     // Register taxonomy with no object types - we manage term-to-term relationships manually
-    register_taxonomy( 'group', array(), $args );
+    register_taxonomy( HTAX_GROUP_TAXONOMY, array(), $args );
 }
 add_action( 'init', 'htax_register_group_taxonomy', 0 );
 
@@ -115,17 +116,17 @@ function htax_update_group_term_count( $terms, $taxonomy ) {
         $table_name  = $wpdb->prefix . 'htax_term_relationships';
         $group_taxes = array_values( array_filter(
             htax_get_enabled_taxonomies(),
-            static fn( $tax ) => 'group' !== $tax && htax_taxonomy_has_feature( $tax, 'group_assignment' )
+            static fn( $tax ) => HTAX_GROUP_TAXONOMY !== $tax && htax_taxonomy_has_feature( $tax, 'group_assignment' )
         ) );
-        $count = ! $group_taxes ? 0 : $wpdb->get_var(
+        $count       = ! $group_taxes ? 0 : $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(DISTINCT source_term_id)
                 FROM {$table_name}
                 WHERE target_term_id = %d
-                AND target_taxonomy = 'group'
+                AND target_taxonomy = %s
                 AND relationship_type = 'member_of'
                 AND source_taxonomy IN (" . htax_sql_placeholders( count( $group_taxes ), 's' ) . ')',
-                array_merge( array( $group_id ), $group_taxes )
+                array_merge( array( $group_id, HTAX_GROUP_TAXONOMY ), $group_taxes )
             )
         );
 

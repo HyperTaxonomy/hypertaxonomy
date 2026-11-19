@@ -17,7 +17,7 @@ A text search form with field operators and relevance ranking, and an option to 
 
 ---
 
-## [ht_power_search] — PowerSearch Form
+## [htax_power_search] — PowerSearch Form
 
 Standalone text search with relevance scoring and field operators. Uses a shared search index that respects term [inclusion relationships](term-relationships.html), [redirect targets](term-relationships.html#redirects), and [hidden term settings](per-term-settings.html#term-visibility).
 
@@ -31,10 +31,10 @@ Standalone text search with relevance scoring and field operators. Uses a shared
 | `min_length` | Minimum query length | 3 |
 | `match` | `any` (OR logic) or `all` (AND logic) | **Default Match Mode** setting (Search tab) |
 | `orderby` | Sort order — see below | `relevance:desc,date:desc` |
-| `posts_per_page` | Results per page. Defaults to the WordPress **Blog pages show at most** setting (Settings → Reading). | WP setting |
+| `posts_per_page` | Results per page, at most 100. Defaults to the WordPress **Blog pages show at most** setting (Settings&nbsp;→ Reading). | WP setting |
 | `max_results` | Hard cap on total results across all pages (0 = no cap). | `0` |
 | `search_in` | Fields to search: `all`, or comma-separated: `title`, `content`, `excerpt`, `tags`, `categories`, `terms`, or a custom taxonomy slug | `all` |
-| `ajax` | Container ID for AJAX mode (empty = POST submission). When set, place `[ht_search_results id="…"]` with the same ID on the page. | — |
+| `ajax` | Container ID for AJAX mode (empty = POST submission). When set, place `[htax_search_results id="…"]` with the same ID on the page. | — |
 | `min_score` | Minimum overall relevance score (0–1) | 0.01 |
 | `min_title_score` | Minimum title match score | 0 |
 | `min_content_score` | Minimum content match score | 0 |
@@ -45,7 +45,7 @@ Standalone text search with relevance scoring and field operators. Uses a shared
 | `near_country` | ISO 3166-1 country code for `near:` postal code validation and centroid lookup (e.g. `CA`, `GB`). Default `US`. | `US` |
 | `class` | Additional CSS classes | — |
 
-Display attributes (thumbnail, format, columns, prepend/append, etc.) are configured on the `[ht_search_results]` container, not on this shortcode.
+Display attributes (thumbnail, format, columns, prepend/append, etc.) are configured on the `[htax_search_results]` container, not on this shortcode.
 
 **How scoring works:** A plain search term (no field operator) contributes simultaneously to the title, content, excerpt, and taxonomy scores. Each taxonomy match counts once: in that taxonomy's own field when the search has one (tags and categories when the search also uses `tags:`, `categories:`, or `terms:`; a custom taxonomy when the search uses its operator, e.g. `colors:`), otherwise in the terms score. A term reached through several relationships (for example, directly and through a group) counts once, at its strongest. `min_terms_score` compares the total across all taxonomies. Multiple matching terms in the same field are additive — two title matches score higher than one. Scores are floating-point values in the 0–1+ range and can exceed 1.0 when many terms match. When multiple `min_*_score` thresholds are set, all non-zero thresholds must be met (AND logic): a post must satisfy every threshold to appear in results.
 
@@ -71,7 +71,7 @@ Operators combine freely. For example, `+category:mammalogy -tag:tiger title:lio
 | `category:slug` | `category:opinion` | Match posts in a category with exactly this slug |
 | `terms:word` | `terms:photography` | Match in all enabled taxonomy term names/descriptions (FULLTEXT) |
 | `term:slug` | `term:downtown` | Match posts carrying any enabled taxonomy term with exactly this slug |
-| `ProductCategories:word` | `product_categories:blue` | Custom taxonomy **plural** label (spaces → underscores, lowercase) — FULLTEXT in term names/descriptions |
+| `ProductCategories:word` | `product_categories:blue` | Custom taxonomy **plural** label (spaces&nbsp;→ underscores, lowercase) — FULLTEXT in term names/descriptions |
 | `ProductCategory:slug` | `product_category:blue-widgets` | Custom taxonomy **singular** label or slug — exact slug match |
 | `+word` | `+wordpress` | Required — must appear somewhere in each result |
 | `+field:word` | `+tags:react` | Required in that specific field — posts without a matching term are excluded even if the text matches. Multiple required terms in the same field (`+tags:A +tags:B`) find posts carrying all of them. |
@@ -97,9 +97,9 @@ Operators combine freely. For example, `+category:mammalogy -tag:tiger title:lio
 
 `near:` is always a filter on the rest of the query, whatever the `match` mode: it narrows the posts the other terms find. Several `near:` clauses are combined as a union — `near:post_tag:downtown/5 near:post_tag:airport/5` keeps posts near either place. A clause whose reference can't be resolved (e.g. `near:me` with no detected location) is ignored; when none resolves, there is no location filter. `-near:` clauses always remove in-range posts.
 
-Only posts with a location in range are kept: posts whose location is unknown — no terms in a location-enabled taxonomy, or none of their terms has a location — are left out of `near:` results. Locations of hidden terms count only for visitors who can see hidden terms. The search widget's text field doesn't take `near:`; its forms filter by distance with [`[ht_distance_field]`](search-widget.html#ht_distance_field--location-based-distance-filter).
+Only posts with a location in range are kept: posts whose location is unknown — no terms in a location-enabled taxonomy, or none of their terms has a location — are left out of `near:` results. Locations of hidden terms count only for visitors who can see hidden terms. The search widget's text field doesn't take `near:`; its forms filter by distance with [`[htax_distance_field]`](search-widget.html#htax_distance_field--location-based-distance-filter).
 
-The **country context** for postal code validation defaults to US; set `near_country="CA"` (etc.) on the `[ht_power_search]` shortcode or HT PowerSearch block for other countries.
+The **country context** for postal code validation defaults to US; set `near_country="CA"` (etc.) on the `[htax_power_search]` shortcode or HT PowerSearch block for other countries.
 
 A query made only of `near:` operators (e.g. `near:me/10`, `near:97201/5`) lists every post with a location in range. Its relevance is the distance, so with the default sort order (`relevance:desc,date:desc`) results come nearest first, and posts at the same distance newest first. A different configured `orderby`, or a visitor's choice in a sort picker, takes precedence over distance.
 
@@ -107,32 +107,32 @@ A query made only of `near:` operators (e.g. `near:me/10`, `near:97201/5`) lists
 
 1. **The browser.** When the query contains `near:me`, the search asks the browser for the visitor's position (the browser asks the visitor's permission once per site; HTTPS required). The last position the browser gave is remembered on that device for 7 days and used if the visitor later declines or the browser can't provide one.
 2. **The site's CDN.** Behind Cloudflare with the "Add visitor location headers" managed transform on, the visitor's location comes from Cloudflare's request headers.
-3. **IP geolocation**, if enabled in As the Crow Flies (Settings → As the Crow Flies → Advanced).
-4. **The fallback location** set in As the Crow Flies (Settings → As the Crow Flies → Advanced) — e.g. the business's own location. The visitor is told that results are near the default location.
+3. **IP geolocation**, if enabled in As the Crow Flies (Settings&nbsp;→ As the Crow Flies&nbsp;→ Advanced).
+4. **The fallback location** set in As the Crow Flies (Settings&nbsp;→ As the Crow Flies&nbsp;→ Advanced) — e.g. the business's own location. The visitor is told that results are near the default location.
 
 When none of these is available, `near:me` is ignored and the visitor is told that the results aren't filtered by distance. The same message appears for a `near:` reference that has no location (e.g. a place name with no matching term). In AJAX mode the message appears above the results; on POST-mode results pages it appears above the theme's result list.
 
 **Examples:**
 
 ```
-[ht_power_search placeholder="Search posts..." button_text="Search" posts_per_page="20"]
+[htax_power_search placeholder="Search posts..." button_text="Search" posts_per_page="20"]
 
-[ht_power_search match="all" placeholder="All words must match..."]
+[htax_power_search match="all" placeholder="All words must match..."]
 
-[ht_power_search min_title_score="0.5" placeholder="Search by title..."]
+[htax_power_search min_title_score="0.5" placeholder="Search by title..."]
 
-[ht_power_search ajax="search-results" min_length="2"]
-[ht_search_results id="search-results"]
+[htax_power_search ajax="search-results" min_length="2"]
+[htax_search_results id="search-results"]
 
-[ht_power_search ajax="search-results-cap" posts_per_page="5" max_results="5"]
-[ht_search_results id="search-results-cap" columns="2"]
+[htax_power_search ajax="search-results-cap" posts_per_page="5" max_results="5"]
+[htax_search_results id="search-results-cap" columns="2"]
 ```
 
-For AJAX mode, pair with `[ht_search_results id="…"]` — see **[[ht_search_results]](search-overview.html#ht_search_results--shared-ajax-results-container)** in the Search Overview. Without an `ajax` container the form submits to a [results page](search-overview.html#post-mode-results-pages). To compare PowerSearch with the Search Widget, see [Search Overview](search-overview.html#search-method-comparison).
+For AJAX mode, pair with `[htax_search_results id="…"]` — see **[[htax_search_results]](search-overview.html#htax_search_results--shared-ajax-results-container)** in the Search Overview. Without an `ajax` container the form submits to a [results page](search-overview.html#post-mode-results-pages). To compare PowerSearch with the Search Widget, see [Search Overview](search-overview.html#search-method-comparison).
 
 ## HT PowerSearch Block
 
-The **HT PowerSearch** block is the block-editor equivalent of `[ht_power_search]`. Find it in the inserter under **HyperTaxonomy → HT PowerSearch**, or search for "hypertaxonomy".
+The **HT PowerSearch** block is the block-editor equivalent of `[htax_power_search]`. Find it in the inserter under **HyperTaxonomy&nbsp;→ HT PowerSearch**, or search for "hypertaxonomy".
 
 ![The HT PowerSearch block in the editor: its live preview with a placeholder and a Search button, and its Search Form settings with the match mode set to Default](../assets/images/screenshots/power-search-block.png)
 
@@ -140,14 +140,14 @@ The block renders a live preview of the search form in the editor via server-sid
 
 - **Search Form** — placeholder text, button label (empty = Enter key only), match mode (**Default** follows the [Default Match Mode](plugin-settings.html#search-tab) setting, or choose any word / all words), and minimum query length.
 - **Results** — which fields to search (`search_in`), posts per page, max results cap, sort order, and minimum relevance score.
-- **AJAX Mode** — optional container ID. When set, results load via AJAX into the container rendered by an `[ht_search_results id="…"]` shortcode placed elsewhere on the page. Display options (thumbnail, columns, format, etc.) are configured on that shortcode. Leave empty for POST mode (results rendered by the theme's search template).
+- **AJAX Mode** — optional container ID. When set, results load via AJAX into the container rendered by an `[htax_search_results id="…"]` shortcode placed elsewhere on the page. Display options (thumbnail, columns, format, etc.) are configured on that shortcode. Leave empty for POST mode (results rendered by the theme's search template).
 - **Advanced** (WordPress's standard panel) — the country code for `near:` postal codes, and an additional CSS class.
 
 ## Native WordPress Search Override
 
 HyperTaxonomy can replace WordPress's built-in search (`?s=…`) with the **PowerSearch** engine, which applies relevance scoring, term relationship expansion, and field operators to all site searches.
 
-**Enable globally:** [Settings > HyperTaxonomy > Search](plugin-settings.html#search-tab) > **Site Search Integration** — check **Use PowerSearch for WordPress site search**. Every `?s=` request on the site then uses the PowerSearch engine instead of WordPress's default SQL `LIKE` query.
+**Enable globally:** [Settings&nbsp;→ HyperTaxonomy&nbsp;→ Search](plugin-settings.html#search-tab)&nbsp;→ **Site Search Integration** — check **Use PowerSearch for WordPress site search**. Every `?s=` request on the site then uses the PowerSearch engine instead of WordPress's default SQL `LIKE` query.
 
 **Enable per-search:** Append `?htax_search` to any `?s=` URL (e.g. `?s=react&htax_search`) to use PowerSearch for that request only, without enabling it globally. Useful for testing before committing.
 
@@ -156,7 +156,7 @@ HyperTaxonomy can replace WordPress's built-in search (`?s=…`) with the **Powe
 - Results are ranked by relevance score (configurable field weights) with date as a tiebreaker
 - Term inclusion relationships are applied: posts tagged with an included term appear alongside posts tagged with the searched term
 - Hidden terms are excluded for unauthorized users; users who can see hidden terms (editors, by default) can search by them
-- Sort order can be controlled via `?htax_orderby=` — the [HT Sort Order Options block](archive-controls.html#ht-sort-order-options-block) and `[ht_sort_order_options action="navigate"]` work on the search results page
+- Sort order can be controlled via `?htax_orderby=` — the [HT Sort Order Options block](archive-controls.html#ht-sort-order-options-block) and `[htax_sort_order_options action="navigate"]` work on the search results page
 
 **What stays the same:** The URL structure (`?s=query`) and the template hierarchy (`search.php`). Existing search templates work without modification.
 

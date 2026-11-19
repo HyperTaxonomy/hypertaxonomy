@@ -20,6 +20,8 @@ class HyperTaxonomy_Blocks {
      * Register the HyperTaxonomy block category so all HT blocks appear grouped
      * in the block inserter panel when users browse by category.
      *
+     * @since 1.0.0
+     *
      * @param array $categories Existing block categories.
      * @return array Categories with HyperTaxonomy appended after native groups.
      */
@@ -39,6 +41,8 @@ class HyperTaxonomy_Blocks {
     /**
      * Register all blocks.
      * Hooked to init so block.json metadata and script handles resolve correctly.
+     *
+     * @since 1.0.0
      */
     public static function register() {
         $blocks = array(
@@ -79,7 +83,9 @@ class HyperTaxonomy_Blocks {
      * Render callback for the hypertaxonomy/post-list block.
      *
      * Delegates entirely to the existing shortcode handler so query logic,
-     * caching, AJAX pagination, and output are identical to [ht_post_list].
+     * caching, AJAX pagination, and output are identical to [htax_post_list].
+     *
+     * @since 1.0.0
      *
      * @param array  $attributes Block attributes (mapped from block.json schema).
      * @param string $content    Inner block content (unused — no inner blocks).
@@ -87,7 +93,7 @@ class HyperTaxonomy_Blocks {
      */
     public static function render_post_list( $attributes, $content = '' ) {
         $instance = new HyperTaxonomy_Shortcode_Post_List();
-        return $instance->shortcode_handler( $attributes, $content, 'ht_post_list' );
+        return $instance->shortcode_handler( $attributes, $content, 'htax_post_list' );
     }
 
     /**
@@ -97,6 +103,8 @@ class HyperTaxonomy_Blocks {
      * get_the_ID() calls work correctly in both the block editor (ServerSideRender
      * preview via REST) and in FSE post templates. Delegates to render_for_block()
      * which bypasses the is_singular() guard (not meaningful outside template context).
+     *
+     * @since 1.0.0
      *
      * @param array    $attributes Block attributes.
      * @param string   $content    Inner block content (unused).
@@ -137,6 +145,8 @@ class HyperTaxonomy_Blocks {
     /**
      * Render callback for the hypertaxonomy/term-list block.
      *
+     * @since 1.0.0
+     *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
      * @return string Rendered HTML.
@@ -148,6 +158,8 @@ class HyperTaxonomy_Blocks {
 
     /**
      * Render callback for the hypertaxonomy/term-cloud block.
+     *
+     * @since 1.0.0
      *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
@@ -161,6 +173,8 @@ class HyperTaxonomy_Blocks {
     /**
      * Render callback for the hypertaxonomy/term-index block.
      *
+     * @since 1.0.0
+     *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
      * @return string Rendered HTML.
@@ -172,6 +186,8 @@ class HyperTaxonomy_Blocks {
 
     /**
      * Render callback for the hypertaxonomy/term-groups block.
+     *
+     * @since 1.0.0
      *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
@@ -193,6 +209,8 @@ class HyperTaxonomy_Blocks {
      * action is hardcoded to 'navigate': the block is intended for standalone use
      * on archive/search templates. Post-list AJAX sort integration uses the
      * sort_order_options= attribute on [htax_post_list] instead.
+     *
+     * @since 1.0.0
      *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
@@ -227,26 +245,28 @@ class HyperTaxonomy_Blocks {
      * The search shortcode auto-reads $_POST / $_GET for the query, so POST mode
      * results display inline and AJAX mode loads into the specified container.
      *
+     * @since 1.0.0
+     *
      * @param array  $attributes Block attributes.
      * @param string $content    Unused.
      * @return string Rendered HTML.
      */
     public static function render_power_search( $attributes, $content = '' ) {
         $atts = array(
-            'placeholder'    => ! empty( $attributes['placeholder'] )    ? $attributes['placeholder']    : '',
-            'button_text'    => ! empty( $attributes['button_text'] )    ? $attributes['button_text']    : '',
-            'min_length'     => ! empty( $attributes['min_length'] )     ? $attributes['min_length']     : '3',
-            'search_in'      => ! empty( $attributes['search_in'] )      ? $attributes['search_in']      : 'all',
+            'placeholder'    => ! empty( $attributes['placeholder'] ) ? $attributes['placeholder'] : '',
+            'button_text'    => ! empty( $attributes['button_text'] ) ? $attributes['button_text'] : '',
+            'min_length'     => ! empty( $attributes['min_length'] ) ? $attributes['min_length'] : '3',
+            'search_in'      => ! empty( $attributes['search_in'] ) ? $attributes['search_in'] : 'all',
             'posts_per_page' => ! empty( $attributes['posts_per_page'] ) ? $attributes['posts_per_page'] : '10',
             'max_results'    => ! empty( $attributes['max_results'] ) ? $attributes['max_results'] : '0',
-            'orderby'        => ! empty( $attributes['orderby'] )        ? $attributes['orderby']        : 'relevance:desc,date:desc',
-            'min_score'      => ! empty( $attributes['min_score'] )      ? $attributes['min_score']      : '0.01',
-            'ajax'           => ! empty( $attributes['ajax'] )           ? $attributes['ajax']           : '',
-            'class'          => ! empty( $attributes['class'] )          ? $attributes['class']          : '',
-            'near_country'   => ! empty( $attributes['near_country'] )   ? $attributes['near_country']   : 'US',
+            'orderby'        => ! empty( $attributes['orderby'] ) ? $attributes['orderby'] : HTAX_DEFAULT_ORDERBY,
+            'min_score'      => ! empty( $attributes['min_score'] ) ? $attributes['min_score'] : '0.01',
+            'ajax'           => ! empty( $attributes['ajax'] ) ? $attributes['ajax'] : '',
+            'class'          => ! empty( $attributes['class'] ) ? $attributes['class'] : '',
+            'near_country'   => ! empty( $attributes['near_country'] ) ? $attributes['near_country'] : 'US',
         );
         // Empty match (the block's "Default" choice) is left out, so the shortcode falls back
-        // to the Default Match Mode setting, as [ht_power_search] does without match=.
+        // to the Default Match Mode setting, as [htax_power_search] does without match=.
         if ( in_array( $attributes['match'] ?? '', array( 'any', 'all' ), true ) ) {
             $atts['match'] = $attributes['match'];
         }

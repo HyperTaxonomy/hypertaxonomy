@@ -114,25 +114,12 @@
     margin-bottom: 15px;
 }
 
-.htax-field-group[data-group-relation="OR"]::before {
-    content: "OR";
+/* Relation badge; its text is the translated data-group-label */
+.htax-field-group[data-group-label]::before {
+    content: attr(data-group-label);
     position: absolute;
     top: -10px;
-    left: 10px;
-    background: #fff3cd;
-    color: #856404;
-    padding: 2px 8px;
-    font-size: 11px;
-    font-weight: 600;
-    border-radius: 3px;
-    border: 1px solid #ffc107;
-}
-
-.htax-field-group[data-group-relation="AND"]::before {
-    content: "AND";
-    position: absolute;
-    top: -10px;
-    left: 10px;
+    inset-inline-start: 10px;
     background: #d4edda;
     color: #155724;
     padding: 2px 8px;
@@ -140,6 +127,12 @@
     font-weight: 600;
     border-radius: 3px;
     border: 1px solid #28a745;
+}
+
+.htax-field-group[data-group-relation="OR"]::before {
+    background: #fff3cd;
+    color: #856404;
+    border-color: #ffc107;
 }
 
 .htax-field-group .htax-field-wrapper:last-child {
@@ -201,8 +194,8 @@
 .htax-pill-placeholder {
     align-self: stretch;
     flex-shrink: 0;
-    margin-left: -5px;
-    margin-right: 4px;
+    margin-inline-start: -5px;
+    margin-inline-end: 4px;
 }
 
 .htax-pill-icon {
@@ -247,7 +240,7 @@
 
 /* Pill count indicator */
 .htax-count {
-    margin-left: 4px;
+    margin-inline-start: 4px;
     color: #666;
     font-size: 11px;
 }
@@ -288,7 +281,7 @@
 }
 
 .htax-checklist-item input[type="checkbox"] {
-    margin-right: 8px;
+    margin-inline-end: 8px;
 }
 
 .htax-checklist-item input[type="checkbox"]:disabled:not(:checked) {
@@ -307,12 +300,6 @@
     content: " 🔒";
     font-size: 12px;
     opacity: 0.5;
-}
-
-/* Hierarchical indentation */
-.htax-checklist-container .htax-checklist-item[style*="margin-left: 20px"] {
-    border-left: 2px solid #e0e0e0;
-    padding-left: 10px;
 }
 
 /* ==========================================================================
@@ -362,7 +349,7 @@
 }
 
 .htax-radio-item input[type="radio"] {
-    margin-right: 8px;
+    margin-inline-end: 8px;
 }
 
 /* Checkboxes */
@@ -388,7 +375,7 @@
 }
 
 .htax-checkbox-item input[type="checkbox"] {
-    margin-right: 8px;
+    margin-inline-end: 8px;
 }
 
 /* Toggle */
@@ -423,7 +410,7 @@
     content: '';
     position: absolute;
     top: 3px;
-    left: 3px;
+    inset-inline-start: 3px;
     width: 14px;
     height: 14px;
     background: #fff;
@@ -437,6 +424,10 @@
 
 .htax-toggle-item input[type="checkbox"]:checked + .htax-toggle-switch::before {
     transform: translateX(16px);
+}
+
+[dir="rtl"] .htax-toggle-item input[type="checkbox"]:checked + .htax-toggle-switch::before {
+    transform: translateX(-16px);
 }
 
 .htax-toggle-item input[type="checkbox"]:disabled + .htax-toggle-switch {
@@ -557,7 +548,7 @@
     background: #f7f7f7;
     color: #333;
     border: 1px solid #ddd;
-    margin-left: 10px;
+    margin-inline-start: 10px;
 }
 
 .htax-toggle-button:hover {
@@ -566,7 +557,7 @@
 
 /* Button container */
 .htax-search-form > button {
-    margin-right: 10px;
+    margin-inline-end: 10px;
 }
 
 /* ==========================================================================
@@ -597,14 +588,14 @@
     width: 1px;
 }
 
-.ui-autocomplete {
+.ui-autocomplete:where(.htax-ac-menu) {
     position: absolute;
     top: 0;
     left: 0;
     cursor: default;
 }
 
-.ui-autocomplete.ui-menu {
+.ui-autocomplete:where(.htax-ac-menu).ui-menu {
     list-style: none;
     padding: 0;
     margin: 0;
@@ -612,36 +603,37 @@
     outline: 0;
 }
 
-.ui-autocomplete.ui-widget {
+.ui-autocomplete:where(.htax-ac-menu).ui-widget {
     font-family: Arial, Helvetica, sans-serif;
     font-size: 1em;
 }
 
-.ui-autocomplete.ui-widget.ui-widget-content {
+.ui-autocomplete:where(.htax-ac-menu).ui-widget.ui-widget-content {
     border: 1px solid #c5c5c5;
 }
 
-.ui-autocomplete.ui-widget-content {
+.ui-autocomplete:where(.htax-ac-menu).ui-widget-content {
     background: #ffffff;
     color: #333333;
 }
 
-.ui-autocomplete .ui-menu-item {
+.ui-autocomplete:where(.htax-ac-menu) .ui-menu-item {
     margin: 0;
     cursor: pointer;
 }
 
-.ui-autocomplete .ui-menu-item-wrapper {
+.ui-autocomplete:where(.htax-ac-menu) .ui-menu-item-wrapper {
     position: relative;
-    padding: 3px 1em 3px .4em;
+    padding-block: 3px;
+    padding-inline: .4em 1em;
 }
 
-.ui-autocomplete .ui-state-focus,
-.ui-autocomplete .ui-state-active {
+.ui-autocomplete:where(.htax-ac-menu) .ui-state-focus,
+.ui-autocomplete:where(.htax-ac-menu) .ui-state-active {
     margin: -1px;
 }
 
-.ui-autocomplete .ui-state-active {
+.ui-autocomplete:where(.htax-ac-menu) .ui-state-active {
     border: 1px solid #003eff;
     background: #007fff;
     font-weight: normal;
@@ -649,7 +641,7 @@
 }
 
 /* Suite styles for the autocomplete. */
-.ui-autocomplete {
+.ui-autocomplete:where(.htax-ac-menu) {
     max-height: none !important;
     overflow-x: hidden;
     background: #fff;
@@ -660,7 +652,7 @@
     z-index: 1000;
 }
 
-.ui-autocomplete li {
+.ui-autocomplete:where(.htax-ac-menu) li {
     list-style: none;
 }
 
@@ -675,7 +667,7 @@
     background: #fff;
 }
 
-.ui-autocomplete li:hover .htax-autocomplete-item {
+.ui-autocomplete:where(.htax-ac-menu) li:hover .htax-autocomplete-item {
     background: #0073aa;
     color: #fff;
 }
@@ -683,7 +675,7 @@
 .htax-autocomplete-icon {
     width: 20px;
     height: 20px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     border-radius: 2px;
     flex-shrink: 0;
     object-fit: cover;
@@ -693,7 +685,7 @@
     display: inline-block;
     width: 20px;
     height: 20px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     border-radius: 2px;
     flex-shrink: 0;
 }
@@ -702,20 +694,20 @@
     flex: 1;
 }
 
-.ui-autocomplete .ui-state-focus {
+.ui-autocomplete:where(.htax-ac-menu) .ui-state-focus {
     background: transparent;
     border: none;
 }
 
-.ui-menu-item {
+:where(.htax-ac-menu) .ui-menu-item {
     padding: 0;
     cursor: pointer;
     font-size: 13px;
     transition: background-color 0.2s;
 }
 
-.ui-menu-item:hover,
-.ui-state-active {
+:where(.htax-ac-menu) .ui-menu-item:hover,
+:where(.htax-ac-menu) .ui-state-active {
     background: #0073aa;
     color: #fff;
 }
@@ -797,17 +789,17 @@
         color: #e0e0e0;
     }
     
-    .ui-autocomplete {
+    .ui-autocomplete:where(.htax-ac-menu) {
         background: #2a2a2a;
         border-color: #444;
     }
     
-    .ui-menu-item {
+    :where(.htax-ac-menu) .ui-menu-item {
         color: #e0e0e0;
     }
     
-    .ui-menu-item:hover,
-    .ui-state-active {
+    :where(.htax-ac-menu) .ui-menu-item:hover,
+    :where(.htax-ac-menu) .ui-state-active {
         background: #0073aa;
         color: #fff;
     }

@@ -62,143 +62,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <div id="htax-import-preview" style="margin-top: 15px;"></div>
 
-<script>
-jQuery(document).ready(function($) {
-    // Preview import
-    $('#htax-preview-import').on('click', function() {
-        var $button = $(this);
-        var $preview = $('#htax-import-preview');
-        var $importButton = $('#htax-import-button');
-        var fileInput = document.getElementById('htax-import-file');
-
-        if (!fileInput.files || !fileInput.files[0]) {
-            $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;"><?php esc_html_e( 'Please select a file to import', 'hypertaxonomy' ); ?></p></div>');
-            return;
-        }
-
-        $button.prop('disabled', true).text('<?php esc_html_e( 'Loading...', 'hypertaxonomy' ); ?>');
-        $preview.html('<p><?php esc_html_e( 'Reading import file...', 'hypertaxonomy' ); ?></p>');
-
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                var importData = JSON.parse(e.target.result);
-
-                $.ajax({
-                    url: ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'htax_preview_import',
-                        nonce: '<?php echo esc_js( wp_create_nonce( 'htax_import' ) ); ?>',
-                        import_data: JSON.stringify(importData)
-                    },
-                    success: function(response) {
-                        if (response.success && response.data.preview) {
-                            var preview = response.data.preview;
-
-                            var html = '<div style="background: #e7f7e7; border-left: 4px solid #46b450; padding: 12px; margin-bottom: 15px;">';
-                            html += '<p style="margin: 0 0 8px 0;"><strong><?php esc_html_e( 'Import Preview', 'hypertaxonomy' ); ?></strong></p>';
-                            html += '<table style="width: 100%; border-collapse: collapse;">';
-                            html += '<tr><td style="padding: 2px 10px 2px 0;"><strong><?php esc_html_e( 'Exported from:', 'hypertaxonomy' ); ?></strong></td><td>' + preview.exported_from + '</td></tr>';
-                            html += '<tr><td style="padding: 2px 10px 2px 0;"><strong><?php esc_html_e( 'Exported at:', 'hypertaxonomy' ); ?></strong></td><td>' + preview.exported_at + '</td></tr>';
-                            html += '<tr><td style="padding: 2px 10px 2px 0;"><strong><?php esc_html_e( 'Total Terms:', 'hypertaxonomy' ); ?></strong></td><td>' + preview.total_terms + '</td></tr>';
-                            html += '<tr><td style="padding: 2px 10px 2px 0;"><strong><?php esc_html_e( 'Total Relationships:', 'hypertaxonomy' ); ?></strong></td><td>' + preview.total_relationships + '</td></tr>';
-                            html += '</table></div>';
-
-                            if (Object.keys(preview.taxonomies).length > 0) {
-                                html += '<p style="margin-bottom: 8px;"><strong><?php esc_html_e( 'Terms by Taxonomy:', 'hypertaxonomy' ); ?></strong></p>';
-                                html += '<ul style="list-style: disc; margin: 0 0 15px 25px;">';
-                                $.each(preview.taxonomies, function(tax, counts) {
-                                    html += '<li>' + tax + ': ' + counts.new + ' new, ' + counts.existing + ' existing</li>';
-                                });
-                                html += '</ul>';
-                            }
-
-                            $preview.html(html);
-                            $importButton.show();
-                        } else {
-                            $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;">' + (response.data.error || '<?php esc_html_e( 'Invalid import file', 'hypertaxonomy' ); ?>') + '</p></div>');
-                            $importButton.hide();
-                        }
-
-                        $button.prop('disabled', false).text('<?php esc_html_e( 'Preview Import', 'hypertaxonomy' ); ?>');
-                    },
-                    error: function() {
-                        $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;"><?php esc_html_e( 'Error communicating with server', 'hypertaxonomy' ); ?></p></div>');
-                        $button.prop('disabled', false).text('<?php esc_html_e( 'Preview Import', 'hypertaxonomy' ); ?>');
-                        $importButton.hide();
-                    }
-                });
-
-            } catch (err) {
-                $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;"><?php esc_html_e( 'Invalid JSON file', 'hypertaxonomy' ); ?></p></div>');
-                $button.prop('disabled', false).text('<?php esc_html_e( 'Preview Import', 'hypertaxonomy' ); ?>');
-                $importButton.hide();
-            }
-        };
-
-        reader.readAsText(fileInput.files[0]);
-    });
-
-    // Start import
-    $('#htax-import-button').on('click', function() {
-        var $button = $(this);
-        var $preview = $('#htax-import-preview');
-        var fileInput = document.getElementById('htax-import-file');
-
-        if (!fileInput.files || !fileInput.files[0]) {
-            return;
-        }
-
-        if (!confirm('<?php esc_html_e( 'Are you sure you want to import this data? This will create/update terms and relationships.', 'hypertaxonomy' ); ?>')) {
-            return;
-        }
-
-        $button.prop('disabled', true).text('<?php esc_html_e( 'Importing...', 'hypertaxonomy' ); ?>');
-        $('#htax-preview-import').prop('disabled', true);
-        $preview.html('<p><?php esc_html_e( 'Import in progress...', 'hypertaxonomy' ); ?></p>');
-
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                var importData = JSON.parse(e.target.result);
-
-                $.ajax({
-                    url: ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'htax_import',
-                        nonce: '<?php echo esc_js( wp_create_nonce( 'htax_import' ) ); ?>',
-                        import_data: JSON.stringify(importData),
-                        update_existing: $('#htax-import-update-existing').is(':checked') ? '1' : '0',
-                        import_term_posts: $('#htax-import-term-posts').is(':checked') ? '1' : '0'
-                    },
-                    success: function(response) {
-                        if (response.success && response.data.html) {
-                            $preview.html(response.data.html);
-                            $button.hide();
-                            $('#htax-preview-import').prop('disabled', false).text('<?php esc_html_e( 'Import Another File', 'hypertaxonomy' ); ?>');
-                        } else {
-                            $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;">' + (response.data.error || '<?php esc_html_e( 'Import failed', 'hypertaxonomy' ); ?>') + '</p></div>');
-                            $button.prop('disabled', false).text('<?php esc_html_e( 'Start Import', 'hypertaxonomy' ); ?>');
-                            $('#htax-preview-import').prop('disabled', false);
-                        }
-                    },
-                    error: function() {
-                        $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;"><?php esc_html_e( 'Error communicating with server', 'hypertaxonomy' ); ?></p></div>');
-                        $button.prop('disabled', false).text('<?php esc_html_e( 'Start Import', 'hypertaxonomy' ); ?>');
-                        $('#htax-preview-import').prop('disabled', false);
-                    }
-                });
-
-            } catch (err) {
-                $preview.html('<div style="background: #f8d7da; border-left: 4px solid #d63638; padding: 12px;"><p style="margin: 0;"><?php esc_html_e( 'Invalid JSON file', 'hypertaxonomy' ); ?></p></div>');
-                $button.prop('disabled', false).text('<?php esc_html_e( 'Start Import', 'hypertaxonomy' ); ?>');
-                $('#htax-preview-import').prop('disabled', false);
-            }
-        };
-
-        reader.readAsText(fileInput.files[0]);
-    });
-});
-</script>
+<?php
+htax_enqueue_page_script( 'import', 'htaxImport', array(
+    'pleaseSelectAFileTo' => esc_html__( 'Please select a file to import', 'hypertaxonomy' ),
+    'loading' => esc_html__( 'Loading...', 'hypertaxonomy' ),
+    'readingImportFile' => esc_html__( 'Reading import file...', 'hypertaxonomy' ),
+    'nonce' => wp_create_nonce( 'htax_import' ),
+    'importPreview' => esc_html__( 'Import Preview', 'hypertaxonomy' ),
+    'exportedFrom' => esc_html__( 'Exported from:', 'hypertaxonomy' ),
+    'exportedAt' => esc_html__( 'Exported at:', 'hypertaxonomy' ),
+    'totalTerms' => esc_html__( 'Total Terms:', 'hypertaxonomy' ),
+    'totalRelationships' => esc_html__( 'Total Relationships:', 'hypertaxonomy' ),
+    'termsByTaxonomy' => esc_html__( 'Terms by Taxonomy:', 'hypertaxonomy' ),
+    'invalidImportFile' => __( 'Invalid import file', 'hypertaxonomy' ),
+    'previewImport' => esc_html__( 'Preview Import', 'hypertaxonomy' ),
+    'errorCommunicatingWithServer' => esc_html__( 'Error communicating with server', 'hypertaxonomy' ),
+    'invalidJsonFile' => esc_html__( 'Invalid JSON file', 'hypertaxonomy' ),
+    'areYouSureYouWant' => esc_html__( 'Are you sure you want to import this data? This will create/update terms and relationships.', 'hypertaxonomy' ),
+    'importing' => esc_html__( 'Importing...', 'hypertaxonomy' ),
+    'importInProgress' => esc_html__( 'Import in progress...', 'hypertaxonomy' ),
+    'importAnotherFile' => esc_html__( 'Import Another File', 'hypertaxonomy' ),
+    'importFailed' => __( 'Import failed', 'hypertaxonomy' ),
+    'startImport' => esc_html__( 'Start Import', 'hypertaxonomy' ),
+) );
+?>

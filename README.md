@@ -23,7 +23,7 @@ For cross-site content — fetching related posts from peer WordPress sites, RSS
 - **Relationship Types** — Define your own relationship types between terms; inclusion-based types expand archives just like inclusions
 - **Term Redirects** — 301 redirects with automatic chain collapsing and circular detection
 - **Term Icons** — Media library icons with colored icon-shaped placeholders; SVG support
-- **Search Widget** — Modular form builder (pills, checklists, text fields, geo distance filter) with AJAX/POST modes; `[ht_distance_field]` adds postal code and geolocation filtering when [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) is active
+- **Search Widget** — Modular form builder (pills, checklists, text fields, geo distance filter) with AJAX/POST modes; `[htax_distance_field]` adds postal code and geolocation filtering when [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) is active
 - **PowerSearch** — Field operators (`title:`, `tags:`, etc.), required, optional, and excluded term modifiers, any/all match modes, configurable scope; proximity operator (`near:`, with `-near:` to exclude) when [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) is active
 - **Content-Based Tag Suggestions** — Gutenberg editor suggests unassigned tags based on post content, ranked by prominence
 - **Sticky Posts** — Pin posts to specific term archives
@@ -35,7 +35,7 @@ For cross-site content — fetching related posts from peer WordPress sites, RSS
 - **Display Shortcodes & Blocks** — Term lists, tag clouds, alphabetical indexes, and group hierarchies for any taxonomy
 - **Post List Shortcodes & Blocks** — Display filtered post lists and related posts using shortcodes or Gutenberg blocks
 - **Native Block Extensions** — A Term Group filter on the core Query Loop and Latest Posts blocks
-- **External Posts** — Fetch related posts from peer WordPress sites and RSS/Atom feeds via **TermConnect** (`[tc_peer_posts]`)
+- **External Posts** — Fetch related posts from peer WordPress sites and RSS/Atom feeds via **TermConnect** (`[tconn_peer_posts]`)
 - **Integration API** — Automatic inclusion expansion for third-party queries, REST endpoints and extra term fields in standard REST responses, and relationships, groups, pinned posts, identifiers, locations and icons readable as term meta for GraphQL plugins and page builders
 - **Import / Export** — JSON-based data migration; Tag Groups migrator included
 
@@ -53,7 +53,7 @@ The full documentation is published as a [Just-the-Docs](https://just-the-docs.c
 
 HyperTaxonomy is translation-ready and ships with a complete translation template: `languages/hypertaxonomy.pot`.
 
-To contribute a translation: copy the template to `languages/hypertaxonomy-<locale>.po`, translate it, and open a pull request — the build compiles it (and, for block-editor strings, generates the required JSON) automatically. See [`utils/make-pot.sh`](utils/make-pot.sh) and [`utils/make-json.py`](utils/make-json.py).
+To contribute a translation: copy the template to `languages/hypertaxonomy-<locale>.po`, translate it, and open a pull request. The packaging script (`utils/package.sh`) compiles it into a `.mo` file and, for block-editor strings, generates the required JSON. See [`utils/make-pot.sh`](utils/make-pot.sh) and [`utils/make-json.py`](utils/make-json.py).
 
 ## License
 

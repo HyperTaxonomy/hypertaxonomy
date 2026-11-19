@@ -2,12 +2,12 @@
 /**
  * Filter Options Shortcodes
  *
- * [ht_filter_options]        — Parent container: collects child filter configs and renders
+ * [htax_filter_options]        — Parent container: collects child filter configs and renders
  *                              the complete filter panel.
- * [ht_filter_terms]          — Term filter child: pills or checklist for a single taxonomy.
- * [ht_filter_date_published] — Date published filter child: single or range date picker.
- * [ht_filter_date_modified]  — Date modified filter child: single or range date picker.
- * [ht_filter_author]         — Author filter child: checklist of post authors.
+ * [htax_filter_terms]          — Term filter child: pills or checklist for a single taxonomy.
+ * [htax_filter_date_published] — Date published filter child: single or range date picker.
+ * [htax_filter_date_modified]  — Date modified filter child: single or range date picker.
+ * [htax_filter_author]         — Author filter child: checklist of post authors.
  *
  * Also provides htax_render_filter_options() for inline use by result shortcodes.
  *
@@ -40,7 +40,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Static collector for child shortcode configs
 // ===========================================================================
 
-/** @var array[]|null Collected child configs during a [htax_filter_options] render. null = not collecting. */
+/**
+ * Child configs collected during a [htax_filter_options] render; null when not collecting.
+ *
+ * @var array[]|null
+ */
 $GLOBALS['htax_filter_collector'] = null;
 
 /**
@@ -48,6 +52,8 @@ $GLOBALS['htax_filter_collector'] = null;
  *
  * Called by each child shortcode. No-op if no collector is active
  * (i.e., the child is used outside a parent [htax_filter_options]).
+ *
+ * @since 1.0.0
  *
  * @param array $config Normalized child config.
  */
@@ -62,7 +68,7 @@ function htax_filter_collect( array $config ) {
 // ===========================================================================
 
 /**
- * [ht_filter_terms] — Term filter child.
+ * [htax_filter_terms] — Term filter child.
  *
  * Attributes:
  *   taxonomy              Taxonomy slug. Required.
@@ -78,6 +84,9 @@ function htax_filter_collect( array $config ) {
  *   exclude_groups        Group IDs — initial selection.
  *   include_terms         Term IDs  — initial selection.
  *   exclude_terms         Term IDs  — initial selection.
+ *
+ * @since 1.0.0
+ * @param array|string $atts Shortcode attributes.
  */
 function htax_filter_terms_shortcode( $atts ) {
     $atts = shortcode_atts( array(
@@ -94,7 +103,7 @@ function htax_filter_terms_shortcode( $atts ) {
         'exclude_groups'       => '',
         'include_terms'        => '',
         'exclude_terms'        => '',
-    ), $atts, 'ht_filter_terms' );
+    ), $atts, 'htax_filter_terms' );
 
     $taxonomy = sanitize_key( $atts['taxonomy'] );
     if ( ! $taxonomy ) {
@@ -125,20 +134,23 @@ function htax_filter_terms_shortcode( $atts ) {
 
     return '';
 }
-add_shortcode( 'ht_filter_terms', 'htax_filter_terms_shortcode' );
+add_shortcode( 'htax_filter_terms', 'htax_filter_terms_shortcode' );
 
 /**
- * [ht_filter_date_published] — Date published filter child.
+ * [htax_filter_date_published] — Date published filter child.
  *
  * Attributes:
  *   label   Display label. Default: 'Date'.
  *   type    'range' | 'single'. Default: 'range'.
+ *
+ * @since 1.0.0
+ * @param array|string $atts Shortcode attributes.
  */
 function htax_filter_date_published_shortcode( $atts ) {
     $atts = shortcode_atts( array(
         'label' => __( 'Date', 'hypertaxonomy' ),
         'type'  => 'range',
-    ), $atts, 'ht_filter_date_published' );
+    ), $atts, 'htax_filter_date_published' );
 
     htax_filter_collect( array(
         'type'      => 'date_published',
@@ -148,20 +160,23 @@ function htax_filter_date_published_shortcode( $atts ) {
 
     return '';
 }
-add_shortcode( 'ht_filter_date_published', 'htax_filter_date_published_shortcode' );
+add_shortcode( 'htax_filter_date_published', 'htax_filter_date_published_shortcode' );
 
 /**
- * [ht_filter_date_modified] — Date modified filter child.
+ * [htax_filter_date_modified] — Date modified filter child.
  *
  * Attributes:
  *   label   Display label. Default: 'Modified'.
  *   type    'range' | 'single'. Default: 'range'.
+ *
+ * @since 1.0.0
+ * @param array|string $atts Shortcode attributes.
  */
 function htax_filter_date_modified_shortcode( $atts ) {
     $atts = shortcode_atts( array(
         'label' => __( 'Modified', 'hypertaxonomy' ),
         'type'  => 'range',
-    ), $atts, 'ht_filter_date_modified' );
+    ), $atts, 'htax_filter_date_modified' );
 
     htax_filter_collect( array(
         'type'      => 'date_modified',
@@ -171,18 +186,21 @@ function htax_filter_date_modified_shortcode( $atts ) {
 
     return '';
 }
-add_shortcode( 'ht_filter_date_modified', 'htax_filter_date_modified_shortcode' );
+add_shortcode( 'htax_filter_date_modified', 'htax_filter_date_modified_shortcode' );
 
 /**
  * [htax_filter_author] — Author filter child.
  *
  * Attributes:
  *   label   Display label. Default: 'Author'.
+ *
+ * @since 1.0.0
+ * @param array|string $atts Shortcode attributes.
  */
 function htax_filter_author_shortcode( $atts ) {
     $atts = shortcode_atts( array(
         'label' => __( 'Author', 'hypertaxonomy' ),
-    ), $atts, 'ht_filter_author' );
+    ), $atts, 'htax_filter_author' );
 
     htax_filter_collect( array(
         'type'  => 'author',
@@ -191,14 +209,14 @@ function htax_filter_author_shortcode( $atts ) {
 
     return '';
 }
-add_shortcode( 'ht_filter_author', 'htax_filter_author_shortcode' );
+add_shortcode( 'htax_filter_author', 'htax_filter_author_shortcode' );
 
 // ===========================================================================
 // Parent shortcode
 // ===========================================================================
 
 /**
- * [ht_filter_options] — Parent filter panel shortcode.
+ * [htax_filter_options] — Parent filter panel shortcode.
  *
  * Attributes:
  *   action         'navigate' | 'submit' | '' (event only). Default: 'navigate'.
@@ -207,6 +225,10 @@ add_shortcode( 'ht_filter_author', 'htax_filter_author_shortcode' );
  *   text_collapsed Toggle button label when collapsed. Default: value of label.
  *   text_expanded  Toggle button label when expanded. Default: value of label.
  *   class          Extra CSS classes on the root element.
+ *
+ * @since 1.0.0
+ * @param array|string $atts    Shortcode attributes.
+ * @param string       $content Content enclosed by the shortcode, if any.
  */
 function htax_filter_options_shortcode( $atts, $content = '' ) {
     $atts = shortcode_atts( array(
@@ -216,7 +238,7 @@ function htax_filter_options_shortcode( $atts, $content = '' ) {
         'text_collapsed' => '',
         'text_expanded'  => '',
         'class'         => '',
-    ), $atts, 'ht_filter_options' );
+    ), $atts, 'htax_filter_options' );
 
     if ( empty( $content ) ) {
         return '';
@@ -225,7 +247,7 @@ function htax_filter_options_shortcode( $atts, $content = '' ) {
     // Activate collector, run children, collect configs
     $GLOBALS['htax_filter_collector'] = array();
     do_shortcode( $content );
-    $raw_configs = $GLOBALS['htax_filter_collector'];
+    $raw_configs                      = $GLOBALS['htax_filter_collector'];
     $GLOBALS['htax_filter_collector'] = null;
 
     if ( empty( $raw_configs ) ) {
@@ -237,11 +259,11 @@ function htax_filter_options_shortcode( $atts, $content = '' ) {
 
     // Resolve configs (term pools, initial selections, author pool)
     $archive_exclude_term = htax_get_archive_exclude_term();
-    $configs = htax_resolve_filter_configs( $raw_configs, $filter_state, $archive_exclude_term );
+    $configs              = htax_resolve_filter_configs( $raw_configs, $filter_state, $archive_exclude_term );
 
-    $label           = sanitize_text_field( $atts['label'] );
-    $text_collapsed  = ! empty( $atts['text_collapsed'] ) ? sanitize_text_field( $atts['text_collapsed'] ) : $label;
-    $text_expanded   = ! empty( $atts['text_expanded'] )  ? sanitize_text_field( $atts['text_expanded'] )  : $label;
+    $label          = sanitize_text_field( $atts['label'] );
+    $text_collapsed = ! empty( $atts['text_collapsed'] ) ? sanitize_text_field( $atts['text_collapsed'] ) : $label;
+    $text_expanded  = ! empty( $atts['text_expanded'] ) ? sanitize_text_field( $atts['text_expanded'] ) : $label;
 
     return htax_render_filter_options( $configs, array(
         'action'         => $atts['action'],
@@ -251,7 +273,7 @@ function htax_filter_options_shortcode( $atts, $content = '' ) {
         'class'          => $atts['class'],
     ), $filter_state );
 }
-add_shortcode( 'ht_filter_options', 'htax_filter_options_shortcode' );
+add_shortcode( 'htax_filter_options', 'htax_filter_options_shortcode' );
 
 // ===========================================================================
 // Config resolution
@@ -265,11 +287,13 @@ add_shortcode( 'ht_filter_options', 'htax_filter_options_shortcode' );
  * - Assigns default-primary to the first terms filter if none has primary=true.
  * - Fetches author pool for author filters.
  *
- * @param  array      $raw_configs       Collected raw configs from child shortcodes.
- * @param  array      $filter_state      Current filter state (from GET or AJAX).
- * @param  int|null   $archive_exclude_term  Term ID to exclude from pools (archive context) or null.
- * @param  array      $primary_seed_ids  Term IDs to seed into the primary filter (simplified form).
- * @param  string     $post_type         Post type(s) the author filter's pool comes from; empty = every indexed type.
+ * @since 1.0.0
+ *
+ * @param  array    $raw_configs       Collected raw configs from child shortcodes.
+ * @param  array    $filter_state      Current filter state (from GET or AJAX).
+ * @param  int|null $archive_exclude_term  Term ID to exclude from pools (archive context) or null.
+ * @param  array    $primary_seed_ids  Term IDs to seed into the primary filter (simplified form).
+ * @param  string   $post_type         Post type(s) the author filter's pool comes from; empty = every indexed type.
  * @return array      Resolved configs.
  */
 function htax_resolve_filter_configs( array $raw_configs, array $filter_state, $archive_exclude_term = null, array $primary_seed_ids = array(), string $post_type = '' ) {
@@ -347,7 +371,7 @@ function htax_resolve_filter_configs( array $raw_configs, array $filter_state, $
                     'number'                 => 500,
                     'update_term_meta_cache' => false,
                 ) );
-                $pool_ids = is_wp_error( $all_terms ) ? array() : array_map( 'intval', $all_terms );
+                $pool_ids  = is_wp_error( $all_terms ) ? array() : array_map( 'intval', $all_terms );
             }
 
             // Fetch WP_Term objects for the pool
@@ -393,9 +417,9 @@ function htax_resolve_filter_configs( array $raw_configs, array $filter_state, $
             );
 
         } elseif ( 'date_published' === $raw['type'] || 'date_modified' === $raw['type'] ) {
-            $is_modified   = ( 'date_modified' === $raw['type'] );
-            $from_key      = $is_modified ? 'date_modified_from' : 'date_from';
-            $to_key        = $is_modified ? 'date_modified_to'   : 'date_to';
+            $is_modified = ( 'date_modified' === $raw['type'] );
+            $from_key    = $is_modified ? 'date_modified_from' : 'date_from';
+            $to_key      = $is_modified ? 'date_modified_to' : 'date_to';
 
             $configs[] = array(
                 'type'      => $raw['type'],
@@ -404,7 +428,7 @@ function htax_resolve_filter_configs( array $raw_configs, array $filter_state, $
                 'from_key'  => $from_key,
                 'to_key'    => $to_key,
                 'from_val'  => isset( $filter_state[ $from_key ] ) ? $filter_state[ $from_key ] : '',
-                'to_val'    => isset( $filter_state[ $to_key ] )   ? $filter_state[ $to_key ]   : '',
+                'to_val'    => isset( $filter_state[ $to_key ] ) ? $filter_state[ $to_key ] : '',
             );
 
         } elseif ( 'author' === $raw['type'] ) {
@@ -443,49 +467,14 @@ function htax_resolve_filter_configs( array $raw_configs, array $filter_state, $
  * @return int[] Resolved term IDs.
  */
 function htax_resolve_filter_term_ids( array $raw, string $taxonomy, string $include_groups, string $exclude_groups, string $include_terms, string $exclude_terms ): array {
-    $include_ids = array();
-    $exclude_ids = array();
-    $include_specified = false;
-
-    if ( ! empty( $raw[ $include_groups ] ) ) {
-        $include_specified = true;
-        $group_terms       = htax_get_terms_in_groups( htax_parse_term_ids( $raw[ $include_groups ], 'group' ), $taxonomy );
-        if ( ! empty( $group_terms ) ) {
-            $include_ids = array_map( 'intval', array_keys( $group_terms ) );
-        }
-    }
-
-    if ( ! empty( $raw[ $exclude_groups ] ) ) {
-        $excl_group_terms = htax_get_terms_in_groups( htax_parse_term_ids( $raw[ $exclude_groups ], 'group' ), $taxonomy );
-        if ( ! empty( $excl_group_terms ) ) {
-            $exclude_ids = array_merge( $exclude_ids, array_map( 'intval', array_keys( $excl_group_terms ) ) );
-        }
-    }
-
-    if ( ! empty( $include_ids ) && ! empty( $exclude_ids ) ) {
-        $include_ids = array_values( array_diff( $include_ids, $exclude_ids ) );
-    }
-
-    if ( ! empty( $raw[ $include_terms ] ) ) {
-        $include_specified = true;
-        $individual        = array_map( 'intval', htax_parse_term_ids( $raw[ $include_terms ], $taxonomy ) );
-        $include_ids       = array_values( array_unique( array_merge( $include_ids, $individual ) ) );
-    }
-
-    if ( ! empty( $raw[ $exclude_terms ] ) ) {
-        $excl = array_map( 'intval', htax_parse_term_ids( $raw[ $exclude_terms ], $taxonomy ) );
-        $exclude_ids = array_merge( $exclude_ids, $excl );
-    }
-
-    if ( ! empty( $include_ids ) && ! empty( $exclude_ids ) ) {
-        $include_ids = array_values( array_diff( $include_ids, $exclude_ids ) );
-    }
-
-    if ( $include_specified && empty( $include_ids ) ) {
-        return array();
-    }
-
-    return $include_ids;
+    $selection = htax_resolve_term_selection(
+        $taxonomy,
+        (string) ( $raw[ $include_groups ] ?? '' ),
+        (string) ( $raw[ $exclude_groups ] ?? '' ),
+        (string) ( $raw[ $include_terms ] ?? '' ),
+        (string) ( $raw[ $exclude_terms ] ?? '' )
+    );
+    return $selection['include_ids'];
 }
 
 /**
@@ -493,6 +482,9 @@ function htax_resolve_filter_term_ids( array $raw, string $taxonomy, string $inc
  *
  * Returns all users who have at least one published post.
  *
+ * @since 1.0.0
+ *
+ * @param string $post_type Post type.
  * @return array[] Array of { 'id' => int, 'name' => string } objects.
  */
 function htax_get_author_pool( string $post_type = '' ): array {
@@ -529,7 +521,7 @@ function htax_get_author_pool( string $post_type = '' ): array {
     ) );
 
     $authors = array();
-    foreach ($users as $user) {
+    foreach ( $users as $user ) {
         $authors[] = array(
             'id'   => (int) $user->ID,
             'name' => $user->display_name,
@@ -542,6 +534,8 @@ function htax_get_author_pool( string $post_type = '' ): array {
  * Get the term ID to exclude from term filter pools when rendering in an archive context.
  *
  * Returns the current queried term ID, or null if not on a term archive.
+ *
+ * @since 1.0.0
  *
  * @return int|null
  */
@@ -565,6 +559,8 @@ function htax_get_archive_exclude_term() {
  * Used for navigate mode (URL-based filtering).
  * Term match types are always 'any' in navigate mode.
  *
+ * @since 1.0.0
+ *
  * @return array Sanitized filter state.
  */
 function htax_get_filter_state_from_get(): array {
@@ -587,6 +583,8 @@ function htax_get_filter_state_from_get(): array {
  * Format: htax_filter[taxonomy]=5,12  htax_filter[date_from]=2024-01-01  htax_filter[author]=1,2
  * Term filters match 'any' here; htax_get_filter_state_from_get() applies other match modes.
  *
+ * @since 1.0.0
+ *
  * @param  array $raw Raw GET array (already wp_unslash'd).
  * @return array Sanitized state with keys: terms[], term_match[], date_from, date_to,
  *               date_modified_from, date_modified_to, author[].
@@ -600,12 +598,14 @@ function htax_parse_filter_state_navigate( $raw ): array {
  *
  * AJAX format: {"post_tag":{"match":"any","terms":[5,12]},"date_from":"2024-01-01","author":[1]}
  *
+ * @since 1.0.0
+ *
  * @param  string|array $raw Raw filter value from AJAX (JSON string or already-decoded array).
  * @return array             Sanitized filter state.
  */
 function htax_parse_filter_state_ajax( $raw ): array {
     if ( is_string( $raw ) ) {
-        $raw = json_decode( wp_unslash( $raw ), true );
+        $raw = htax_decode_json_request( wp_unslash( $raw ) );
     }
     return is_array( $raw ) ? htax_parse_filter_state_entries( $raw, true ) : htax_empty_filter_state();
 }
@@ -617,14 +617,16 @@ function htax_parse_filter_state_ajax( $raw ): array {
  * differ only in how lists arrive: navigate mode sends comma-separated IDs and matches 'any';
  * AJAX sends arrays, and each taxonomy as {"match":…,"terms":[…]}.
  *
+ * @since 1.0.0
+ *
  * @param  array $raw        Decoded entries.
  * @param  bool  $structured True for the AJAX format.
  * @return array             Sanitized filter state.
  */
 function htax_parse_filter_state_entries( array $raw, bool $structured ): array {
-    $state    = htax_empty_filter_state();
-    $dates    = array( 'date_from', 'date_to', 'date_modified_from', 'date_modified_to' );
-    $id_list  = static function ( $value ) use ( $structured ): array {
+    $state   = htax_empty_filter_state();
+    $dates   = array( 'date_from', 'date_to', 'date_modified_from', 'date_modified_to' );
+    $id_list = static function ( $value ) use ( $structured ): array {
         $ids = $structured ? (array) $value : explode( ',', (string) $value );
         return array_values( array_filter( array_map( 'intval', $ids ) ) );
     };
@@ -663,6 +665,8 @@ function htax_parse_filter_state_entries( array $raw, bool $structured ): array 
  * Returns the date string if it matches YYYY-MM-DD format, empty string otherwise.
  * Used by htax_parse_filter_state_entries().
  *
+ * @since 1.0.0
+ *
  * @param  mixed $value Raw value.
  * @return string       Validated date string or ''.
  */
@@ -673,6 +677,8 @@ function htax_sanitize_filter_date( $value ): string {
 
 /**
  * Return an empty filter state array.
+ *
+ * @since 1.0.0
  *
  * @return array
  */
@@ -690,6 +696,8 @@ function htax_empty_filter_state(): array {
 
 /**
  * Return true if a filter state has any active (non-empty) filters.
+ *
+ * @since 1.0.0
  *
  * @param  array $state Filter state.
  * @return bool
@@ -724,9 +732,11 @@ function htax_filter_state_is_active( array $state ): bool {
  * Empty term selections, empty date ranges, and empty author selections produce
  * no clause (no-op).
  *
- * @param  array  $filter_state  Sanitized filter state from htax_parse_filter_state_*.
- * @param  array  $filter_configs Resolved configs (from htax_resolve_filter_configs).
- *                                Used to look up match types for term filters.
+ * @since 1.0.0
+ *
+ * @param  array $filter_state  Sanitized filter state from htax_parse_filter_state_*.
+ * @param  array $filter_configs Resolved configs (from htax_resolve_filter_configs).
+ *                               Used to look up match types for term filters.
  * @return string SQL clause fragments (may be empty string).
  */
 function htax_build_filter_sql( array $filter_state, array $filter_configs = array() ): string {
@@ -749,22 +759,11 @@ function htax_build_filter_sql( array $filter_state, array $filter_configs = arr
         }
 
         $term_ids = array_map( 'intval', $term_ids );
-        $id_str   = implode( ',', $term_ids );
 
-        // Build relationship_type filter based on enabled features
-        $allowed_rel_types = array( 'direct' );
-        if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-            $allowed_rel_types[] = 'hierarchy';
-        }
-        if ( htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
-            $allowed_rel_types[] = 'container';
-        }
-        if ( htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
-            $allowed_rel_types[] = 'redirect_target';
-        }
-        $rel_types_quoted = implode( "','", array_map( 'esc_sql', $allowed_rel_types ) );
-        $rel_type_clause  = " AND relationship_type IN ('$rel_types_quoted')";
-        $hidden_clause    = ' AND is_hidden = 0';
+        // Posts with the terms, through the paths the taxonomy's relationship features
+        // enable; hidden terms never count (the panel doesn't offer them).
+        $reaching = htax_filter_terms_subquery( $term_ids ) . ' AND fst.is_hidden = 0'
+            . htax_relationship_gate_sql( array( $taxonomy ), 'fst', HTAX_RELATIONSHIP_EXPANSIONS );
 
         // Match type: from configs (AJAX) or from filter state (navigate = always 'any')
         $match = isset( $filter_state['term_match'][ $taxonomy ] )
@@ -772,49 +771,38 @@ function htax_build_filter_sql( array $filter_state, array $filter_configs = arr
             : ( isset( $match_map[ $taxonomy ] ) ? $match_map[ $taxonomy ] : 'any' );
 
         if ( 'all' === $match ) {
-            $clauses[] = $wpdb->prepare(
-                "AND pt.post_id IN (
-                    SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                    WHERE term_id IN ($id_str)$rel_type_clause$hidden_clause
-                    GROUP BY post_id HAVING COUNT(DISTINCT term_id) = %d
-                )",
-                count( $term_ids )
-            );
+            $clauses[] = 'AND pt.post_id IN (' . $reaching
+                . $wpdb->prepare( ' GROUP BY fst.post_id HAVING COUNT(DISTINCT fst.term_id) = %d )', count( $term_ids ) );
         } elseif ( 'none' === $match ) {
-            $clauses[] = "AND pt.post_id NOT IN (
-                    SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                    WHERE term_id IN ($id_str)$rel_type_clause$hidden_clause
-                )";
+            $clauses[] = 'AND pt.post_id NOT IN (' . $reaching . ' )';
         } else {
-            // 'any'
-            $clauses[] = "AND pt.post_id IN (
-                    SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                    WHERE term_id IN ($id_str)$rel_type_clause$hidden_clause
-                )";
+            $clauses[] = 'AND pt.post_id IN (' . $reaching . ' )';
         }
     }
 
     // --- Date published ---
     if ( $filter_state['date_from'] ) {
-        $clauses[] = $wpdb->prepare( "AND pt.post_date_gmt >= %s", $filter_state['date_from'] . ' 00:00:00' );
+        $clauses[] = $wpdb->prepare( 'AND pt.post_date_gmt >= %s', $filter_state['date_from'] . ' 00:00:00' );
     }
     if ( $filter_state['date_to'] ) {
-        $clauses[] = $wpdb->prepare( "AND pt.post_date_gmt <= %s", $filter_state['date_to'] . ' 23:59:59' );
+        $clauses[] = $wpdb->prepare( 'AND pt.post_date_gmt <= %s', $filter_state['date_to'] . ' 23:59:59' );
     }
 
     // --- Date modified ---
     if ( $filter_state['date_modified_from'] ) {
-        $clauses[] = $wpdb->prepare( "AND pt.post_modified_gmt >= %s", $filter_state['date_modified_from'] . ' 00:00:00' );
+        $clauses[] = $wpdb->prepare( 'AND pt.post_modified_gmt >= %s', $filter_state['date_modified_from'] . ' 00:00:00' );
     }
     if ( $filter_state['date_modified_to'] ) {
-        $clauses[] = $wpdb->prepare( "AND pt.post_modified_gmt <= %s", $filter_state['date_modified_to'] . ' 23:59:59' );
+        $clauses[] = $wpdb->prepare( 'AND pt.post_modified_gmt <= %s', $filter_state['date_modified_to'] . ' 23:59:59' );
     }
 
     // --- Author ---
     if ( ! empty( $filter_state['author'] ) ) {
         $author_ids = array_map( 'intval', $filter_state['author'] );
-        $author_str = implode( ',', $author_ids );
-        $clauses[]  = "AND pt.post_author IN ($author_str)";
+        $clauses[]  = $wpdb->prepare(
+            'AND pt.post_author IN (' . implode( ',', array_fill( 0, count( $author_ids ), '%d' ) ) . ')',
+            $author_ids
+        );
     }
 
     return implode( "\n               ", $clauses );
@@ -828,6 +816,8 @@ function htax_build_filter_sql( array $filter_state, array $filter_configs = arr
  * plus a special 'tax_query_additional' key for AND-merged tax_query entries.
  *
  * In navigate mode all term filters use match='any' (IN).
+ *
+ * @since 1.0.0
  *
  * @param  array $filter_state Sanitized filter state.
  * @return array               Modifications to apply.
@@ -844,21 +834,41 @@ function htax_build_archive_filter_mods( array $filter_state ): array {
         if ( ! taxonomy_exists( $taxonomy ) || empty( $term_ids ) ) {
             continue;
         }
-        $match = isset( $filter_state['term_match'][ $taxonomy ] )
+        $taxonomy = sanitize_key( $taxonomy );
+        $match    = isset( $filter_state['term_match'][ $taxonomy ] )
             ? $filter_state['term_match'][ $taxonomy ] : 'any';
-        $operator = 'IN';
-        if ( 'all' === $match ) {
-            $operator = 'AND';
-        } elseif ( 'none' === $match ) {
-            $operator = 'NOT IN';
+
+        // Each term reaches the posts its own archive lists: its HT-included terms too,
+        // as the archive being filtered expands its term (htax_build_expanded_tax_query()).
+        $per_term = array();
+        foreach ( array_map( 'intval', $term_ids ) as $term_id ) {
+            $per_term[] = htax_build_expanded_tax_query( $term_id, $taxonomy ) ?? array(
+                'taxonomy'         => $taxonomy,
+                'field'            => 'term_id',
+                'terms'            => $term_id,
+                'include_children' => is_taxonomy_hierarchical( $taxonomy ),
+            );
         }
 
-        $mods['tax_query_additional'][] = array(
-            'taxonomy' => sanitize_key( $taxonomy ),
-            'field'    => 'term_id',
-            'terms'    => array_map( 'intval', $term_ids ),
-            'operator' => $operator,
-        );
+        if ( 'none' === $match ) {
+            // No group negation in tax_query: exclude every term the selection reaches.
+            $reached = array();
+            foreach ( $per_term as $clause ) {
+                $clauses = isset( $clause['relation'] ) ? array( $clause[0], $clause[1] ) : array( $clause );
+                foreach ( $clauses as $c ) {
+                    $reached = array_merge( $reached, (array) $c['terms'] );
+                }
+            }
+            $mods['tax_query_additional'][] = array(
+                'taxonomy'         => $taxonomy,
+                'field'            => 'term_id',
+                'terms'            => array_values( array_unique( array_map( 'intval', $reached ) ) ),
+                'operator'         => 'NOT IN',
+                'include_children' => is_taxonomy_hierarchical( $taxonomy ),
+            );
+        } else {
+            $mods['tax_query_additional'][] = array_merge( array( 'relation' => 'all' === $match ? 'AND' : 'OR' ), $per_term );
+        }
     }
 
     // Date published
@@ -907,7 +917,9 @@ function htax_build_archive_filter_mods( array $filter_state ): array {
  * Runs after htax_modify_archive_query (priority 10) so it can safely merge
  * with any tax_query already set by the archive expansion.
  *
- * @param WP_Query $query
+ * @since 1.0.0
+ *
+ * @param WP_Query $query Query object.
  */
 function htax_apply_archive_filter( WP_Query $query ) {
     if ( is_admin() || ! $query->is_main_query() ) {
@@ -930,28 +942,24 @@ function htax_apply_archive_filter( WP_Query $query ) {
 
     $mods = htax_build_archive_filter_mods( $filter_state );
 
-    // Merge additional tax_query entries with relation=AND
+    // AND the filter's clauses with the query's own. The existing query is nested whole:
+    // its relation (OR for an archive expanded with included terms) applies inside it.
     if ( ! empty( $mods['tax_query_additional'] ) ) {
         $existing = $query->get( 'tax_query' );
-        if ( ! is_array( $existing ) ) {
-            $existing = array();
-        }
-        $new_tq             = array_merge( $existing, $mods['tax_query_additional'] );
-        $new_tq['relation'] = 'AND';
-        $query->set( 'tax_query', $new_tq );
+        $query->set( 'tax_query', array_merge(
+            array( 'relation' => 'AND' ),
+            is_array( $existing ) && $existing ? array( $existing ) : array(),
+            $mods['tax_query_additional']
+        ) );
     }
 
-    // Merge date_query
     if ( ! empty( $mods['date_query'] ) ) {
         $existing_dq = $query->get( 'date_query' );
-        if ( ! is_array( $existing_dq ) ) {
-            $existing_dq = array();
-        }
-        $merged = array_merge( $existing_dq, $mods['date_query'] );
-        if ( count( $merged ) > 1 ) {
-            $merged['relation'] = 'AND';
-        }
-        $query->set( 'date_query', $merged );
+        $query->set( 'date_query', array_merge(
+            array( 'relation' => 'AND' ),
+            is_array( $existing_dq ) && $existing_dq ? array( $existing_dq ) : array(),
+            $mods['date_query']
+        ) );
     }
 
     // Author filter
@@ -975,6 +983,8 @@ add_action( 'pre_get_posts', 'htax_apply_archive_filter', 11 );
  * Enqueue filter options frontend assets.
  *
  * Safe to call multiple times; skips if already enqueued.
+ *
+ * @since 1.0.0
  */
 function htax_enqueue_filter_assets() {
     if ( ! wp_style_is( 'htax-filter-options', 'enqueued' ) && ! wp_style_is( 'htax-filter-options', 'done' ) ) {
@@ -1010,6 +1020,8 @@ function htax_enqueue_filter_assets() {
  *   'group:N'   — for term filters: option pool = terms from group N
  *
  * The first taxonomy slug in filters is implicitly primary. All term filters use match="any".
+ *
+ * @since 1.0.0
  *
  * @param  string $filters_string        Comma-separated filter keywords.
  * @param  string $filter_options_string Comma-separated positional options aligned to keywords.
@@ -1084,15 +1096,19 @@ function htax_parse_inline_filters( $filters_string, $filter_options_string = ''
 /**
  * Render a filter options panel.
  *
- * @param  array  $configs      Resolved filter configs (from htax_resolve_filter_configs).
- * @param  array  $args {
- *   @type string $action          'navigate' | 'submit' | ''. Default: 'navigate'.
- *   @type string $state           'expanded' | 'collapsed'. Default: 'expanded'.
- *   @type string $text_collapsed  Toggle label when collapsed. Default: 'Filter'.
- *   @type string $text_expanded   Toggle label when expanded. Default: 'Filter'.
- *   @type string $class           Extra CSS classes.
+ * @since 1.0.0
+ *
+ * @param array $configs      Resolved filter configs (from htax_resolve_filter_configs).
+ * @param array $args {
+ *     Panel settings.
+ *
+ *     @type string $action         'navigate' | 'submit' | ''. Default: 'navigate'.
+ *     @type string $state          'expanded' | 'collapsed'. Default: 'expanded'.
+ *     @type string $text_collapsed Toggle label when collapsed. Default: 'Filter'.
+ *     @type string $text_expanded  Toggle label when expanded. Default: 'Filter'.
+ *     @type string $class          Extra CSS classes.
  * }
- * @param  array  $filter_state Current filter state (used to determine if clear button shows).
+ * @param array $filter_state Current filter state (used to determine if clear button shows).
  * @return string HTML output.
  */
 function htax_render_filter_options( array $configs, array $args = array(), array $filter_state = array() ): string {
@@ -1123,8 +1139,8 @@ function htax_render_filter_options( array $configs, array $args = array(), arra
     $out  = '<div class="htax-filter-options htax-filter-state-' . esc_attr( $state ) . $extra . '"';
     $out .= ' data-htax-filter-root';
     $out .= $action ? ' data-htax-filter-action="' . esc_attr( $action ) . '"' : '';
-    $out .= ' data-htax-filter-initial=\'' . wp_json_encode( $js_initial ) . '\'';
-    $out .= ' data-htax-filter-state=\'' . wp_json_encode( $js_current ) . '\'>';
+    $out .= ' data-htax-filter-initial="' . esc_attr( wp_json_encode( $js_initial ) ) . '"';
+    $out .= ' data-htax-filter-state="' . esc_attr( wp_json_encode( $js_current ) ) . '">';
 
     // Header: toggle + clear
     $out .= '<div class="htax-filter-header">';
@@ -1154,6 +1170,8 @@ function htax_render_filter_options( array $configs, array $args = array(), arra
 /**
  * Render a single filter group (one child filter).
  *
+ * @since 1.0.0
+ *
  * @param  array  $cfg    Resolved filter config.
  * @param  string $action Action mode ('navigate' | 'submit' | '').
  * @return string HTML.
@@ -1178,6 +1196,10 @@ function htax_render_filter_group( array $cfg, string $action ): string {
 
 /**
  * Render a term filter group.
+ *
+ * @since 1.0.0
+ * @param array  $cfg    Filter group configuration.
+ * @param string $action Form action URL.
  */
 function htax_render_filter_group_terms( array $cfg, string $action ): string {
     if ( empty( $cfg['pool_terms'] ) ) {
@@ -1200,16 +1222,16 @@ function htax_render_filter_group_terms( array $cfg, string $action ): string {
         $out .= '<div class="htax-filter-pills">';
         foreach ( $cfg['pool_terms'] as $term ) {
             $is_active = in_array( (int) $term->term_id, $current_ids, true );
-            $out .= '<button type="button" class="htax-filter-pill' . ( $is_active ? ' htax-active' : '' ) . '"';
-            $out .= ' data-term-id="' . (int) $term->term_id . '">';
-            $out .= esc_html( $term->name );
-            $out .= '</button>';
+            $out      .= '<button type="button" class="htax-filter-pill' . ( $is_active ? ' htax-active' : '' ) . '"';
+            $out      .= ' data-term-id="' . (int) $term->term_id . '">';
+            $out      .= esc_html( $term->name );
+            $out      .= '</button>';
         }
         $out .= '</div>';
 
         // Hidden input for navigate/submit action
         if ( $action ) {
-            $val = implode( ',', $current_ids );
+            $val  = implode( ',', $current_ids );
             $out .= '<input type="hidden" class="htax-filter-value-input"';
             $out .= ' name="htax_filter[' . $taxonomy . ']"';
             $out .= ' value="' . esc_attr( $val ) . '">';
@@ -1220,14 +1242,14 @@ function htax_render_filter_group_terms( array $cfg, string $action ): string {
         foreach ( $cfg['pool_terms'] as $term ) {
             $is_checked = in_array( (int) $term->term_id, $current_ids, true );
             $input_name = $action ? ' name="htax_filter[' . $taxonomy . '][]"' : '';
-            $out .= '<label class="htax-filter-checklist-item">';
-            $out .= '<input type="checkbox" class="htax-filter-checkbox"';
-            $out .= ' value="' . (int) $term->term_id . '"';
-            $out .= $input_name;
-            $out .= $is_checked ? ' checked' : '';
-            $out .= '>';
-            $out .= '<span class="htax-filter-term-name">' . esc_html( $term->name ) . '</span>';
-            $out .= '</label>';
+            $out       .= '<label class="htax-filter-checklist-item">';
+            $out       .= '<input type="checkbox" class="htax-filter-checkbox"';
+            $out       .= ' value="' . (int) $term->term_id . '"';
+            $out       .= $input_name;
+            $out       .= $is_checked ? ' checked' : '';
+            $out       .= '>';
+            $out       .= '<span class="htax-filter-term-name">' . esc_html( $term->name ) . '</span>';
+            $out       .= '</label>';
         }
         $out .= '</div>';
     }
@@ -1239,12 +1261,16 @@ function htax_render_filter_group_terms( array $cfg, string $action ): string {
 
 /**
  * Render a date filter group.
+ *
+ * @since 1.0.0
+ * @param array  $cfg    Filter group configuration.
+ * @param string $action Form action URL.
  */
 function htax_render_filter_group_date( array $cfg, string $action ): string {
     $from_key = $cfg['from_key'];
-    $to_key      = $cfg['to_key'];
-    $from_val    = esc_attr( $cfg['from_val'] );
-    $to_val      = esc_attr( $cfg['to_val'] );
+    $to_key   = $cfg['to_key'];
+    $from_val = esc_attr( $cfg['from_val'] );
+    $to_val   = esc_attr( $cfg['to_val'] );
 
     $out  = '<div class="htax-filter-group htax-filter-date-group"';
     $out .= ' data-type="' . esc_attr( $cfg['type'] ) . '"';
@@ -1255,22 +1281,22 @@ function htax_render_filter_group_date( array $cfg, string $action ): string {
 
     if ( 'single' === $cfg['date_type'] ) {
         $name_attr = $action ? ' name="htax_filter[' . esc_attr( $from_key ) . ']"' : '';
-        $out .= '<input type="date" class="htax-filter-date-from"' . $name_attr;
-        $out .= ' id="htax-filter-date-' . esc_attr( $from_key ) . '"';
-        $out .= ' aria-label="' . esc_attr( $cfg['label'] ) . '"';
-        $out .= ' value="' . $from_val . '">';
+        $out      .= '<input type="date" class="htax-filter-date-from"' . $name_attr;
+        $out      .= ' id="htax-filter-date-' . esc_attr( $from_key ) . '"';
+        $out      .= ' aria-label="' . esc_attr( $cfg['label'] ) . '"';
+        $out      .= ' value="' . $from_val . '">';
     } else {
         $from_name = $action ? ' name="htax_filter[' . esc_attr( $from_key ) . ']"' : '';
         $to_name   = $action ? ' name="htax_filter[' . esc_attr( $to_key ) . ']"' : '';
-        $out .= '<input type="date" class="htax-filter-date-from"' . $from_name;
-        $out .= ' id="htax-filter-date-from-' . esc_attr( $from_key ) . '"';
-        $out .= ' aria-label="' . esc_attr( sprintf( '%s \u2014 %s', $cfg['label'], __( 'From', 'hypertaxonomy' ) ) ) . '"';
-        $out .= ' value="' . $from_val . '" placeholder="' . esc_attr__( 'From', 'hypertaxonomy' ) . '">';
-        $out .= '<span class="htax-filter-date-sep">' . esc_html__( '–', 'hypertaxonomy' ) . '</span>';
-        $out .= '<input type="date" class="htax-filter-date-to"' . $to_name;
-        $out .= ' id="htax-filter-date-to-' . esc_attr( $to_key ) . '"';
-        $out .= ' aria-label="' . esc_attr( sprintf( '%s \u2014 %s', $cfg['label'], __( 'To', 'hypertaxonomy' ) ) ) . '"';
-        $out .= ' value="' . $to_val . '" placeholder="' . esc_attr__( 'To', 'hypertaxonomy' ) . '">';
+        $out      .= '<input type="date" class="htax-filter-date-from"' . $from_name;
+        $out      .= ' id="htax-filter-date-from-' . esc_attr( $from_key ) . '"';
+        $out      .= ' aria-label="' . esc_attr( sprintf( '%s \u2014 %s', $cfg['label'], __( 'From', 'hypertaxonomy' ) ) ) . '"';
+        $out      .= ' value="' . $from_val . '" placeholder="' . esc_attr__( 'From', 'hypertaxonomy' ) . '">';
+        $out      .= '<span class="htax-filter-date-sep">' . esc_html__( '–', 'hypertaxonomy' ) . '</span>';
+        $out      .= '<input type="date" class="htax-filter-date-to"' . $to_name;
+        $out      .= ' id="htax-filter-date-to-' . esc_attr( $to_key ) . '"';
+        $out      .= ' aria-label="' . esc_attr( sprintf( '%s \u2014 %s', $cfg['label'], __( 'To', 'hypertaxonomy' ) ) ) . '"';
+        $out      .= ' value="' . $to_val . '" placeholder="' . esc_attr__( 'To', 'hypertaxonomy' ) . '">';
     }
 
     $out .= '</div>';
@@ -1281,6 +1307,10 @@ function htax_render_filter_group_date( array $cfg, string $action ): string {
 
 /**
  * Render an author filter group.
+ *
+ * @since 1.0.0
+ * @param array  $cfg    Filter group configuration.
+ * @param string $action Form action URL.
  */
 function htax_render_filter_group_author( array $cfg, string $action ): string {
     if ( empty( $cfg['pool_authors'] ) ) {
@@ -1296,14 +1326,14 @@ function htax_render_filter_group_author( array $cfg, string $action ): string {
     foreach ( $cfg['pool_authors'] as $author ) {
         $is_checked = in_array( (int) $author['id'], $current_authors, true );
         $input_name = $action ? ' name="htax_filter[author][]"' : '';
-        $out .= '<label class="htax-filter-checklist-item">';
-        $out .= '<input type="checkbox" class="htax-filter-checkbox"';
-        $out .= ' value="' . (int) $author['id'] . '"';
-        $out .= $input_name;
-        $out .= $is_checked ? ' checked' : '';
-        $out .= '>';
-        $out .= '<span class="htax-filter-author-name">' . esc_html( $author['name'] ) . '</span>';
-        $out .= '</label>';
+        $out       .= '<label class="htax-filter-checklist-item">';
+        $out       .= '<input type="checkbox" class="htax-filter-checkbox"';
+        $out       .= ' value="' . (int) $author['id'] . '"';
+        $out       .= $input_name;
+        $out       .= $is_checked ? ' checked' : '';
+        $out       .= '>';
+        $out       .= '<span class="htax-filter-author-name">' . esc_html( $author['name'] ) . '</span>';
+        $out       .= '</label>';
     }
 
     $out .= '</div>';
@@ -1315,6 +1345,8 @@ function htax_render_filter_group_author( array $cfg, string $action ): string {
 /**
  * Build the JS state representation from resolved configs.
  *
+ * @since 1.0.0
+ *
  * @param  array $configs  Resolved filter configs.
  * @param  bool  $initial  If true, use initial_ids; if false, use current_ids.
  * @return array           JS-compatible state object.
@@ -1324,7 +1356,7 @@ function htax_filter_state_to_js( array $configs, bool $initial ): array {
 
     foreach ( $configs as $cfg ) {
         if ( 'terms' === $cfg['type'] ) {
-            $ids = $initial ? $cfg['initial_ids'] : $cfg['current_ids'];
+            $ids                       = $initial ? $cfg['initial_ids'] : $cfg['current_ids'];
             $state[ $cfg['taxonomy'] ] = array(
                 'match' => $cfg['match'],
                 'terms' => array_values( array_map( 'intval', (array) $ids ) ),

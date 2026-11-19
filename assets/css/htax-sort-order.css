@@ -73,7 +73,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 6px 3px 4px;
+    padding-block: 3px;
+    padding-inline: 4px 6px;
     background: #f0f0f1;
     border: 1px solid #c3c4c7;
     border-radius: 3px;
@@ -131,7 +132,7 @@
     background: none;
     border: none;
     padding: 0;
-    margin-left: 2px;
+    margin-inline-start: 2px;
     width: 14px;
     height: 14px;
     font-size: 16px;

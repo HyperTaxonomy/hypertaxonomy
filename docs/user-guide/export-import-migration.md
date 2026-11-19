@@ -19,7 +19,7 @@ Back up HyperTaxonomy's data or move it to another site as a JSON file, and migr
 
 ## Import & Export
 
-**[Settings > HyperTaxonomy > Export / Import](plugin-settings.html#export--import-tab)** has four subtabs: **Export**, **Import** (HyperTaxonomy JSON), **Migrate** (Tag Groups import), and **Sync** (how HyperTaxonomy stays in step with Tag Groups afterward).
+**[Settings&nbsp;→ HyperTaxonomy&nbsp;→ Export / Import](plugin-settings.html#export--import-tab)** has four subtabs: **Export**, **Import** (HyperTaxonomy JSON), **Migrate** (Tag Groups import), and **Sync** (how HyperTaxonomy stays in step with Tag Groups afterward).
 
 ### Export
 
@@ -28,6 +28,8 @@ Back up HyperTaxonomy's data or move it to another site as a JSON file, and migr
 3. Click **Download Export File**
 
 The JSON file contains the terms, their [relationships](term-relationships.html), redirects, [group memberships](term-groups.html), and term settings for the selected taxonomies. Terms and posts are identified by slug for cross-site compatibility.
+
+Relationships are exported as they are stored, not as they apply: "A includes group X" is one relationship, not one per member of X. A relationship is exported when either of its terms is in a selected taxonomy, so leaving out **Term Groups** still exports the selected terms' group memberships and group inclusions. The groups themselves (names, hierarchy) are exported only when **Term Groups** is selected.
 
 ### Import
 
@@ -43,7 +45,8 @@ The JSON file contains the terms, their [relationships](term-relationships.html)
 **What depends on the destination site:**
 
 - **Sticky posts** are matched by post slug. A post with the same slug must already exist there; otherwise that pin is skipped. Import your posts first.
-- **Term icons** aren't copied. The file only records each icon's URL, and the import links the term to a media library image with the same filename, so IDs don't need to match and the image's address on the old site doesn't matter. To keep icons on another site, get the images into its media library first, for example with the WordPress exporter and importer, and keep their filenames. A file renamed on the way in, such as `php-1.png`, won't match. If there's no match, the term is imported without its icon, with no warning. If a different image on that site has the same filename, the term is linked to that image instead. Check the icons after importing.
+- **Term icons** aren't copied. The file only records each icon's URL, and the import links the term to a media library image with the same filename, so IDs don't need to match and the image's address on the old site doesn't matter. To keep icons on another site, get the images into its media library first, for example with the WordPress exporter and importer, and keep their filenames. A file renamed on the way in, such as `php-1.png`, won't match. The image must also pass the checks the term edit screen makes: it must be an image, and at least the icon size configured for the taxonomy on this site (any size for SVG). HyperTaxonomy then generates the icon sizes for that taxonomy, cropped from the centre if the image is larger. If there's no match, or the image fails a check, the term is imported without its icon, and the import results list it under **Warnings**. If a different image on that site has the same filename, the term is linked to that image instead. Check the icons after importing.
+- **Relationships to terms outside the file**, such as a group when **Term Groups** wasn't exported, are linked to the term with the same slug and taxonomy on this site. If there is none, the relationship is skipped and the import results list it under **Warnings**. Import never removes anything: existing terms, relationships and group memberships are kept, and those from the file are added.
 - **Term-to-post assignments** are also matched by post slug.
 
 ---
@@ -68,13 +71,13 @@ The importer copies Tag Groups data into HyperTaxonomy's [Term Groups](term-grou
 
 Enable Group Assignment for each taxonomy you want to import:
 
-1. **Settings > HyperTaxonomy > Features**
+1. **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features**
 2. Enable **Group Assignment** for each taxonomy whose group assignments you want imported (not limited to Tags and Categories)
 3. Save settings
 
 ### Import Steps
 
-1. **Settings > HyperTaxonomy > Export / Import > Migrate**
+1. **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Export / Import&nbsp;→ Migrate**
 2. Review the summary (groups and term counts found, and — on a re-run — how many are new since your last import)
 3. Click **Migrate Tag Groups Now**
 4. Watch real-time progress
@@ -133,7 +136,7 @@ It also lists groups that were matched to an existing HyperTaxonomy group by nam
 The `term_groups` option is empty or missing. Verify Tag Groups plugin was used and groups were created. Check that `term_groups` and `term_group_labels` exist in `wp_options`.
 
 **Terms skipped, or a taxonomy's assignments missing**
-Terms in a taxonomy with Group Assignment off are counted as skipped, with no separate message. Enable Group Assignment for the taxonomy in **Settings > HyperTaxonomy > Features**, save, then re-run the migration.
+Terms in a taxonomy with Group Assignment off are counted as skipped, with no separate message. Enable Group Assignment for the taxonomy in **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features**, save, then re-run the migration.
 
 **Import times out**
 The migration runs in small batches, so a single large site rarely hits a limit. If a batch does time out, increase PHP `max_execution_time` in php.ini and run the migration again; it picks up where the data stands.
@@ -149,9 +152,9 @@ Tag Groups Pro allows the same label under different parent groups, but each Hyp
 ### After Import
 
 **Verify:**
-1. **Terms > Term Groups** — check all expected groups are present
+1. **Terms&nbsp;→ Term Groups** — check all expected groups are present
 2. Click into groups to verify term assignments
-3. Test frontend with `[ht_term_groups]` shortcode
+3. Test frontend with `[htax_term_groups]` shortcode
 
 **Update templates** if your theme used Tag Groups functions. These class names are unchanged under the PublishPress Tag Groups rebrand, so the "old" code below still runs — but once you've migrated, replace it with HyperTaxonomy's equivalents rather than keeping Tag Groups active just for template calls:
 
@@ -179,4 +182,5 @@ Tag Groups data in `wp_options` and `wp_termmeta` is never touched and can coexi
 
 - Group Assignment must be enabled per taxonomy before importing
 - Group display order/position is not imported — HyperTaxonomy's Term Groups don't currently have an equivalent custom-order concept to import it into
+- Tag icons and tag images (Tag Groups 3.0.2 and later) are not imported. Tag Groups' icons are Font Awesome icons, while HyperTaxonomy's [term icons](per-term-settings.html#term-icons) are images from the media library, so set icons in HyperTaxonomy after the import
 - Tag Groups Free allows only one group per term; a term's group memberships on a Free install reflect that same limit after import, which is a faithful mirror of what Free itself stores, not an import restriction

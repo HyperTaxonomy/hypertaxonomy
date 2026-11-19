@@ -45,7 +45,7 @@ $all_taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
                    name="htax_export_taxonomies[]"
                    value="<?php echo esc_attr( $tax_slug ); ?>"
                    class="htax-export-taxonomy"
-                   <?php checked( in_array( $tax_slug, array( 'post_tag', 'category', 'group' ), true ) ); ?> />
+                   <?php checked( in_array( $tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ); ?> />
             <?php echo esc_html( $tax_obj->labels->name ); ?>
             <span style="color: #666; font-size: 12px;">(<?php echo esc_html( $tax_slug ); ?>)</span>
         </label>
@@ -67,73 +67,13 @@ $all_taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
 </button>
 <span id="htax-export-message" style="margin-left: 10px;"></span>
 
-<script>
-jQuery(document).ready(function($) {
-    $('#htax-export-button').on('click', function() {
-        var $button = $(this);
-        var $message = $('#htax-export-message');
-
-        // Get selected taxonomies
-        var taxonomies = [];
-        $('.htax-export-taxonomy:checked').each(function() {
-            taxonomies.push($(this).val());
-        });
-
-        if (taxonomies.length === 0) {
-            $message.html('<span style="color: #d63638;"><?php esc_html_e( 'Please select at least one taxonomy', 'hypertaxonomy' ); ?></span>');
-            return;
-        }
-
-        var includeTermPosts = $('#htax-export-term-posts').is(':checked');
-
-        $button.prop('disabled', true).text('<?php esc_html_e( 'Generating...', 'hypertaxonomy' ); ?>');
-        $message.html('<span style="color: #666;"><?php esc_html_e( 'Generating export file...', 'hypertaxonomy' ); ?></span>');
-
-        // Create form and submit to trigger download
-        var $form = $('<form>', {
-            method: 'POST',
-            action: ajaxurl
-        });
-
-        $form.append($('<input>', {
-            type: 'hidden',
-            name: 'action',
-            value: 'htax_export'
-        }));
-
-        $form.append($('<input>', {
-            type: 'hidden',
-            name: 'nonce',
-            value: '<?php echo esc_js( wp_create_nonce( 'htax_export' ) ); ?>'
-        }));
-
-        $form.append($('<input>', {
-            type: 'hidden',
-            name: 'taxonomies',
-            value: JSON.stringify(taxonomies)
-        }));
-
-        $form.append($('<input>', {
-            type: 'hidden',
-            name: 'include_term_posts',
-            value: includeTermPosts ? '1' : '0'
-        }));
-
-        // Use iframe to trigger download without page navigation
-        var iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
-
-        iframe.contentDocument.body.appendChild($form[0]);
-        $form.submit();
-
-        setTimeout(function() {
-            $button.prop('disabled', false).text('<?php esc_html_e( 'Download Export File', 'hypertaxonomy' ); ?>');
-            $message.html('<span style="color: #46b450;">✓ <?php esc_html_e( 'Export file downloaded', 'hypertaxonomy' ); ?></span>');
-            setTimeout(function() {
-                $message.empty();
-            }, 3000);
-        }, 1000);
-    });
-});
-</script>
+<?php
+htax_enqueue_page_script( 'export', 'htaxExport', array(
+    'pleaseSelectAtLeastOne' => esc_html__( 'Please select at least one taxonomy', 'hypertaxonomy' ),
+    'generating' => esc_html__( 'Generating...', 'hypertaxonomy' ),
+    'generatingExportFile' => esc_html__( 'Generating export file...', 'hypertaxonomy' ),
+    'nonce' => wp_create_nonce( 'htax_export' ),
+    'downloadExportFile' => esc_html__( 'Download Export File', 'hypertaxonomy' ),
+    'exportFileDownloaded' => esc_html__( 'Export file downloaded', 'hypertaxonomy' ),
+) );
+?>

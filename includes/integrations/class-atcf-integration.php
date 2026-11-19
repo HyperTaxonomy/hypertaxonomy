@@ -2,7 +2,7 @@
 /**
  * As the Crow Flies integration.
  *
- * Detected via function_exists('atcf_get_term_ids_within_radius').
+ * Detected via class_exists( 'ATCF_Distance' ).
  *
  * Provides the HT-side features that consume ATCF location data:
  *  - Search widget distance filter field type and field resolution
@@ -22,6 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class HyperTaxonomy_ATCF_Integration {
 
+    /**
+     * Register the integration's shortcode and field type, and its As the Crow Flies hooks
+     * when that plugin is active.
+     *
+     * @since 1.0.0
+     */
     public static function init(): void {
         // Always register the shortcode so it renders a notice when ATCF is
         // not active rather than outputting raw shortcode text.
@@ -33,7 +39,7 @@ class HyperTaxonomy_ATCF_Integration {
         // fields produce no terms and are silently skipped by get_posts_by_custom_sql().
         add_filter( 'htax_allowed_field_types', array( __CLASS__, 'add_distance_field_type' ), 10, 1 );
 
-        if ( ! function_exists( 'atcf_get_term_ids_within_radius' ) ) {
+        if ( ! class_exists( 'ATCF_Distance' ) ) {
             return;
         }
 
@@ -53,7 +59,7 @@ class HyperTaxonomy_ATCF_Integration {
         // contribute a normalized-address URI per term so peer/FOAF terms with
         // different slugs match by shared physical location. Harmless when
         // TermConnect is not active (the filter never fires; the action self-guards).
-        add_filter( 'tc_index_extra_uris', array( __CLASS__, 'add_location_uris' ), 10, 2 );
+        add_filter( 'tconn_index_extra_uris', array( __CLASS__, 'add_location_uris' ), 10, 2 );
         add_action( 'atcf_term_location_changed', array( __CLASS__, 'refresh_tc_uri_index' ) );
 
         // Re-fire under HyperTaxonomy's namespace, so that plugins using
@@ -86,9 +92,11 @@ class HyperTaxonomy_ATCF_Integration {
      * Contribute normalized-address URIs for a term to TermConnect's URI index.
      *
      * ATCF defines the normalized address identity (country + postal code +
-     * normalized address line) via ATCF_Locations::get_normalized_addresses();
-     * we encode each as a stable urn so two sites describing the same address
-     * produce the same URI and their terms match regardless of slug.
+     * normalized address line + normalized second line, such as a suite) via
+     * ATCF_Locations::get_normalized_addresses(); we encode each as a stable urn so
+     * two sites describing the same address produce the same URI and their terms
+     * match regardless of slug. The second line is appended only when there is one,
+     * so an address without a suite keeps the same URI as before.
      *
      * @since 1.0.0
      * @param string[] $uris    Accumulated URIs.
@@ -103,14 +111,18 @@ class HyperTaxonomy_ATCF_Integration {
         if ( ! $term || is_wp_error( $term ) ) {
             return $uris;
         }
-        if ( ! class_exists( 'ATCF_Admin' ) || ! ATCF_Admin::is_taxonomy_enabled( $term->taxonomy ) ) {
+        if ( ! class_exists( 'ATCF_Options' ) || ! ATCF_Options::is_taxonomy_enabled( $term->taxonomy ) ) {
             return $uris;
         }
         foreach ( ATCF_Locations::get_normalized_addresses( $term_id ) as $addr ) {
-            $uris[] = 'urn:atcf:place:'
+            $uri = 'urn:atcf:place:'
                 . rawurlencode( $addr['country'] ) . ':'
                 . rawurlencode( $addr['postal_code'] ) . ':'
                 . rawurlencode( $addr['address'] );
+            if ( '' !== ( $addr['address2'] ?? '' ) ) {
+                $uri .= ':' . rawurlencode( $addr['address2'] );
+            }
+            $uris[] = $uri;
         }
         return $uris;
     }
@@ -123,8 +135,8 @@ class HyperTaxonomy_ATCF_Integration {
      * @param int $term_id Term ID.
      */
     public static function refresh_tc_uri_index( $term_id ): void {
-        if ( function_exists( 'tc_rebuild_uri_index' ) ) {
-            tc_rebuild_uri_index( (int) $term_id );
+        if ( function_exists( 'tconn_rebuild_uri_index' ) ) {
+            tconn_rebuild_uri_index( (int) $term_id );
         }
     }
 
@@ -133,10 +145,12 @@ class HyperTaxonomy_ATCF_Integration {
     // --------------------------------------------------------------------------
 
     /**
-     * Register [ht_distance_field] shortcode for use in search widget forms.
+     * Register [htax_distance_field] shortcode for use in search widget forms.
+     *
+     * @since 1.0.0
      */
     public static function register_distance_shortcode(): void {
-        add_shortcode( 'ht_distance_field', array( __CLASS__, 'render_distance_shortcode' ) );
+        add_shortcode( 'htax_distance_field', array( __CLASS__, 'render_distance_shortcode' ) );
     }
 
     /**
@@ -153,11 +167,13 @@ class HyperTaxonomy_ATCF_Integration {
      * - expand        'all' (default) = use all types enabled by taxonomy feature flags;
      *                 'none' = direct matches only; or comma-separated: container, hierarchy, redirect.
      *
+     * @since 1.0.0
+     *
      * @param array $atts Shortcode attributes.
      * @return string HTML.
      */
     public static function render_distance_shortcode( array $atts ): string {
-        if ( ! function_exists( 'atcf_get_term_ids_within_radius' ) ) {
+        if ( ! class_exists( 'ATCF_Distance' ) ) {
             if ( current_user_can( 'activate_plugins' ) ) {
                 return '<div class="notice notice-warning inline"><p>'
                     . esc_html__( 'The distance filter field requires the As the Crow Flies plugin to be active.', 'hypertaxonomy' )
@@ -183,7 +199,7 @@ class HyperTaxonomy_ATCF_Integration {
             'include_descendant_options' => '', // root term ID or slug
             'exclude_descendant_options' => '',
             'expand'                     => 'all', // 'all' = taxonomy feature defaults; 'none' = direct only; or comma-list
-        ), $atts, 'ht_distance_field' );
+        ), $atts, 'htax_distance_field' );
 
         // Normalize: filterby is an alias for taxonomy.
         if ( '' === $a['taxonomy'] && '' !== $a['filterby'] ) {
@@ -195,9 +211,9 @@ class HyperTaxonomy_ATCF_Integration {
             $radius_options = array( 5, 10, 25, 50 );
         }
 
-        $input_types    = array_map( 'trim', explode( ',', $a['input'] ) );
-        $show_zip       = in_array( 'zip', $input_types, true );
-        $show_geo       = in_array( 'geolocation', $input_types, true );
+        $input_types = array_map( 'trim', explode( ',', $a['input'] ) );
+        $show_zip    = in_array( 'zip', $input_types, true );
+        $show_geo    = in_array( 'geolocation', $input_types, true );
 
         // Ensure ATCF's frontend CSS (which styles .atcf-postal-wrap, .atcf-geo-btn, etc.) is loaded.
         wp_enqueue_style( 'atcf-frontend' );
@@ -211,13 +227,34 @@ class HyperTaxonomy_ATCF_Integration {
              data-unit="<?php echo esc_attr( $a['unit'] ); ?>"
              data-country="<?php echo esc_attr( strtoupper( $a['country'] ) ); ?>"
              data-no-location="<?php echo esc_attr( $a['no_location'] ); ?>"
-             <?php if ( $a['include_term_options'] ) : ?>data-include-term-options="<?php echo esc_attr( $a['include_term_options'] ); ?>"<?php endif; ?>
-             <?php if ( $a['exclude_term_options'] ) : ?>data-exclude-term-options="<?php echo esc_attr( $a['exclude_term_options'] ); ?>"<?php endif; ?>
-             <?php if ( $a['include_group_options'] ) : ?>data-include-group-options="<?php echo esc_attr( $a['include_group_options'] ); ?>"<?php endif; ?>
-             <?php if ( $a['exclude_group_options'] ) : ?>data-exclude-group-options="<?php echo esc_attr( $a['exclude_group_options'] ); ?>"<?php endif; ?>
-             <?php if ( $a['include_descendant_options'] ) : ?>data-include-descendant-options="<?php echo esc_attr( $a['include_descendant_options'] ); ?>"<?php endif; ?>
-             <?php if ( $a['exclude_descendant_options'] ) : ?>data-exclude-descendant-options="<?php echo esc_attr( $a['exclude_descendant_options'] ); ?>"<?php endif; ?>
-             <?php if ( 'all' !== $a['expand'] ) : ?>data-expand-types="<?php echo esc_attr( $a['expand'] ); ?>"<?php endif; ?>>
+             <?php
+                if ( $a['include_term_options'] ) :
+                    ?>
+                    data-include-term-options="<?php echo esc_attr( $a['include_term_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( $a['exclude_term_options'] ) :
+                    ?>
+                    data-exclude-term-options="<?php echo esc_attr( $a['exclude_term_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( $a['include_group_options'] ) :
+                    ?>
+                    data-include-group-options="<?php echo esc_attr( $a['include_group_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( $a['exclude_group_options'] ) :
+                    ?>
+                    data-exclude-group-options="<?php echo esc_attr( $a['exclude_group_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( $a['include_descendant_options'] ) :
+                    ?>
+                    data-include-descendant-options="<?php echo esc_attr( $a['include_descendant_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( $a['exclude_descendant_options'] ) :
+                    ?>
+                    data-exclude-descendant-options="<?php echo esc_attr( $a['exclude_descendant_options'] ); ?>"<?php endif; ?>
+             <?php
+                if ( 'all' !== $a['expand'] ) :
+                    ?>
+                    data-expand-types="<?php echo esc_attr( $a['expand'] ); ?>"<?php endif; ?>>
 
             <div class="atcf-finder-controls">
                 <span class="htax-distance-label"><?php esc_html_e( 'Within', 'hypertaxonomy' ); ?></span>
@@ -271,7 +308,8 @@ class HyperTaxonomy_ATCF_Integration {
             </div>
 
             <!-- Option pool parameters — passed through to server-side resolution -->
-            <?php foreach ( array(
+            <?php
+            foreach ( array(
                 'taxonomy',
                 'unit',
                 'country',
@@ -282,7 +320,8 @@ class HyperTaxonomy_ATCF_Integration {
                 'exclude_group_options',
                 'include_descendant_options',
                 'exclude_descendant_options',
-            ) as $pool_key ) : ?>
+            ) as $pool_key ) :
+                ?>
                 <?php if ( '' !== $a[ $pool_key ] ) : ?>
                     <input type="hidden"
                            name="<?php echo esc_attr( $a['name'] ); ?>[<?php echo esc_attr( $pool_key ); ?>]"
@@ -304,6 +343,8 @@ class HyperTaxonomy_ATCF_Integration {
     /**
      * Add 'distance' to the search widget's allowed field types.
      *
+     * @since 1.0.0
+     *
      * @param string[] $types Allowed field type slugs.
      * @return string[]
      */
@@ -316,12 +357,14 @@ class HyperTaxonomy_ATCF_Integration {
      * Resolve distance fields before get_posts_by_custom_sql runs.
      *
      * Detects any field with type='distance' in the $fields array,
-     * calls atcf_get_term_ids_within_radius(), and replaces the distance
+     * calls ATCF_Distance::get_term_ids_within_radius(), and replaces the distance
      * field with a hidden field containing the resolved term IDs.
      * If no terms are found, injects post__in=0 to return empty results.
      *
      * Field groups nest, so distance fields are resolved at every level: a distance
-     * field inside [ht_field_group] filters within that group's AND/OR logic.
+     * field inside [htax_field_group] filters within that group's AND/OR logic.
+     *
+     * @since 1.0.0
      *
      * @param array $query Search query spec {relation, fields, groups}.
      * @return array Modified query spec.
@@ -342,6 +385,8 @@ class HyperTaxonomy_ATCF_Integration {
 
     /**
      * Resolve the distance fields directly in one group (or the form's top level).
+     *
+     * @since 1.0.0
      *
      * @param array $query Group spec {relation, fields, groups}.
      * @return array Modified group spec.
@@ -392,7 +437,7 @@ class HyperTaxonomy_ATCF_Integration {
                 );
             } elseif ( '' !== $postal_code ) {
                 // Fall back to the original postal-code path.
-                $term_ids = atcf_get_term_ids_within_radius( $postal_code, $radius, $unit, $taxonomy, $country );
+                $term_ids = ATCF_Distance::get_term_ids_within_radius( $postal_code, $radius, $unit, $taxonomy, $country );
             }
 
             // Apply option pool restrictions.
@@ -455,12 +500,14 @@ class HyperTaxonomy_ATCF_Integration {
      * Returns null when no pool restrictions are configured (all terms allowed).
      * Returns an array (possibly empty) when at least one restriction is set.
      *
+     * @since 1.0.0
+     *
      * @param array  $field    Field data including option pool attributes.
      * @param string $taxonomy Taxonomy slug for slug-to-ID resolution.
      * @return int[]|null
      */
     private static function resolve_option_pool_ids( array $field, string $taxonomy ): ?array {
-        $allowed  = null;
+        $allowed = null;
 
         // include_term_options: comma-separated IDs or slugs.
         if ( ! empty( $field['include_term_options'] ) ) {
@@ -509,7 +556,7 @@ class HyperTaxonomy_ATCF_Integration {
                 $descendants = get_term_children( $root_id, $taxonomy );
                 if ( ! is_wp_error( $descendants ) ) {
                     $descendants[] = $root_id;
-                    $allowed = null !== $allowed
+                    $allowed       = null !== $allowed
                         ? array_values( array_intersect( $allowed, $descendants ) )
                         : $descendants;
                 }
@@ -568,7 +615,7 @@ class HyperTaxonomy_ATCF_Integration {
                 $descendants = get_term_children( $root_id, $taxonomy );
                 if ( ! is_wp_error( $descendants ) ) {
                     $descendants[] = $root_id;
-                    $allowed = array_values( array_diff( $allowed, $descendants ) );
+                    $allowed       = array_values( array_diff( $allowed, $descendants ) );
                 }
             }
         }
@@ -652,12 +699,17 @@ class HyperTaxonomy_ATCF_Integration {
             return $sql;
         }
         global $wpdb;
-        $cases = '';
+        $case_values = array();
         foreach ( $scores as $tt_id => $score ) {
-            $cases .= ' WHEN ' . (int) $tt_id . ' THEN ' . sprintf( '%.6F', $score );
+            $case_values[] = (int) $tt_id;
+            $case_values[] = (float) $score;
         }
-        return "COALESCE( ( SELECT MAX( CASE tr.term_taxonomy_id{$cases} END ) FROM {$wpdb->term_relationships} tr
-                WHERE tr.object_id = {$post_column} AND tr.term_taxonomy_id IN (" . implode( ',', array_keys( $scores ) ) . ') ), 0 )';
+        $tt_ids = array_map( 'intval', array_keys( $scores ) );
+        return $wpdb->prepare(
+            'COALESCE( ( SELECT MAX( CASE tr.term_taxonomy_id ' . implode( ' ', array_fill( 0, count( $scores ), 'WHEN %d THEN %f' ) ) . " END ) FROM {$wpdb->term_relationships} tr
+                WHERE tr.object_id = {$post_column} AND tr.term_taxonomy_id IN (" . implode( ',', array_fill( 0, count( $tt_ids ), '%d' ) ) . ') ), 0 )',
+            array_merge( $case_values, $tt_ids )
+        );
     }
 
     /**
@@ -672,7 +724,7 @@ class HyperTaxonomy_ATCF_Integration {
      */
     private static function resolve_proximity( array $proximity ): array {
         static $memo = array();
-        $key = md5( serialize( $proximity ) . '|' . (int) htax_can_see_hidden_terms() );
+        $key         = md5( serialize( $proximity ) . '|' . (int) htax_can_see_hidden_terms() );
         if ( isset( $memo[ $key ] ) ) {
             return $memo[ $key ];
         }
@@ -711,8 +763,8 @@ class HyperTaxonomy_ATCF_Integration {
      * The term IDs are first resolved to term_taxonomy_ids, so the condition is a
      * correlated EXISTS over term_relationships' (object_id, term_taxonomy_id) primary key:
      * each candidate post is checked with an index lookup, and an ORDER BY / LIMIT query can
-     * stop as soon as it has its page. IDs are interpolated as integers, so the fragment
-     * contains no placeholders and can be embedded in SQL that is prepared later.
+     * stop as soon as it has its page. The fragment is prepared, so it can be embedded in
+     * a larger query.
      *
      * @since 1.0.0
      * @param string   $post_column SQL expression for the post ID column.
@@ -726,8 +778,12 @@ class HyperTaxonomy_ATCF_Integration {
         if ( empty( $tt_ids ) ) {
             return '(1 = 0)';
         }
-        return "EXISTS (SELECT 1 FROM {$wpdb->term_relationships} tr
-                WHERE tr.object_id = {$post_column} AND tr.term_taxonomy_id IN (" . implode( ',', $tt_ids ) . '))';
+        $tt_ids = array_map( 'intval', $tt_ids );
+        return $wpdb->prepare(
+            "EXISTS (SELECT 1 FROM {$wpdb->term_relationships} tr
+                WHERE tr.object_id = {$post_column} AND tr.term_taxonomy_id IN (" . implode( ',', array_fill( 0, count( $tt_ids ), '%d' ) ) . '))',
+            $tt_ids
+        );
     }
 
     /**
@@ -757,6 +813,8 @@ class HyperTaxonomy_ATCF_Integration {
      *
      * Returns an empty array when the reference cannot be determined (clause is skipped).
      *
+     * @since 1.0.0
+     *
      * @param array $clause Parsed proximity clause from htax_parse_search_query().
      * @return array<int, array{float, float}> List of [lat, lng] pairs.
      */
@@ -775,14 +833,14 @@ class HyperTaxonomy_ATCF_Integration {
         if ( 'postal_code' === $clause['location_type'] ) {
             $raw     = $clause['postal_code'] ?? '';
             $country = strtoupper( $clause['country'] ?? 'US' );
-            $format  = function_exists( 'atcf_get_postal_code_format' )
-                ? atcf_get_postal_code_format( $country )
+            $format  = is_callable( array( 'ATCF_Distance', 'postal_code_format' ) )
+                ? ATCF_Distance::postal_code_format( $country )
                 : '/^\d{5}(-\d{4})?$/'; // US fallback
 
             // Uppercase the value and check against the country's postal format.
             // If it matches, look up the centroid. If not, treat as a term slug.
             if ( null !== $format && preg_match( $format, strtoupper( $raw ) ) ) {
-                $centroid = atcf_get_postal_centroid( strtoupper( $raw ), $country );
+                $centroid = ATCF_Distance::get_centroid( strtoupper( $raw ), $country );
                 if ( $centroid ) {
                     return array( array( $centroid['lat'], $centroid['lng'] ) );
                 }
@@ -790,58 +848,45 @@ class HyperTaxonomy_ATCF_Integration {
             }
 
             // No format defined or value doesn't match → treat as term slug.
-            $slug   = strtolower( $raw );
             $points = array();
-            $hidden_ids = htax_get_all_hidden_term_ids();
             foreach ( self::get_eligible_taxonomies() as $tax ) {
-                $term = get_term_by( 'slug', $slug, $tax );
-                if ( ! $term || is_wp_error( $term ) ) {
-                    continue;
-                }
-                $inclusion_ids = htax_get_included_term_ids( $term );
-                $locs = ATCF_Locations::get_aggregated(
-                    $term->term_id,
-                    $tax,
-                    $hidden_ids,
-                    $inclusion_ids
-                );
-                foreach ( $locs as $loc ) {
-                    [ $lat, $lng ] = self::resolve_location_coords( $loc );
-                    if ( null !== $lat ) {
-                        $points[] = array( $lat, $lng );
-                    }
-                }
+                $points = array_merge( $points, self::term_reference_points( strtolower( $raw ), $tax ) );
             }
             return $points;
         }
 
-        // 'term' location type: find the term's ATCF locations, aggregating
-        // all WP descendants, HT inclusions, and excluding HT hidden terms.
-        $taxonomy  = $clause['taxonomy'] ?? '';
-        $term_slug = $clause['term_slug'] ?? '';
-        if ( '' === $taxonomy || '' === $term_slug ) {
+        // 'term' location type: only the location-enabled public taxonomies, as for a bare slug.
+        $taxonomy = (string) ( $clause['taxonomy'] ?? '' );
+        if ( ! in_array( $taxonomy, self::get_eligible_taxonomies(), true ) ) {
             return array();
         }
+        return self::term_reference_points( (string) ( $clause['term_slug'] ?? '' ), $taxonomy );
+    }
 
-        $term = get_term_by( 'slug', $term_slug, $taxonomy );
-        if ( ! $term || is_wp_error( $term ) ) {
+    /**
+     * The [lat, lng] reference points of a term named in a near: clause: the ATCF locations
+     * of the term, its WP descendants and its HT inclusions. Hidden terms count only for
+     * viewers who can see hidden terms, as in resolve_proximity().
+     *
+     * @since 1.0.0
+     * @param string $slug     Term slug.
+     * @param string $taxonomy Taxonomy slug.
+     * @return array<int, array{float, float}> List of [lat, lng] pairs; empty when the term
+     *         doesn't exist or has no locations.
+     */
+    private static function term_reference_points( string $slug, string $taxonomy ): array {
+        $term = '' !== $slug ? get_term_by( 'slug', $slug, $taxonomy ) : false;
+        if ( ! $term instanceof WP_Term ) {
             return array();
         }
-
-        $hidden_ids      = htax_get_all_hidden_term_ids();
-        $inclusion_ids   = htax_get_included_term_ids( $term );
-
+        $hidden    = htax_can_see_hidden_terms() ? array() : htax_get_all_hidden_term_ids();
         $locations = ATCF_Locations::get_aggregated(
             $term->term_id,
             $taxonomy,
-            $hidden_ids,
-            $inclusion_ids
+            $hidden,
+            array_diff( htax_get_included_term_ids( $term ), $hidden )
         );
-        if ( empty( $locations ) ) {
-            return array();
-        }
-
-        $points = array();
+        $points    = array();
         foreach ( $locations as $loc ) {
             [ $lat, $lng ] = self::resolve_location_coords( $loc );
             if ( null !== $lat ) {
@@ -857,6 +902,8 @@ class HyperTaxonomy_ATCF_Integration {
      * Returns [lat, lng] on success, [null, null] when coordinates cannot be
      * determined (no explicit coords and no matching centroid).
      *
+     * @since 1.0.0
+     *
      * @param object $loc Location row from ATCF_Locations.
      * @return array{float|null, float|null}
      */
@@ -865,7 +912,7 @@ class HyperTaxonomy_ATCF_Integration {
         $lng = isset( $loc->lng ) ? (float) $loc->lng : null;
 
         if ( ( null === $lat || null === $lng ) && ! empty( $loc->postal_code ) && ! empty( $loc->country ) ) {
-            $centroid = atcf_get_postal_centroid( $loc->postal_code, $loc->country );
+            $centroid = ATCF_Distance::get_centroid( $loc->postal_code, $loc->country );
             if ( $centroid ) {
                 $lat = $centroid['lat'];
                 $lng = $centroid['lng'];
@@ -881,12 +928,18 @@ class HyperTaxonomy_ATCF_Integration {
      * (_atcf_lat / _atcf_lng — the PowerSearch script asks the browser for them when a query uses near:me;
      * a distance field sends them for "Find nearby"), CDN location headers, IP geolocation, then the site's fallback location.
      *
+     * @since 1.0.0
+     *
      * @return array{lat: float, lng: float, source: string}|null source is 'browser', 'cdn',
      *         'ip' or 'fallback'; null when no location is available.
      */
     public static function get_user_location(): ?array {
         $loc = function_exists( 'atcf_get_visitor_location' ) ? atcf_get_visitor_location() : null;
-        return $loc ? array( 'lat' => (float) $loc['lat'], 'lng' => (float) $loc['lng'], 'source' => (string) $loc['source'] ) : null;
+        return $loc ? array(
+            'lat' => (float) $loc['lat'],
+            'lng' => (float) $loc['lng'],
+            'source' => (string) $loc['source'],
+        ) : null;
     }
 
     /**
@@ -895,6 +948,8 @@ class HyperTaxonomy_ATCF_Integration {
      *
      * Empty when As the Crow Flies isn't loaded. Memoized per request.
      *
+     * @since 1.0.0
+     *
      * @return string[]
      */
     private static function get_eligible_taxonomies(): array {
@@ -902,13 +957,13 @@ class HyperTaxonomy_ATCF_Integration {
         if ( null !== $cache ) {
             return $cache;
         }
-        if ( ! class_exists( 'ATCF_Admin' ) ) {
+        if ( ! class_exists( 'ATCF_Options' ) ) {
             $cache = array();
             return $cache;
         }
         $cache = array_values( array_filter(
             array_keys( get_taxonomies( array( 'public' => true ) ) ),
-            static fn( string $t ) => ATCF_Admin::is_taxonomy_enabled( $t )
+            static fn( string $t ) => ATCF_Options::is_taxonomy_enabled( $t )
         ) );
         return $cache;
     }
@@ -946,7 +1001,7 @@ class HyperTaxonomy_ATCF_Integration {
             "SELECT term_taxonomy_id, term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy IN ($tax_ph) AND term_id IN ($term_ph)",
             array_merge( $taxonomies, $term_ids )
         ) );
-        $map = array();
+        $map     = array();
         foreach ( (array) $rows as $row ) {
             $map[ (int) $row->term_taxonomy_id ] = (int) $row->term_id;
         }
@@ -957,25 +1012,28 @@ class HyperTaxonomy_ATCF_Integration {
      * Return the terms whose ATCF locations are within $radius_km of any reference point,
      * with the distance from the nearest reference point to each term's nearest location.
      *
-     * Delegates to atcf_get_locations_within_radius() — no direct ATCF table access.
+     * Delegates to ATCF_Distance::get_locations_within_radius() — no direct ATCF table access.
      *
      * @since 1.0.0
      * @param array<int, array{float, float}> $ref_points Reference [lat, lng] pairs.
-     * @param float  $radius_km Radius in kilometers.
-     * @param string $taxonomy  Taxonomy slug to restrict results (empty = all taxonomies).
+     * @param float                           $radius_km Radius in kilometers.
+     * @param string                          $taxonomy  Taxonomy slug to restrict results (empty = all taxonomies).
      * @return array<int, float> term ID => distance in km
      */
     private static function get_in_range_term_distances( array $ref_points, float $radius_km, string $taxonomy = '' ): array {
         $distances = array();
         foreach ( $ref_points as [ $lat, $lng ] ) {
-            $args = array( 'lat' => $lat, 'lng' => $lng );
+            $args = array(
+                'lat' => $lat,
+                'lng' => $lng,
+            );
             if ( '' !== $taxonomy ) {
                 $args['taxonomy'] = $taxonomy;
             }
-            foreach ( atcf_get_locations_within_radius( '', $radius_km, 'km', $args ) as $loc ) {
-                $loc     = (array) $loc;
-                $term_id = (int) $loc['term_id'];
-                $km      = (float) ( $loc['distance_km'] ?? 0 );
+            foreach ( ATCF_Distance::get_locations_within_radius( '', $radius_km, 'km', $args ) as $loc ) {
+                $loc                   = (array) $loc;
+                $term_id               = (int) $loc['term_id'];
+                $km                    = (float) ( $loc['distance_km'] ?? 0 );
                 $distances[ $term_id ] = isset( $distances[ $term_id ] ) ? min( $distances[ $term_id ], $km ) : $km;
             }
         }
@@ -985,11 +1043,13 @@ class HyperTaxonomy_ATCF_Integration {
     /**
      * Return term IDs whose ATCF locations are within $radius_km of any reference point.
      *
-     * Delegates entirely to atcf_get_locations_within_radius() — no direct ATCF table access.
+     * Delegates entirely to ATCF_Distance::get_locations_within_radius() — no direct ATCF table access.
+     *
+     * @since 1.0.0
      *
      * @param array<int, array{float, float}> $ref_points Reference [lat, lng] pairs.
-     * @param float  $radius_km  Radius in kilometers.
-     * @param string $taxonomy   Taxonomy slug to restrict results (empty = all taxonomies).
+     * @param float                           $radius_km  Radius in kilometers.
+     * @param string                          $taxonomy   Taxonomy slug to restrict results (empty = all taxonomies).
      * @return int[]
      */
     public static function get_in_range_term_ids( array $ref_points, float $radius_km, string $taxonomy = '' ): array {
@@ -1002,7 +1062,9 @@ class HyperTaxonomy_ATCF_Integration {
      *
      * When $allowed_pool is set, only IDs present in that pool are returned.
      *
-     * @param string   $taxonomy     Taxonomy slug.
+     * @since 1.0.0
+     *
+     * @param string     $taxonomy     Taxonomy slug.
      * @param int[]|null $allowed_pool Restrict to these IDs; null = no restriction.
      * @return int[]
      */
@@ -1013,7 +1075,7 @@ class HyperTaxonomy_ATCF_Integration {
             "SELECT DISTINCT term_id FROM {$table} WHERE taxonomy = %s",
             $taxonomy
         ) ) );
-        $all = get_terms( array(
+        $all     = get_terms( array(
             'taxonomy'   => $taxonomy,
             'fields'     => 'ids',
             'hide_empty' => false,
@@ -1035,6 +1097,8 @@ class HyperTaxonomy_ATCF_Integration {
     /**
      * Provide ATCF location rows for a term via HT's htax_term_locations filter.
      *
+     * @since 1.0.0
+     *
      * @param array[] $locations Accumulated locations from other hooks.
      * @param int     $term_id   Term ID.
      * @return array[]
@@ -1047,7 +1111,7 @@ class HyperTaxonomy_ATCF_Integration {
         if ( ! $term || is_wp_error( $term ) ) {
             return $locations;
         }
-        if ( ! class_exists( 'ATCF_Admin' ) || ! ATCF_Admin::is_taxonomy_enabled( $term->taxonomy ) ) {
+        if ( ! class_exists( 'ATCF_Options' ) || ! ATCF_Options::is_taxonomy_enabled( $term->taxonomy ) ) {
             return $locations;
         }
         // Map ATCF's stored rows (objects, ATCF column names) to the associative-array

@@ -90,61 +90,12 @@ $tag_groups_active = function_exists( 'tag_groups_init' );
 </p>
 </div>
 
-<script>
-jQuery(document).ready(function($) {
-    var nonce = '<?php echo esc_js( wp_create_nonce( 'htax_import_tag_groups' ) ); ?>';
-
-    // Continuous sync is only meaningful under Locked, and removal handling only applies to it.
-    function syncRemovalOptions() {
-        var show = 'locked' === $('input[name="htax_tag_groups_integration_mode"]:checked').val()
-            && $('#htax-live-sync').is(':checked');
-        $('#htax-removal-options').toggle(show);
-    }
-
-    $('input[name="htax_tag_groups_integration_mode"]').on('change', function() {
-        var locked = 'locked' === $(this).val();
-        $('#htax-live-sync').prop('disabled', !locked);
-        if (!locked) {
-            $('#htax-live-sync').prop('checked', false);
-        }
-        syncRemovalOptions();
-    });
-
-    $('#htax-live-sync').on('change', syncRemovalOptions);
-
-    $('#htax-save-sync-settings').on('click', function() {
-        var $btn    = $(this);
-        var $status = $('#htax-sync-settings-status');
-
-        $btn.prop('disabled', true);
-        $status.text('<?php echo esc_js( __( 'Saving…', 'hypertaxonomy' ) ); ?>');
-
-        $.post(ajaxurl, {
-            action:           'htax_save_tag_groups_sync_settings',
-            nonce:            nonce,
-            integration_mode: $('input[name="htax_tag_groups_integration_mode"]:checked').val(),
-            live_sync:        $('#htax-live-sync').is(':checked') ? '1' : '0',
-            sync_mode:        $('input[name="htax_tag_groups_sync_mode"]:checked').val()
-        })
-        .done(function(r) {
-            $btn.prop('disabled', false);
-            if (!r.success) {
-                $status.text(r.data || '<?php echo esc_js( __( 'Failed to save.', 'hypertaxonomy' ) ); ?>');
-                return;
-            }
-            $(document).trigger('htax:sync-settings-saved');
-
-            if (r.data && r.data.needs_resync) {
-                $status.text('<?php echo esc_js( __( 'Saved. Redirecting to run the one-time full migration ahead of enabling continuous sync…', 'hypertaxonomy' ) ); ?>');
-                window.location.href = '?page=hypertaxonomy&tab=export-import&export_import_subtab=migrate&resync=1';
-                return;
-            }
-            $status.text('<?php echo esc_js( __( 'Saved.', 'hypertaxonomy' ) ); ?>');
-        })
-        .fail(function(xhr) {
-            $btn.prop('disabled', false);
-            $status.text(xhr.statusText);
-        });
-    });
-});
-</script>
+<?php
+htax_enqueue_page_script( 'tag-groups-sync', 'htaxTagGroupsSync', array(
+    'nonce' => wp_create_nonce( 'htax_import_tag_groups' ),
+    'saving' => __( 'Saving…', 'hypertaxonomy' ),
+    'failedToSave' => __( 'Failed to save.', 'hypertaxonomy' ),
+    'savedRedirectingToRunThe' => __( 'Saved. Redirecting to run the one-time full migration ahead of enabling continuous sync…', 'hypertaxonomy' ),
+    'saved' => __( 'Saved.', 'hypertaxonomy' ),
+) );
+?>

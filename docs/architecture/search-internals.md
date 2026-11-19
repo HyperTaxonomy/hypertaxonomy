@@ -66,9 +66,9 @@ AND pt.post_id IN (
 
 Enforcing exclusion and required-all conditions before LIMIT keeps page sizes and total counts accurate.
 
-**AJAX path**: `ajax_search_posts()` passes the raw `$fields` structure (field_name → field_data with `terms`, `taxonomy`, `match`, and optional `expand_types` keys) directly to `get_posts_by_custom_sql()`, which POST searches also use. A search with only a filter panel selection lists matching posts unscored, newest first. With no text, terms, exclusions or filter, the function returns no posts and sets `no_criteria`, which `ajax_search_posts()` includes in its response.
+**AJAX path**: `ajax_search_posts()` passes the raw `$fields` structure (field_name&nbsp;→ field_data with `terms`, `taxonomy`, `match`, and optional `expand_types` keys) directly to `get_posts_by_custom_sql()`, which POST searches also use. A search with only a filter panel selection lists matching posts unscored, newest first. With no text, terms, exclusions or filter, the function returns no posts and sets `no_criteria`, which `ajax_search_posts()` includes in its response.
 
-**`relationship_type IN (...)`** is computed per field by `HyperTaxonomy_Search_Widget::normalize_expand_types()`. By default it includes all types active for the taxonomy (`direct` always; `hierarchy` when hierarchical; `container` when `term_relationships` feature enabled; `redirect_target` when `redirects` feature enabled). A field carrying `expand_types` overrides this: `"all"` → feature-flag defaults; `"none"` → `direct` only; comma-separated tokens (`container`, `hierarchy`, `redirect`) → explicit subset. The `expand` shortcode attribute on `[ht_pills_field]`, `[ht_checklist_field]`, `[ht_hidden_field]`, and `[ht_distance_field]` sets this value.
+**`relationship_type IN (...)`** is computed per field by `HyperTaxonomy_Search_Widget::normalize_expand_types()`. By default it includes all types active for the taxonomy (`direct` always; `hierarchy` when hierarchical; `container` when `term_relationships` feature enabled; `redirect_target` when `redirects` feature enabled). A field carrying `expand_types` overrides this: `"all"` →&nbsp;feature-flag defaults; `"none"` → `direct` only; comma-separated tokens (`container`, `hierarchy`, `redirect`)&nbsp;→ explicit subset. The `expand` shortcode attribute on `[htax_pills_field]`, `[htax_checklist_field]`, `[htax_hidden_field]`, and `[htax_distance_field]` sets this value.
 
 ### PowerSearch — Double-Nested Subquery
 
@@ -103,11 +103,11 @@ Score thresholds on taxonomy fields don't change the path. `min_terms_score` com
 
 **One taxonomy match, one field.** General words score each taxonomy once: in its own field when the query has one, otherwise in `terms_score`. A custom-taxonomy operator (`colors:x`) removes its taxonomy from the combined scan; in the field-specific path the tags and categories fields score general words, so `terms_score` scores `post_tag`, `category` and custom-field taxonomies with `terms:` words only (general exclusions kept in its term-name query) and skips them when there are none. `min_tags_score` / `min_categories_score` set `$split_tax_scores`: the same scan also carries each scored row's source-term taxonomy and returns per-taxonomy sub-totals (`tags_part`, `cats_part`), selected as `tags_threshold_score` / `categories_threshold_score` and compared in HAVING. Those columns are deliberately not relevance parts — `terms_score` already includes them — so a threshold query ranks exactly like the same query without the threshold, just filtered.
 
-**One term, one score per post.** A post can reach a matched (source) term through several index rows — one per term it carries that leads there, and one per relationship type (primary key `post_id, term_id, source_term_id, relationship_type, model`). Every taxonomy scoring variant — combined scan and field-specific path alike — takes `MAX(score)` per `(post_id, source_term_id)` before summing, so a term reached through several paths counts once, at its strongest, and never outweighs a direct match on it. In the field-specific path the MAX also spans relationship types: each relationship-type subquery from `build_term_search_subqueries()` returns per-term rows, and `sum_term_scores_sql()` takes the MAX across them before the per-post SUM. Adding the source taxonomy to that grouping (for the threshold sub-totals) changes no group, since a source term has one taxonomy.
+**One term, one score per post.** A post can reach a matched term (the row's `term_id`; `source_term_id` is the term the post carries) through several index rows — one per term it carries that leads there, and one per relationship type (primary key `post_id, term_id, source_term_id, relationship_type, model`). Every taxonomy scoring variant — combined scan and field-specific path alike — takes `MAX(score)` per `(post_id, term_id)` before summing, so a term reached through several paths counts once, at its strongest, and never outweighs a direct match on it. In the field-specific path the MAX also spans relationship types: each relationship-type subquery from `build_term_search_subqueries()` returns per-term rows, and `sum_term_scores_sql()` takes the MAX across them before the per-post SUM. Adding the row's taxonomy to that grouping (for the threshold sub-totals) changes no group, since a matched term has one taxonomy.
 
 ### Field Operators (PowerSearch)
 
-The operators visitors type are listed in [PowerSearch → Query syntax](../user-guide/powersearch.html#query-syntax). `htax_parse_search_query()` (`includes/core/search.php`) splits the query into per-field arrays with this regex:
+The operators visitors type are listed in [PowerSearch&nbsp;→ Query syntax](../user-guide/powersearch.html#query-syntax). `htax_parse_search_query()` (`includes/core/search.php`) splits the query into per-field arrays with this regex:
 
 `/([+\-]?)\b(title|content|body|excerpt|tags?|categor(?:y|ies)|terms?|...):(...)/i`
 
@@ -131,10 +131,10 @@ The search index already holds a row for each way a post reaches a term (`direct
 Top Level: AND (all fields must match)
 ├── Field 1
 ├── Field 2
-└── [ht_field_group relation="OR"]
+└── [htax_field_group relation="OR"]
     ├── Field 3 (any of these)
     ├── Field 4 (any of these)
-    └── [ht_field_group relation="AND"]
+    └── [htax_field_group relation="AND"]
         ├── Field 5 (all of these)
         └── Field 6 (all of these)
 ```
@@ -147,13 +147,13 @@ The search widget performs PHP-based validation during shortcode rendering to de
 
 #### One Text Field Per Form, Top-Level Only
 
-`[ht_text_field]` must be a direct child of `[ht_search_form]`, not nested inside a `[ht_field_group]`. The text field is a global filter applied to the full result set independently of the AND/OR taxonomy group structure.
+`[htax_text_field]` must be a direct child of `[htax_search_form]`, not nested inside a `[htax_field_group]`. The text field is a global filter applied to the full result set independently of the AND/OR taxonomy group structure.
 
-Its text is matched as plain keywords against the fields in its `search_in` setting. `get_posts_by_custom_sql()` turns the colon of any `word:` prefix into a space before calling `htax_parse_search_query()`, so PowerSearch's field, taxonomy and `near:` operators are searched as ordinary words; `+`, `-` and quotes keep their meaning. With `match="all"` (the text field's attribute, passed as `text_search.match`, or the **Default Match Mode** setting when it's unset), every word without `+` or `-` is marked required, as in PowerSearch. Location filtering in widget forms is done by `[ht_distance_field]`.
+Its text is matched as plain keywords against the fields in its `search_in` setting. `get_posts_by_custom_sql()` turns the colon of any `word:` prefix into a space before calling `htax_parse_search_query()`, so PowerSearch's field, taxonomy and `near:` operators are searched as ordinary words; `+`, `-` and quotes keep their meaning. With `match="all"` (the text field's attribute, passed as `text_search.match`, or the **Default Match Mode** setting when it's unset), every word without `+` or `-` is marked required, as in PowerSearch. Location filtering in widget forms is done by `[htax_distance_field]`.
 
 #### Nested Field Groups
 
-Nested `[ht_field_group]` tags are paired by `HyperTaxonomy_Search_Widget::render_form_content()`, which renders the content of `[ht_search_form]` and of every group: WordPress's shortcode parser would close an enclosing `[ht_field_group]` at the first `[/ht_field_group]` it meets, so groups are matched with a depth counter instead and rendered through `field_group_shortcode()` (which recurses back into `render_form_content()`), while text between groups goes through `do_shortcode()` as usual. Each group renders a `.htax-field-group` element, and the JS collects the nesting from the DOM.
+Nested `[htax_field_group]` tags are paired by `HyperTaxonomy_Search_Widget::render_form_content()`, which renders the content of `[htax_search_form]` and of every group: WordPress's shortcode parser would close an enclosing `[htax_field_group]` at the first `[/htax_field_group]` it meets, so groups are matched with a depth counter instead and rendered through `field_group_shortcode()` (which recurses back into `render_form_content()`), while text between groups goes through `do_shortcode()` as usual. The author's content is filtered with `wp_kses_post()` before it is parsed (in `render_form_content()` and for each group's content), so it may contain the HTML allowed in post content, while the form controls themselves come from the nested shortcodes. Each group renders a `.htax-field-group` element, and the JS collects the nesting from the DOM.
 
 #### Initial Selection and Actions
 
@@ -161,7 +161,7 @@ Initial selection attributes are resolved server-side. `fold_group_selection_att
 
 Term actions and field-level term attributes use the same map. `fold_group_selection_atts()` saves the field's own `add_terms` as `_explicit_add_terms` before folding groups in, and `option_action_shortcode()` records `add_terms` and `include_term_options` IDs under `term_actions`. `render_group_members_map()` then gives each target: `implied`, the explicit field-level IDs that exist, aren't in `exclude_term_options`, and aren't hidden from this viewer; `terms`, names and icons for every term named; `check_terms`, set when actions name terms, which makes `_isKnownTerm()` skip anything missing from `terms`; and for checklists `initial`, the implied terms to check. A forward `add_terms` action calls `addTerms( ids, true )`, which brings a term outside the pool into the field's `_actionTerms` (`_canJoinPool()` refuses terms missing from `terms`); `removeTerms()` takes it back out, and reversing a `remove_terms` action calls `addTerms()` without the flag, so it only restores terms still in the pool. `_impliedTerms()` returns `implied` plus `_actionTerms`. Pills add it to `_computeActiveOptions()` and to the `include_terms` autocomplete parameter (only when a pool is declared, since naming terms would otherwise narrow an open pool); hidden fields add it to `_computeActivePool()`; checklists add and remove an option for it (`_addOption()`, which places it by name among its siblings, under its parent when listed, using the `parent` from `build_terms_data()`). Pills apply `include_term_options` and `exclude_term_options` through `_includeTerms` / `_excludeTerms`. Once a prefetch finishes, pills drop selected terms outside the pool, which catches `add_groups` terms added before the pool was known.
 
-Controller group actions are resolved from a per-form map. `option_action_shortcode()` records the group IDs of every `add_groups` / `remove_groups` / `include_group_options` / `exclude_group_options` action per target field in `self::$forms[ $form_id ]['group_actions']`; after the form content has rendered (so every field and controller is known), `render_group_members_map()` outputs `<script type="application/json" class="htax-group-members">` with `{ field: { groups: { gid: [term IDs] }, terms: { id: {name, count, icon_url, placeholder_color} } } }` for pills and checklist targets — members in the field's taxonomy (descendant groups included) in post mode, the group itself in term mode; `terms` (pills only) labels pills for terms the field hasn't prefetched; hidden terms are omitted for viewers who can't see them. Hidden fields resolve groups from their own `data-groups-map` and are not included. `SearchForm` parses the map into `form.groupMembers`; `FieldBase._groupMemberIds()` resolves group IDs from it. PillsField `addGroups` / `removeGroups` add/remove the members (seeding `_termData` from `terms`) and merges the map into `_allOptionsByGroup` after prefetch so `include_group_options` / `exclude_group_options` can narrow the pool to groups outside the declared universe (the active set is still intersected with the prefetched universe). ChecklistField `addGroups` / `removeGroups` check/uncheck the members; checklist options are fixed at render time, so pool actions don't apply to it. Every checklist item — hierarchical and flat — carries `data-term-id`, which the selection actions use to find it.
+Controller group actions are resolved from a per-form map. `option_action_shortcode()` records the group IDs of every `add_groups` / `remove_groups` / `include_group_options` / `exclude_group_options` action per target field in `self::$forms[ $form_id ]['group_actions']`; after the form content has rendered (so every field and controller is known), `render_group_members_map()` outputs `<div hidden class="htax-group-members" data-map="…">` whose `data-map` attribute holds the JSON `{ field: { groups: { gid: [term IDs] }, terms: { id: {name, count, icon_url, placeholder_color} } } }` for pills and checklist targets — members in the field's taxonomy (descendant groups included) in post mode, the group itself in term mode; `terms` (pills only) labels pills for terms the field hasn't prefetched; hidden terms are omitted for viewers who can't see them. Hidden fields resolve groups from their own `data-groups-map` and are not included. `SearchForm` parses the attribute into `form.groupMembers`; `FieldBase._groupMemberIds()` resolves group IDs from it. PillsField `addGroups` / `removeGroups` add/remove the members (seeding `_termData` from `terms`) and merges the map into `_allOptionsByGroup` after prefetch so `include_group_options` / `exclude_group_options` can narrow the pool to groups outside the declared universe (the active set is still intersected with the prefetched universe). ChecklistField `addGroups` / `removeGroups` check/uncheck the members; checklist options are fixed at render time, so pool actions don't apply to it. Every checklist item — hierarchical and flat — carries `data-term-id`, which the selection actions use to find it.
 
 #### Result Loading
 
@@ -169,11 +169,9 @@ The AJAX handlers load the SQL page with `WP_Query( post__in, orderby=post__in, 
 
 #### Submitted Format
 
-JS always submits the hierarchical format: all taxonomy fields and declared `[ht_field_group]` sub-groups are placed into an implicit root AND group (`{relation, fields, groups}`). The text field is collected separately under a top-level `text_search` key — it is not part of the AND/OR group structure.
+JS always submits the hierarchical format: all taxonomy fields and declared `[htax_field_group]` sub-groups are placed into an implicit root AND group (`{relation, fields, groups}`). The text field is collected separately under a top-level `text_search` key — it is not part of the AND/OR group structure.
 
-`extract_text_search_from_fields()` checks `$field_data['text_search']` first (JS-submitted hierarchical format). It falls through to a flat-field iteration (`type === 'text'`) only for the no-JS POST fallback, where PHP constructs the field data directly from `$_POST`.
-
-`has_taxonomy_terms_in_fields()` handles the hierarchical format by recursing into `fields` and `groups`; the flat-iteration fallback covers the no-JS POST case.
+`extract_text_search_from_fields()` reads `$field_data['text_search']`; `has_taxonomy_terms_in_fields()` recurses into `fields` and `groups`. These are the only formats read: a POST-mode form submitted without its script running carries no `htax_field_data`, so it has nothing to search by and WordPress's own query runs with only the form's sort order.
 
 #### Multiple Text Field Warning
 
@@ -192,7 +190,7 @@ If multiple text fields are detected during shortcode rendering, a visible warni
 - `track_field_type( $type, $name )` — called by each field shortcode; records field in `self::$forms[$form_id]['fields']`
 - `get_validation_warnings( $form_id )` — iterates collected fields and returns warning strings
 - Warnings are rendered after `do_shortcode()` processes nested content, before the closing `</form>` tag
-- Only text fields have the "only one per form / top-level only" restriction; pills, checklist, hidden and distance fields may be nested freely inside `[ht_field_group]`. `HyperTaxonomy_ATCF_Integration::resolve_distance_fields()` (on `htax_pre_search_fields`) resolves distance fields at every level of the group tree into hidden term fields in the same group
+- Only text fields have the "only one per form / top-level only" restriction; pills, checklist, hidden and distance fields may be nested freely inside `[htax_field_group]`. `HyperTaxonomy_ATCF_Integration::resolve_distance_fields()` (on `htax_pre_search_fields`) resolves distance fields at every level of the group tree into hidden term fields in the same group
 
 ---
 
@@ -201,7 +199,7 @@ If multiple text fields are detected during shortcode rendering, a visible warni
 **Group-descendant checklist (`include_descendant_options` + `filterby`):**
 - When `include_descendant_options` is set on a checklist field, `render_checklist_field()` routes to `render_descendant_options_checklist()`.
 - `include_descendant_options="3"` expands root group 3 via `htax_get_group_hierarchy()`, then removes the roots themselves — only descendants appear as checkboxes.
-- `taxonomy` should be a term-organizing taxonomy registered with no post object types (e.g. `"group"`): the displayed options are group terms. `filterby="post_tag"` (or a comma-separated taxonomy list) tells the query layer which post taxonomies to expand selected group IDs into at query time; omit to expand across every HyperTaxonomy-enabled taxonomy that is attached to a post type.
+- `taxonomy` should be a term-organizing taxonomy registered with no post object types (e.g. `"htax_group"`): the displayed options are group terms. `filterby="post_tag"` (or a comma-separated taxonomy list) tells the query layer which post taxonomies to expand selected group IDs into at query time; omit to expand across every HyperTaxonomy-enabled taxonomy that is attached to a post type.
 - `exclude_term_options` removes specific group term IDs from the displayed set.
 - `hierarchical="true"` renders a nested tree via `render_descendant_option_tree()`; `"false"` renders a flat alphabetical list via `render_descendant_option_item()`. Each item carries `data-term-id` and `data-parent-id` attributes.
 - Submitted values are group IDs. Term-organizing taxonomies have no post types, so the search index holds no rows for them; `HyperTaxonomy_Search_Widget::expand_term_type_fields()` (called at the start of `get_posts_by_custom_sql()`, covering both AJAX and POST searches) detects such fields by `empty( $tax_object->object_type )` and expands the selected group IDs (with descendant groups) via `htax_get_terms_in_groups()` into member terms of each taxonomy in the field's `filterby` list — or of every indexed HyperTaxonomy taxonomy when `filterby` is omitted. A post is "in" a group when it carries a member term in any target taxonomy. With `match="any"` / `"none"` the field covers the members of all selected groups: one target taxonomy replaces the field in place; several become an `OR` sub-group with one field per taxonomy (`group_member_structure()`). With `match="all"` the post must be in every selected group: the field becomes an `AND` sub-group with one any-match member structure per selected group (fields named `{field}_g{group_id}`). A group with no members becomes term `0`, so it matches nothing rather than being ignored.
@@ -238,9 +236,10 @@ PillsField supports two option-loading modes controlled by the `prefetch` shortc
   2. `htax_ui_state` JSON hidden input — flat map of `controller:name → show_when` and `enabled:controller:name → true/false` entries, written by `saveUiState()`.
 - PHP restoration on re-render: `get_saved_ui_state()` (static-cached) parses `htax_ui_state`; controllers restore their `show_when` and `enabled` state; fields restore only their `enabled` state (not `show_when` — controller actions during JS `init()` re-derive field visibility from scratch).
 - **Locked controller checkboxes:** when a checkbox controller's `min_items` constraint is at its limit, the last checked option's input gets `disabled` via `enforceConstraints()`. Browsers omit disabled inputs from POST. `preparePostSubmission()` compensates by appending a hidden `<input class="htax-locked-proxy">` for every `input[type="checkbox"].htax-locked`, so `get_post_controller_values()` sees the value in `$_POST[$name]` on the next render.
+- **Menu class:** every jQuery UI autocomplete the plugin creates (search widget pills, and the term edit and merge screens' term pickers) adds the class `htax-ac-menu` to its menu (`classes` option). `htax-search-widget.css` and `htax-term-picker.css` scope their `.ui-autocomplete` / `.ui-menu` rules to it with `:where(.htax-ac-menu)`, so other autocompletes on the page (a theme's, WordPress's tag suggestions) keep their own styles while the plugin's rules keep their specificity.
 - **Keyboard navigation in autocomplete:** jQuery UI autocomplete handles Up/Down arrow navigation and Enter selection natively. The custom `select` callback calls `addPill()` and clears the input; the `focus` callback (autocomplete's item-focus event, not DOM focus) prevents the input text from being replaced with the highlighted item's label while navigating.
 
-**Validation messages for `[ht_pills_field]` / `[ht_checklist_field]`:**
+**Validation messages for `[htax_pills_field]` / `[htax_checklist_field]`:**
 - `min_items_message` — shown when fewer than `min_items` items are selected; falls back to a built-in string ("Please select at least N items.").
 - `max_items_message` — shown when more than `max_items` items are selected; falls back to a built-in string ("Please select no more than N items.").
 - Messages appear in a `<div class="htax-validation-message">` rendered immediately after the pills/checklist container. The error styling (`htax-error` class + red border on the container) is set on submit and cleared automatically as soon as the constraint is satisfied without requiring another submit attempt.
@@ -278,7 +277,7 @@ The PowerSearch system uses MySQL FULLTEXT indexes for performance with support 
 
 *Query Execution (perform_indexed_text_search in class-power-search.php):*
 1. Check 60-second transient cache; return cached result on hit. The cache key (`htax_ft_…`) is an MD5 of the query, the config, the hidden-terms visibility flag, and the resolved proximity condition. Including the flag prevents cross-user contamination: a result set computed for a user who can see hidden terms is never served to one who cannot, and vice versa. Including the proximity condition keeps `near:me` results separate per location.
-2. Get match mode from config; if not set, read the site-wide default from `htax_settings[default_match_mode]` via `htax_get_default_match_mode()` (configurable in Settings → Search → Default Match Mode; built-in default: 'any')
+2. Get match mode from config; if not set, read the site-wide default from `htax_settings[default_match_mode]` via `htax_get_default_match_mode()` (configurable in Settings&nbsp;→ Search&nbsp;→ Default Match Mode; built-in default: 'any')
 3. Parse search_in parameter and build allowed fields map
 4. Parse query with htax_parse_search_query() (supports field operators including singular aliases)
 5. Filter parsed query based on search_in restrictions
@@ -290,13 +289,13 @@ The PowerSearch system uses MySQL FULLTEXT indexes for performance with support 
    - **Required field-specific text terms** (`+title:word`, `+content:word`, `+excerpt:word`): `WHERE MATCH(pt.field) AGAINST(term IN BOOLEAN MODE) > 0`.
 10. Build taxonomy LEFT JOINs. Each subquery may contain up to three UNION branches per relationship type:
    - **Branch A (exact match)**: `hst.strength AS score` for terms whose `LOWER(name) = LOWER(search_string)` — no FULLTEXT scan, IDs pre-fetched via `htax_get_exact_match_term_ids()`. Posts where the matched term is more central to the content rank higher. These terms are excluded from Branch B to prevent double-scoring. Branch A fires: always for field-specific operators (`tags:target`); only for quoted general terms (`"target"`) to avoid mistaking post-content searches for term-label lookups.
-   - **Branch B (name)**: `MATCH(t.name) AGAINST(query IN BOOLEAN MODE) * name_weight * hst.strength` — FT scan on `wp_terms.name` via `htax_ft_term_name`; JOIN to `htax_search_terms` on `source_term_id`. `name_weight` (text weight) remains dynamic; `hst.strength` adds per-post centrality signal. Exact-match IDs excluded.
+   - **Branch B (name)**: `MATCH(t.name) AGAINST(query IN BOOLEAN MODE) * name_weight * hst.strength` — FT scan on `wp_terms.name` via `htax_ft_term_name`; JOIN to `htax_search_terms` on `term_id`, the term a row lets the post be found by: its own terms, and through expansion rows their containers, ancestors and the targets of their redirects. `name_weight` (text weight) remains dynamic; `hst.strength` adds per-post centrality signal. Exact-match IDs excluded.
    - **Branch C (description)**: `MATCH(tt.description) AGAINST(query IN BOOLEAN MODE) * description_weight * hst.strength` — only when `use_description=true` for that taxonomy.
-   - `MAX(branch_score)` per `(post_id, source_term_id)` — across branches, across the several index rows through which a post can reach one matched term (several of its terms included in it, or several relationship types), in every variant of both paths — so a term counts once per post, at its strongest, never more than a direct match on it. `SUM` across terms yields the field score. In the field-specific path each relationship-type subquery returns `(post_id, source_term_id, score)` rows and `sum_term_scores_sql()` takes the MAX across relationship types before summing.
+   - `MAX(branch_score)` per `(post_id, term_id)` — across branches, across the several index rows through which a post can reach one matched term (several of its terms included in it, or several relationship types), in every variant of both paths — so a term counts once per post, at its strongest, never more than a direct match on it. `SUM` across terms yields the field score. In the field-specific path each relationship-type subquery returns `(post_id, term_id, score)` rows and `sum_term_scores_sql()` takes the MAX across relationship types before summing.
    - **Combined scan** (general queries with no field operators): single LEFT JOIN covering all taxonomies and rel-types, with separate CASE expressions for name/description text weights (the explicit relationship weight is baked into `hst.strength`, not applied in the CASE). If all indexed taxonomies have `use_description=false`, the description branch is omitted entirely. All taxonomy scores collapse into `terms_score`.
    - **Field-specific path** (explicit `tags:` / `categories:` / `terms:` or custom-taxonomy operators): separate LEFT JOIN per field (tags, categories, terms, custom taxonomies).
-   - **Required field-taxonomy term enforcement** (`+tags:word`, `+categories:word`, etc.): FULLTEXT queries for taxonomy fields use OR mode so individual term-name rows can match independently. Each required term is enforced by a pre-fetched `WHERE pt.post_id IN (SELECT post_id FROM htax_search_terms WHERE source_term_id IN (...))` clause. This correctly handles multiple required terms in the same field (`+tags:A +tags:B` → posts carrying both tags).
-   - **Excluded term enforcement** (`-word` and `-field:word`): matching term IDs are pre-fetched and added as `WHERE pt.post_id NOT IN (SELECT post_id ... WHERE source_term_id IN (...))`. For general unqualified excluded terms (`-word`) — in both the combined and the field-specific path — a second NOT IN against `MATCH(pt.title, pt.body, pt.excerpt)` ensures posts where the excluded word appears in any text field are also removed, even when another field still scores positively. Field-specific excluded terms (`-tags:word`, `-terms:word`) only apply the taxonomy layer — post text is not checked.
+   - **Required field-taxonomy term enforcement** (`+tags:word`, `+categories:word`, etc.): FULLTEXT queries for taxonomy fields use OR mode so individual term-name rows can match independently. Each required term is enforced by a pre-fetched `WHERE pt.post_id IN (SELECT post_id FROM htax_search_terms WHERE term_id IN (...) AND …)` clause (`posts_reaching_terms_sql()`): a post reaches the term directly or through each taxonomy's enabled expansions, the rows scoring counts. This correctly handles multiple required terms in the same field (`+tags:A +tags:B` →&nbsp;posts carrying both tags).
+   - **Excluded term enforcement** (`-word` and `-field:word`): matching term IDs are pre-fetched and added as `WHERE pt.post_id NOT IN (…)` with the same subquery, so excluding a term also excludes posts that reach it through an expansion (a term it contains, a synonym redirecting to it). For general unqualified excluded terms (`-word`) — in both the combined and the field-specific path — a second NOT IN against `MATCH(pt.title, pt.body, pt.excerpt)` ensures posts where the excluded word appears in any text field are also removed, even when another field still scores positively. Field-specific excluded terms (`-tags:word`, `-terms:word`) only apply the taxonomy layer — post text is not checked.
 11. Calculate overall relevance as sum of all field scores; apply HAVING clause (min score thresholds)
 12. Apply dynamic ORDER BY; execute with LIMIT/OFFSET
 13. For paginated requests: run count query with same structure but no LIMIT
@@ -362,7 +361,7 @@ Post text fields (title, content, excerpt) use **NATURAL LANGUAGE MODE** so that
 
 Searches that end on a theme's search results page run the engine from `pre_get_posts` (`includes/core/search.php`) and hand the main query exactly one page of results with `htax_apply_search_page_to_query()` (see the [Function Reference](function-reference.html#search)). The engine has already sorted the page, so it keeps its order.
 
-- **POST-mode forms** use Post/Redirect/Get: the verified POST redirects to a GET carrying `?htax_q=<token>`, and `htax_restore_search_state()` (`init`, priority 0) writes the decoded state back into `$_POST` / `$_REQUEST`, so the handlers run unchanged. The handlers skip their nonce check for restored state, which was verified at submission.
+- **POST-mode forms** use Post/Redirect/Get: the verified POST redirects to a GET carrying `?htax_q=<token>`, and `htax_restore_search_state()` (`init`, priority 0) writes the decoded state back into `$_POST` / `$_REQUEST`, so the handlers run unchanged. The handlers accept restored state in place of a nonce: it was verified at submission, and only tokens this site issued are restored (inline tokens carry an HMAC signature; stored tokens are keys to states saved after verification).
   - `htax_handle_widget_post_search()` (`pre_get_posts`, priority 5) runs a search widget search (`htax_post_search`) for the requested page with the form's `htax_posts_per_page` and `htax_max_results`.
   - `htax_handle_power_post_search()` (`pre_get_posts`, priority 5) runs a PowerSearch search (`htax_power_post_search`), checking the minimum query length and taking its settings from the form's hidden inputs (`posts_per_page`, `max_results`, `match`, `near_country`, `search_in`, `orderby`).
 - **Native `?s=` search** goes through PowerSearch when **Site Search Integration** is on, or for one request with `htax_search`: `htax_enhance_search_query()` (`pre_get_posts`, priority 10) leaves an empty `s` to WordPress, runs the page with the query's `posts_per_page` (`posts_per_rss` for search feeds), clears `s` and keeps the text in the `htax_search_text` query var, which `htax_filter_search_query_text()` returns to themes.
@@ -380,7 +379,7 @@ A sort order that uses `last_comment`, `last_activity` or `relevance`, which WP_
 
 ### Strength Models (includes/core/strength-models.php)
 
-The public API is documented in [Search Ranking & Notices → Strength Models](../developer-reference/search-ranking.html#strength-models).
+The public API is documented in [Search Ranking & Notices&nbsp;→ Strength Models](../developer-reference/search-ranking.html#strength-models).
 
 - Registry (in memory, per request): `htax_register_strength_model( $key, $args )`, `htax_unregister_strength_model( $key )`, `htax_get_strength_models()`, `htax_validate_strength_model_key( $key )`. `htax_tf` and every other `htax_`-prefixed key are reserved: registering or unregistering them returns false.
 - Selection: `htax_get_strength_model( $purpose )` returns `htax_settings['strength_model']` when that model is registered, otherwise `htax_tf`. `htax_strength_model_sql( $alias, $purpose )` builds the ` AND {alias}.model = '…'` condition. The Settings sanitizer only accepts a new selection with full coverage; code writing `htax_settings` directly bypasses that check.
@@ -388,24 +387,24 @@ The public API is documented in [Search Ranking & Notices → Strength Models](.
 - Coverage: `htax_get_strength_model_coverage( $model )` (per taxonomy: `htax_tf` direct pairs vs. the model's direct pairs, via a primary-key self-join), `htax_strength_model_has_full_coverage( $model )`.
 - Internal helpers shared with `htax_index_post_terms()`: `htax_derive_indirect_strength()`, `htax_collect_strength_rows()`, `htax_write_strength_rows()`, `htax_get_external_direct_strengths()`.
 - `htax_get_stored_strength_models()`: distinct external model keys with stored rows, registered or not.
-- Admin: Settings → Search → Strength Model / Index Coverage / Index Rebuild render one panel per registered model plus one per *inactive* model (stored rows, not registered), and the dropdown shows the model in effect (`render_search_tab()`). Inactive models are listed only so their scores can be cleared: the sanitizer never saves an unregistered key. The form sends `strength_model_changed` (set to 1 by JS on change); when it is 0 the saved selection is left alone, so saving the tab while a selected provider is inactive keeps its selection. A note under the dropdown appears when the saved model differs from the one in effect.
+- Admin: Settings&nbsp;→ Search&nbsp;→ Strength Model / Index Coverage / Index Rebuild render one panel per registered model plus one per *inactive* model (stored rows, not registered), and the dropdown shows the model in effect (`render_search_tab()`). Inactive models are listed only so their scores can be cleared: the sanitizer never saves an unregistered key. The form sends `strength_model_changed` (set to 1 by JS on change); when it is 0 the saved selection is left alone, so saving the tab while a selected provider is inactive keeps its selection. A note under the dropdown appears when the saved model differs from the one in effect.
 - Clear Scores calls `htax_ajax_clear_strength_model()` (`admin/ajax.php`, nonce `htax-clear-strength-model`), which also switches the selection back to `htax_tf` if the cleared model was selected.
 
 ## Performance Architecture
 
 ### The search index is the performance foundation
 
-`[ht_post_list]` queries, search, and relevance scores run against the pre-computed `wp_htax_search_terms` index. Each row in the index carries a **strength score** — how centrally the post covers that term — which directly affects search ranking. Keeping this index healthy and up to date is the most important operational concern.
+`[htax_post_list]` queries, search, and relevance scores run against the pre-computed `wp_htax_search_terms` index. Each row in the index carries a **strength score** — how centrally the post covers that term — which directly affects search ranking. Keeping this index healthy and up to date is the most important operational concern.
 
-The index is updated incrementally (via WP Cron) as posts are created, edited, or have their term assignments changed. For large bulk imports (hundreds or thousands of posts), use **Settings → HyperTaxonomy → Search → General → Index Rebuild** after the import completes if results look out of date.
+The index is updated incrementally (via WP Cron) as posts are created, edited, or have their term assignments changed. For large bulk imports (hundreds or thousands of posts), use **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Search&nbsp;→ General&nbsp;→ Index Rebuild** after the import completes if results look out of date.
 
-**Explicit relationship weights and strength.** The Explicit Selection weights under **Relevance Weights** on each taxonomy's subtab of Settings → HyperTaxonomy → Search control how much of a direct term's strength propagates to indirect relationships (hierarchy, inclusions, redirects). These weights are baked into the strength score at index build time. When you save a change to them, HyperTaxonomy automatically queues every post in the affected taxonomy for reindexing in the background (via WP Cron), so taxonomy-filter searches pick up the new weights within a few minutes — no manual rebuild needed. Text Search (keyword) weights remain dynamic and apply immediately.
+**Explicit relationship weights and strength.** The Explicit Selection weights under **Relevance Weights** on each taxonomy's subtab of Settings&nbsp;→ HyperTaxonomy&nbsp;→ Search control how much of a direct term's strength propagates to indirect relationships (hierarchy, inclusions, redirects). These weights are baked into the strength score at index build time. When you save a change to them, HyperTaxonomy automatically queues every post in the affected taxonomy for reindexing in the background (via WP Cron), so taxonomy-filter searches pick up the new weights within a few minutes — no manual rebuild needed. Text Search (keyword) weights remain dynamic and apply immediately.
 
 ### Reindex Queue System
 
 Posts are queued via `queue_post_reindex()` rather than processed immediately. At `shutdown`, the request's queue is deduplicated and added to the `htax_pending_reindex` option, and the `htax_process_reindex_batch` cron event works through it in batches of `REINDEX_BATCH_SIZE` (100) posts per run.
 
-Example: User edits a term's name — text matching needs no reindex, because term text is read from `wp_terms` at query time, but the built-in strength model scores each post by how the name appears in it, so `htax_handle_term_rename()` queues the posts the term is assigned to. User also changes includes → `htax_includes_changed` queues affected posts → each post is reindexed once.
+Example: User edits a term's name — text matching needs no reindex, because term text is read from `wp_terms` at query time, but the built-in strength model scores each post by how the name appears in it, so `htax_handle_term_rename()` queues the posts the term is assigned to. User also changes includes&nbsp;→ `htax_includes_changed` queues affected posts&nbsp;→ each post is reindexed once.
 
 ### Incremental Index Updates
 
@@ -421,7 +420,7 @@ For post-term assignments (`set_object_terms` / `deleted_term_relationships`):
 | Remove 1 term | ~12 queries | ~2 queries | **6×** |
 | Replace all terms | ~12 queries | ~14 queries | 0.8× |
 
-Trade-off: replacing all terms is slightly slower (rare case), but typical small changes are 5–6× faster.
+Trade-off: replacing all terms is slightly slower (rare case), but typical small changes are 5–6×&nbsp;faster.
 
 ### Container Change Optimization
 
@@ -430,7 +429,7 @@ When `htax_containers_changed` or `htax_container_groups_changed` fires, the ind
 2. Query OLD container state from index
 3. DELETE only removed containers, INSERT only added containers (delta-based)
 
-Example: Adding 1 container to a term that already has 10 containers and 100 affected posts = 1 INSERT (not 1 DELETE + 11 INSERTs) — approximately 25× faster.
+Example: Adding 1 container to a term that already has 10 containers and 100 affected posts = 1 INSERT (not 1 DELETE + 11 INSERTs) — approximately 25×&nbsp;faster.
 
 ### Async Processing for Large Batches
 
@@ -445,7 +444,7 @@ Hooks skip unnecessary work before doing any computation:
 
 ### Cache Layers
 
-The [Caching](caching.html) page describes the [cache layers](caching.html#cache-layers) above the database, and [which handler clears which cache](caching.html#what-clears-the-relationship-caches).
+The [Caching](caching.html) page describes the cache layers above the database, and which handler clears which cache.
 
 ### Bottlenecks to Monitor
 
@@ -453,4 +452,4 @@ The [Caching](caching.html) page describes the [cache layers](caching.html#cache
 - **Archive queries with many synonyms** — each synonym adds its posts to the archive's expanded `tax_query`, so the result set grows
 - **Autocomplete search** (`htax_run_term_autocomplete_search`) — double-sided `LIKE '%…%'` scan on `wp_terms`; cached aggressively, acceptable for admin use
 - **Sticky post prepending** — runs an additional query per archive page; has a per-term transient that invalidates on post save and assignment changes
-- **Transient table growth** — `[ht_post_list]` cache keys contain the term IDs they depend on; on very high write-volume sites monitor `wp_options` row count for `_transient_htax_pl_*`
+- **Transient table growth** — `[htax_post_list]` cache keys contain the term IDs they depend on; on very high write-volume sites monitor `wp_options` row count for `_transient_htax_pl_*`

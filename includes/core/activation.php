@@ -11,19 +11,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Add security headers for search requests.
- *
- * @since 1.0.0
- */
-function htax_add_security_headers() {
-    if ( ! is_admin() && isset( $_GET['htax_search'] ) ) {
-        header( 'X-Content-Type-Options: nosniff' );
-        header( 'X-Frame-Options: SAMEORIGIN' );
-        header( 'X-XSS-Protection: 1; mode=block' );
-    }
-}
-
-/**
  * Activation handler with multisite support.
  *
  * @since 1.0.0
@@ -45,12 +32,27 @@ function htax_activate( $network_wide = false ) {
  * @since 1.0.0
  */
 function htax_activate_network() {
-    $sites = get_sites();
-    foreach ( $sites as $site ) {
-        switch_to_blog( $site->blog_id );
+    foreach ( htax_get_network_site_ids() as $site_id ) {
+        switch_to_blog( $site_id );
         htax_activate_single_site();
         restore_current_blog();
     }
+}
+
+/**
+ * IDs of every site in the current network.
+ *
+ * By default get_sites() returns only 100 sites; 'number' => 0 lifts the limit.
+ *
+ * @since 1.0.0
+ * @return int[]
+ */
+function htax_get_network_site_ids(): array {
+    return array_map( 'intval', get_sites( array(
+        'number'     => 0,
+        'fields'     => 'ids',
+        'network_id' => get_current_network_id(),
+    ) ) );
 }
 
 /**
@@ -59,28 +61,11 @@ function htax_activate_network() {
  * @since 1.0.0
  */
 function htax_activate_single_site() {
-    // Set default options if not already set.
-    if ( ! get_option( 'htax_settings' ) ) {
-        add_option(
-            'htax_settings',
-            array(
-                'enabled_taxonomies'          => array(
-                    'post_tag' => true,
-                    'category' => true,
-                ),
-                'show_redirect_column'        => array(
-                    'post_tag' => true,
-                    'category' => true,
-                ),
-                'show_contributing_terms'     => true,
-            )
-        );
-    }
+    // Defaults come from htax_get_default_settings(), not the stored option. Creating it
+    // empty makes the first save an update, which the update_option_htax_settings handlers see.
+    add_option( 'htax_settings', array() );
 
-    // Set initial version.
-    add_option( 'htax_version', HTAX_VERSION );
-
-    // Run the activation class method.
+    // Record the version and create the custom tables.
     HyperTaxonomy_Activator::activate();
 
     // Set up capabilities.
@@ -103,47 +88,6 @@ function htax_activate_single_site() {
 
     // Flush rewrite rules.
     flush_rewrite_rules();
-
-    // Create search terms table.
-    htax_create_search_term_index_table();
-}
-
-/**
- * Remove direct inclusion, container, and exclusion rows that place an ancestor
- * or descendant of a term in its HT relationship sets.
- *
- * Runs on activation to catch conflicts that accumulated while the plugin was
- * inactive (e.g. another plugin reparented terms, or a bulk import changed the
- * taxonomy hierarchy). The same row-removal logic runs at save time and on the
- * edited_term hook for individual edits; this is the activation-time sweep.
- *
- * @since 1.0.0
- * @return int Number of terms that had conflict rows removed.
- */
-function htax_repair_hierarchy_conflicts(): int {
-    $repaired = 0;
-    foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
-        if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
-            continue;
-        }
-        $terms = get_terms( array(
-            'taxonomy'   => $taxonomy,
-            'hide_empty' => false,
-        ) );
-        if ( is_wp_error( $terms ) ) {
-            continue;
-        }
-        foreach ( $terms as $term ) {
-            if ( ! $term->parent ) {
-                continue; // Root terms have no ancestors — no conflicts possible.
-            }
-            if ( htax_remove_hierarchy_conflict_rows( $term->term_id, $taxonomy ) ) {
-                htax_delete_term_transients( $term->term_id );
-                ++$repaired;
-            }
-        }
-    }
-    return $repaired;
 }
 
 /**
@@ -182,9 +126,8 @@ function htax_deactivate( $network_wide = false ) {
  * @since 1.0.0
  */
 function htax_deactivate_network() {
-    $sites = get_sites();
-    foreach ( $sites as $site ) {
-        switch_to_blog( $site->blog_id );
+    foreach ( htax_get_network_site_ids() as $site_id ) {
+        switch_to_blog( $site_id );
         htax_deactivate_single_site();
         restore_current_blog();
     }
@@ -203,6 +146,12 @@ function htax_deactivate_single_site() {
     if ( class_exists( 'HyperTaxonomy_Capabilities' ) ) {
         HyperTaxonomy_Capabilities::remove_capabilities();
     }
+
+    // Unschedule pending background work, so it doesn't fire while the plugin is inactive.
+    // Activation schedules a fresh index rebuild.
+    wp_unschedule_hook( 'htax_rebuild_indexes' );
+    wp_unschedule_hook( 'htax_process_reindex_batch' );
+    wp_unschedule_hook( 'htax_async_rebuild_term_caches' );
 
     // Remove the group taxonomy's archive rewrite rules. Not flush_rewrite_rules(): the plugin's rules are still registered during this request, so flush_rewrite_rules() would rebuild them; dropping the stored rules makes WordPress rebuild them without this plugin on the next request.
     delete_option( 'rewrite_rules' );

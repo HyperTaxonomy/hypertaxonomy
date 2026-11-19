@@ -2,8 +2,8 @@
 /**
  * Post List Shortcodes
  *
- * [ht_post_list]     — Display posts for configured term/group IDs.
- * [ht_related_posts] — Display posts sharing taxonomy terms with the current post.
+ * [htax_post_list]     — Display posts for configured term/group IDs.
+ * [htax_related_posts] — Display posts sharing taxonomy terms with the current post.
  *
  * Both shortcodes render server-side HTML using the same CSS class structure as
  * the search widget AJAX results (htax-result-item, htax-result-content, etc.)
@@ -26,19 +26,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
+    /**
+     * Register the [htax_post_list] shortcode and its AJAX paging handlers.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_post_list', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_post_list', array( $this, 'shortcode_handler' ) );
 
         // Register AJAX actions once (static flag prevents duplicate registration
         // when HyperTaxonomy_Shortcode_Related_Posts is also instantiated).
         static $ajax_registered = false;
         if ( ! $ajax_registered ) {
-            add_action( 'wp_ajax_htax_post_list_page',        array( $this, 'ajax_load_page' ) );
+            add_action( 'wp_ajax_htax_post_list_page', array( $this, 'ajax_load_page' ) );
             add_action( 'wp_ajax_nopriv_htax_post_list_page', array( $this, 'ajax_load_page' ) );
             $ajax_registered = true;
         }
     }
 
+    /**
+     * Default shortcode attributes.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         return array(
             // Term/group selection — same 4-step logic as term display shortcodes
@@ -117,6 +128,9 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
     /**
      * Shortcode handler.
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         $this->enqueue_styles();
@@ -134,7 +148,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
         // When the query terms come from a source post (related posts), weight each
         // term by how central it is to that post so results sharing its main topics
-        // rank above those sharing an incidental tag. Plain [ht_post_list] has no
+        // rank above those sharing an incidental tag. Plain [htax_post_list] has no
         // source post (id 0) and uses equal weights.
         $source_post_id = $this->get_source_post_id();
         $term_weights   = $source_post_id
@@ -168,6 +182,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * Returns empty for [htax_post_list]. Overridden by Related Posts to exclude the
      * current post from its own related posts block.
      *
+     * @since 1.0.0
+     *
      * @return int[]
      */
     protected function get_exclude_post_ids() {
@@ -177,9 +193,11 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     /**
      * Source post whose term centrality weights the query, or 0 when there is none.
      *
-     * [ht_post_list] queries author-specified terms with equal weight (0). Related
+     * [htax_post_list] queries author-specified terms with equal weight (0). Related
      * Posts overrides this to return the current post so its terms are weighted by
      * how central each is to that post.
+     *
+     * @since 1.0.0
      *
      * @return int
      */
@@ -190,18 +208,25 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     /**
      * Date window the listed posts must overlap, as SQL-ready GMT datetimes.
      *
-     * [ht_post_list] has none. Related Posts overrides this to build one around the
+     * [htax_post_list] has none. Related Posts overrides this to build one around the
      * current post from days_before / days_after.
+     *
+     * @since 1.0.0
      *
      * @param array $atts Merged shortcode attributes.
      * @return array 'modified_after' and 'modified_before' ('Y-m-d H:i:s' GMT); '' = no limit.
      */
     protected function get_date_window( $atts ) {
-        return array( 'modified_after' => '', 'modified_before' => '' );
+        return array(
+            'modified_after' => '',
+            'modified_before' => '',
+        );
     }
 
     /**
      * A 'Y-m-d H:i:s' datetime, or '' for anything else.
+     *
+     * @since 1.0.0
      *
      * @param mixed $value Raw value.
      * @return string
@@ -223,6 +248,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      *
      * Overridden by HyperTaxonomy_Shortcode_Related_Posts to derive terms from the
      * current post context instead of from hardcoded attributes.
+     *
+     * @since 1.0.0
      *
      * @param  array $atts Merged shortcode attributes.
      * @return int[]       Term IDs to query.
@@ -250,6 +277,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * empty (meaning "all"). Returns a clean CSV (or empty string), preserving the
      * empty/all and multi-taxonomy cases that a bare sanitize_key() would mangle.
      *
+     * @since 1.0.0
+     *
      * @param  mixed $value Raw taxonomy attribute.
      * @return string       Clean CSV of taxonomy slugs, or empty string.
      */
@@ -262,36 +291,15 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     }
 
     /**
-     * The relationship-type paths that count toward scoring for one taxonomy,
-     * gated by that taxonomy's enabled features. Hierarchy only applies to
-     * hierarchical taxonomies; container/redirect_target follow the per-taxonomy
-     * feature flags. Direct assignment always counts.
-     *
-     * @param  string $taxonomy Taxonomy slug.
-     * @return string[]         Allowed relationship_type values.
-     */
-    protected function compute_allowed_rel_types( $taxonomy ) {
-        $allowed = array( 'direct' );
-        if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-            $allowed[] = 'hierarchy';
-        }
-        if ( htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
-            $allowed[] = 'container';
-        }
-        if ( htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
-            $allowed[] = 'redirect_target';
-        }
-        return $allowed;
-    }
-
-    /**
      * Resolve the set of taxonomies a query spans, for relationship-type gating.
      *
      * A single explicit slug or a CSV returns those taxonomies. An empty value
      * derives the distinct taxonomies of the query term IDs (WP term IDs are
-     * globally unique, so this is authoritative) — letting [ht_related_posts]
+     * globally unique, so this is authoritative) — letting [htax_related_posts]
      * with taxonomy="" span every taxonomy the post has terms in, and keeping
      * AJAX pagination correct without threading a taxonomy list.
+     *
+     * @since 1.0.0
      *
      * @param  string|array $taxonomy Taxonomy slug, CSV, array, or empty.
      * @param  int[]        $term_ids Query term IDs (used when taxonomy is empty).
@@ -316,8 +324,10 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         if ( empty( $ids ) ) {
             return array();
         }
-        $ids_str = implode( ',', $ids );
-        $found   = $wpdb->get_col( "SELECT DISTINCT taxonomy FROM {$wpdb->term_taxonomy} WHERE term_id IN ($ids_str)" );
+        $found = $wpdb->get_col( $wpdb->prepare(
+            "SELECT DISTINCT taxonomy FROM {$wpdb->term_taxonomy} WHERE term_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+            $ids
+        ) );
         return array_values( array_unique( array_filter( array_map( 'sanitize_key', (array) $found ) ) ) );
     }
 
@@ -336,6 +346,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * selected terms) stays additive. Relationship-type weights are baked into strength
      * at index time and gated per taxonomy at query time.
      *
+     * @since 1.0.0
+     *
      * @param  int[]            $term_ids         Term IDs to query.
      * @param  string|string[]  $taxonomy         Taxonomy slug, CSV, or '' (derive from term IDs) — used for the per-taxonomy relationship-type gate.
      * @param  array            $atts             Merged shortcode attributes.
@@ -348,19 +360,22 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         global $wpdb;
 
         if ( empty( $term_ids ) ) {
-            return array( 'post_ids' => array(), 'total' => 0, 'max_pages' => 0 );
+            return array(
+                'post_ids' => array(),
+                'total' => 0,
+                'max_pages' => 0,
+            );
         }
 
-        $term_ids       = array_map( 'intval', $term_ids );
-        $term_ids_str   = implode( ',', $term_ids );
+        $term_ids = array_map( 'intval', $term_ids );
 
         // Taxonomies in play for relationship-type gating and group expansion. A
         // single explicit slug → that taxonomy; a CSV → those taxonomies; empty →
-        // derived from the query term IDs (so [ht_related_posts] taxonomy="" spans
+        // derived from the query term IDs (so [htax_related_posts] taxonomy="" spans
         // every taxonomy the post has terms in, and AJAX pagination stays correct).
         $gate_taxonomies = $this->parse_query_taxonomies( $taxonomy, $term_ids );
 
-        $posts_per_page = max( 1, intval( $atts['posts_per_page'] ) );
+        $posts_per_page = htax_clamp_search_page_size( $atts['posts_per_page'] );
         $max_results    = max( 0, intval( $atts['max_results'] ?? 0 ) );
         $page           = max( 1, (int) $page );
         $offset         = ( $page - 1 ) * $posts_per_page;
@@ -369,7 +384,11 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         $effective_limit = $posts_per_page;
         if ( $max_results > 0 ) {
             if ( $offset >= $max_results ) {
-                return array( 'post_ids' => array(), 'total' => 0, 'max_pages' => 0 );
+                return array(
+                    'post_ids' => array(),
+                    'total' => 0,
+                    'max_pages' => 0,
+                );
             }
             $effective_limit = min( $posts_per_page, $max_results - $offset );
         }
@@ -385,7 +404,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // filter_groups: expand each group to its member term IDs (AND across groups, OR within each group)
         $filter_group_term_sets = array();
         if ( ! empty( $atts['filter_groups'] ) ) {
-            $filter_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_groups'], 'group' ) ) ) );
+            $filter_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_groups'], HTAX_GROUP_TAXONOMY ) ) ) );
             foreach ( $filter_group_ids as $fg_id ) {
                 $members = array();
                 foreach ( $gate_taxonomies as $gt ) {
@@ -409,7 +428,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // filter_out_groups: expand each group; posts with any term from any of these groups are excluded
         $filter_out_all_term_ids = $filter_out_term_ids;
         if ( ! empty( $atts['filter_out_groups'] ) ) {
-            $filter_out_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_out_groups'], 'group' ) ) ) );
+            $filter_out_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_out_groups'], HTAX_GROUP_TAXONOMY ) ) ) );
             foreach ( $filter_out_group_ids as $fog_id ) {
                 foreach ( $gate_taxonomies as $gt ) {
                     $group_terms = htax_get_terms_in_groups( array( $fog_id ), $gt );
@@ -424,7 +443,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // Sorted filter_out_groups IDs for cache key (group IDs, not expanded term IDs)
         $sorted_filter_out_group_ids = array();
         if ( ! empty( $atts['filter_out_groups'] ) ) {
-            $sorted_filter_out_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_out_groups'], 'group' ) ) ) );
+            $sorted_filter_out_group_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $atts['filter_out_groups'], HTAX_GROUP_TAXONOMY ) ) ) );
             sort( $sorted_filter_out_group_ids );
         }
 
@@ -448,20 +467,10 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         $exclude_ids_int = array_values( array_filter( array_map( 'intval', (array) $exclude_post_ids ) ) );
         sort( $exclude_ids_int );
 
-        // Compact orderby key: first char of field + D/A for direction, segments joined by dash.
-        // e.g. "date:DESC,title:ASC" → "dD-tA", "relevance:DESC" → "rD", "date" → "d".
-        $orderby_raw  = sanitize_text_field( $atts['orderby'] ?? 'date' );
-        $ob_parts     = array();
-        foreach ( explode( ',', $orderby_raw ) as $ob_seg ) {
-            $ob_seg = trim( strtolower( $ob_seg ) );
-            if ( strpos( $ob_seg, ':' ) !== false ) {
-                list( $ob_field, $ob_dir ) = explode( ':', $ob_seg, 2 );
-                $ob_parts[] = substr( $ob_field, 0, 1 ) . ( 'desc' === $ob_dir ? 'D' : 'A' );
-            } else {
-                $ob_parts[] = substr( $ob_seg, 0, 1 );
-            }
-        }
-        $orderby_key = implode( '-', array_filter( $ob_parts ) ) ?: 'd';
+        // The sort order as parsed (fields are validated there), hashed: abbreviating field
+        // names would make last_comment and last_activity share a key.
+        $orderby_raw = sanitize_text_field( $atts['orderby'] ?? 'date' );
+        $orderby_key = substr( md5( (string) wp_json_encode( htax_parse_orderby( $orderby_raw ) ) ), 0, 8 );
 
         $sorted_filter_out_term_ids = $filter_out_term_ids;
         sort( $sorted_filter_out_term_ids );
@@ -470,10 +479,18 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
         // Date window (related posts): a post qualifies when its last update (its
         // publication date if never updated) falls inside it. Either bound is optional.
-        $modified_after   = self::sanitize_gmt_datetime( $atts['modified_after'] ?? '' );
+        $modified_after  = self::sanitize_gmt_datetime( $atts['modified_after'] ?? '' );
         $modified_before = self::sanitize_gmt_datetime( $atts['modified_before'] ?? '' );
-        $date_clause      = ( '' !== $modified_after ? $wpdb->prepare( ' AND pt.post_modified_gmt > %s', $modified_after ) : '' )
+        $date_clause     = ( '' !== $modified_after ? $wpdb->prepare( ' AND pt.post_modified_gmt > %s', $modified_after ) : '' )
                           . ( '' !== $modified_before ? $wpdb->prepare( ' AND pt.post_modified_gmt <= %s', $modified_before ) : '' );
+
+        // The post fields the result depends on (sort order, search, date window), so a
+        // post edit clears only the lists that a changed field can affect.
+        $dependency_letters = htax_post_list_dependency_letters(
+            array_keys( htax_parse_orderby( $orderby_raw ) ),
+            '' !== $search_string,
+            '' !== $date_clause
+        );
 
         $cache_key = 'htax_pl_t' . implode( '_t', $sorted_term_ids )
                    . ( ! empty( $sorted_filter_term_ids ) ? '_f' . implode( '_f', $sorted_filter_term_ids ) : '' )
@@ -488,6 +505,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
                    . ( ! empty( $exclude_ids_int ) ? '_x' . implode( '-', $exclude_ids_int ) : '' )
                    . ( '' !== $search_string ? '_s' . substr( md5( $search_string ), 0, 8 ) : '' )
                    . ( '' !== $date_clause ? '_w' . substr( md5( $modified_after . '|' . $modified_before ), 0, 8 ) : '' )
+                   . ( '' !== $dependency_letters ? '_k' . $dependency_letters : '' )
                    . ( htax_can_see_hidden_terms() ? 'H' : '' );
 
         // Never cache results shaped by a user-driven inline filter panel (htax_filter /
@@ -506,26 +524,19 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
             }
         }
 
-        // Build the relationship-type gate per taxonomy. The search index stores a
-        // taxonomy on every row, so each taxonomy's enabled relationship features
-        // gate its own rows. Single-taxonomy callers ([ht_post_list]) yield one
-        // branch; [ht_related_posts] may span several taxonomies (taxonomy="" or a
-        // CSV) and OR their gates together.
-        $tax_gate_parts  = array();
-        $tax_gate_params = array();
-        foreach ( $gate_taxonomies as $gt ) {
-            $allowed = $this->compute_allowed_rel_types( $gt );
-            $ph      = implode( ',', array_fill( 0, count( $allowed ), '%s' ) );
-            $tax_gate_parts[]  = "(st.taxonomy = %s AND st.relationship_type IN ($ph))";
-            $tax_gate_params[] = $gt;
-            foreach ( $allowed as $rt ) {
-                $tax_gate_params[] = $rt;
-            }
+        // Relationship-type gate per taxonomy: the search index stores a taxonomy on every
+        // row, so each taxonomy's enabled relationship features gate its own rows. Every
+        // expansion counts for a list (the search-only Term Relationship Expansion setting
+        // doesn't apply). [htax_post_list] has one taxonomy; [htax_related_posts] may span
+        // several (taxonomy="" or a CSV), their gates ORed together.
+        if ( empty( $gate_taxonomies ) ) {
+            return array(
+                'post_ids' => array(),
+                'total' => 0,
+                'max_pages' => 0,
+            );
         }
-        if ( empty( $tax_gate_parts ) ) {
-            return array( 'post_ids' => array(), 'total' => 0, 'max_pages' => 0 );
-        }
-        $rel_type_clause = $wpdb->prepare( ' AND (' . implode( ' OR ', $tax_gate_parts ) . ')', ...$tax_gate_params );
+        $rel_type_clause = htax_relationship_gate_sql( $gate_taxonomies, 'st', HTAX_RELATIONSHIP_EXPANSIONS );
 
         // Relationship-type weights are baked into the strength column at index time.
 
@@ -537,7 +548,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         $keyword_params = array();
         $relevance_col  = 'term_relevance';
         if ( '' !== $search_string ) {
-            $text_weights   = array_replace( htax_get_default_text_weights(), htax_get_setting( 'relevance_multipliers', array() ) );
+            $text_weights   = htax_get_setting( 'relevance_multipliers' );
             $title_weight   = floatval( $text_weights['title'] );
             $content_weight = floatval( $text_weights['content'] );
             $excerpt_weight = floatval( $text_weights['excerpt'] );
@@ -546,9 +557,21 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
             $general = $parsed['general'];
 
             $field_defs = array(
-                array( 'col' => 'pt.title',   'terms' => $parsed['title'],   'weight' => $title_weight   ),
-                array( 'col' => 'pt.body',    'terms' => $parsed['body'],    'weight' => $content_weight ),
-                array( 'col' => 'pt.excerpt', 'terms' => $parsed['excerpt'], 'weight' => $excerpt_weight ),
+                array(
+                    'col' => 'pt.title',
+                    'terms' => $parsed['title'],
+                    'weight' => $title_weight,
+                ),
+                array(
+                    'col' => 'pt.body',
+                    'terms' => $parsed['body'],
+                    'weight' => $content_weight,
+                ),
+                array(
+                    'col' => 'pt.excerpt',
+                    'terms' => $parsed['excerpt'],
+                    'weight' => $excerpt_weight,
+                ),
             );
 
             foreach ( $field_defs as $fd ) {
@@ -560,8 +583,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
                 if ( '' === $bq ) {
                     continue;
                 }
-                $keyword_select   .= sprintf( ' + COALESCE(MATCH(%s) AGAINST(%%s IN BOOLEAN MODE) * %F, 0)', $fd['col'], $fd['weight'] );
-                $keyword_params[]  = $bq;
+                $keyword_select  .= sprintf( ' + COALESCE(MATCH(%s) AGAINST(%%s IN BOOLEAN MODE) * %F, 0)', $fd['col'], $fd['weight'] );
+                $keyword_params[] = $bq;
             }
 
             if ( '' !== $keyword_select ) {
@@ -572,9 +595,17 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // Exclude specific post IDs (e.g. current post for related posts)
         $exclude_clause = '';
         if ( ! empty( $exclude_ids_int ) ) {
-            $safe_ids       = implode( ',', $exclude_ids_int );
-            $exclude_clause = " AND st.post_id NOT IN ($safe_ids)";
+            $exclude_clause = $wpdb->prepare(
+                ' AND st.post_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude_ids_int ), '%d' ) ) . ')',
+                $exclude_ids_int
+            );
         }
+
+        // The query's terms, as a prepared condition shared by the count and main queries.
+        $term_ids_clause = $wpdb->prepare(
+            'st.term_id IN (' . implode( ',', array_fill( 0, count( $term_ids ), '%d' ) ) . ')',
+            $term_ids
+        );
 
         // Exclude hidden terms; privileged users get a separate cache variant (see cache key above)
         $hidden_clause = htax_get_hidden_term_filter_clause( 'st.is_hidden' );
@@ -606,22 +637,27 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
         // Count query: same WHERE/JOIN as main query, no ORDER BY or LIMIT
         $ptt       = $wpdb->prefix . 'htax_post_text';
-        $count_sql = "SELECT COUNT(DISTINCT st.post_id)
+        $total = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(DISTINCT st.post_id)
              FROM {$wpdb->prefix}htax_search_terms st
-             INNER JOIN {$ptt} pt ON pt.post_id = st.post_id AND pt.post_status = 'publish'
-             WHERE st.term_id IN ($term_ids_str)
+             INNER JOIN {$ptt} pt ON pt.post_id = st.post_id AND pt.post_status = %s
+             WHERE $term_ids_clause
                $rel_type_clause
                $hidden_clause
                $exclude_clause
                $model_clause
                $post_type_clause
                $date_clause
-               $filter_sql";
-
-        $total = (int) $wpdb->get_var( $count_sql );
+               $filter_sql",
+            'publish'
+        ) );
 
         if ( htax_handle_db_error( 'htax_post_list_count', array() ) !== false ) {
-            return array( 'post_ids' => array(), 'total' => 0, 'max_pages' => 0 );
+            return array(
+                'post_ids' => array(),
+                'total' => 0,
+                'max_pages' => 0,
+            );
         }
 
         // Main query: per-term relevance combines all rows for a (post, term) pair via
@@ -637,7 +673,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // the noisy-OR product above 1 and yield a negative combined score.
         $weight_mult = htax_build_term_weight_multiplier( (array) $term_weights, 'term_id' );
 
-        $sql = $wpdb->prepare(
+        $rows = $wpdb->get_results( $wpdb->prepare(
             "SELECT s.post_id,
                     s.term_relevance{$keyword_select} AS {$relevance_col}
              FROM (
@@ -646,7 +682,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
                      SELECT st.post_id AS post_id, st.term_id AS term_id,
                             1 - EXP(SUM(LN(LEAST(1, GREATEST(1 - st.strength, 0.000001))))) AS term_score
                      FROM {$wpdb->prefix}htax_search_terms st
-                     WHERE st.term_id IN ($term_ids_str)
+                     WHERE $term_ids_clause
                        $rel_type_clause
                        $hidden_clause
                        $exclude_clause
@@ -663,14 +699,18 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
              ORDER BY $order_by_sql
              LIMIT %d OFFSET %d",
             ...array_merge( $keyword_params, array( $effective_limit, $offset ) )
-        );
-
-        $rows = $wpdb->get_results( $sql );
+        ) );
 
         if ( htax_handle_db_error( 'htax_post_list_query', array() ) !== false ) {
-            return array( 'post_ids' => array(), 'total' => 0, 'max_pages' => 0 );
+            return array(
+                'post_ids' => array(),
+                'total' => 0,
+                'max_pages' => 0,
+            );
         }
-        $post_ids = array_map( function( $row ) { return (int) $row->post_id; }, $rows );
+        $post_ids = array_map( function ( $row ) {
+            return (int) $row->post_id;
+        }, $rows );
 
         $effective_total = ( $max_results > 0 ) ? min( $total, $max_results ) : $total;
 
@@ -681,7 +721,13 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         );
 
         if ( $use_cache ) {
-            htax_set_transient( $cache_key, $result, htax_get_cache_duration( 'shortcode' ) );
+            // Lists are cleared when their posts or terms change, so a duration of 0 keeps them
+            // until then. They still get an expiry, which keeps them out of the autoloaded
+            // options: at most 30 days (the setting's maximum), and a day for lists requested
+            // over AJAX, whose parameters visitors choose, so their number stays bounded.
+            $limit = wp_doing_ajax() ? DAY_IN_SECONDS : MONTH_IN_SECONDS;
+            $ttl   = htax_get_cache_duration( 'shortcode' );
+            htax_set_transient( $cache_key, $result, 0 === $ttl ? $limit : min( $ttl, $limit ) );
         }
 
         return $result;
@@ -692,11 +738,14 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * data attributes for pagination. The inner posts and nav are replaced in-place
      * on subsequent page loads without a URL change.
      *
-     * @param  WP_Post[] $posts            Posts to display.
-     * @param  int[]     $term_ids         Pre-resolved term IDs (stored in data attrs for AJAX).
-     * @param  int[]     $exclude_post_ids Post IDs excluded from results (stored for AJAX).
-     * @param  int       $current_page     Current page number.
-     * @param  int       $max_pages        Total number of pages.
+     * @since 1.0.0
+     *
+     * @param WP_Post[] $posts            Posts to display.
+     * @param int[]     $term_ids         Pre-resolved term IDs (stored in data attrs for AJAX).
+     * @param int[]     $exclude_post_ids Post IDs excluded from results (stored for AJAX).
+     * @param int       $current_page     Current page number.
+     * @param int       $max_pages        Total number of pages.
+     * @param int       $source_post_id   Source post ID.
      * @return string
      */
     protected function render_post_list( $posts, $term_ids, $exclude_post_ids, $current_page, $max_pages, $source_post_id = 0 ) {
@@ -744,9 +793,9 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
             esc_attr( $format ),
             esc_attr( $this->htax_atts['class'] ),
             esc_attr( $this->htax_atts['search'] ?? '' ),
-            esc_attr( $this->htax_atts['prepend'] ?? '' ),
-            esc_attr( $this->htax_atts['append'] ?? '' ),
-            esc_attr( $this->htax_atts['no_results_message'] ),
+            htax_esc_attr_html( $this->htax_atts['prepend'] ?? '' ),
+            htax_esc_attr_html( $this->htax_atts['append'] ?? '' ),
+            htax_esc_attr_html( $this->htax_atts['no_results_message'] ),
             esc_attr( sanitize_key( $this->htax_atts['image_size'] ?? 'medium' ) ),
             max( 1, intval( $this->htax_atts['columns'] ?? 1 ) ),
             max( 0, (int) $source_post_id ),
@@ -761,14 +810,14 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
             ? trim( $this->htax_atts['sort_order_options'] )
             : '';
 
-        $columns     = max( 1, intval( $this->htax_atts['columns'] ?? 1 ) );
-        $col_style   = $columns > 1 ? ' style="--htax-columns:' . $columns . '"' : '';
-        $wrapper  = '<div class="htax-post-list-wrapper"' . $data_attrs . '>';
-        $wrapper .= '<div class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $col_style . '>';
-        $wrapper .= $this->render_posts_inner( $posts, $start_index );
-        $wrapper .= '</div>'; // .htax-post-list
-        $wrapper .= $this->render_pagination_nav( $current_page, $max_pages );
-        $wrapper .= '</div>'; // .htax-post-list-wrapper
+        $columns   = max( 1, intval( $this->htax_atts['columns'] ?? 1 ) );
+        $col_style = $columns > 1 ? ' style="--htax-columns:' . $columns . '"' : '';
+        $wrapper   = '<div class="htax-post-list-wrapper"' . $data_attrs . '>';
+        $wrapper  .= '<div class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $col_style . '>';
+        $wrapper  .= $this->render_posts_inner( $posts, $start_index );
+        $wrapper  .= '</div>'; // .htax-post-list
+        $wrapper  .= $this->render_pagination_nav( $current_page, $max_pages );
+        $wrapper  .= '</div>'; // .htax-post-list-wrapper
 
         // Inline filter panel.
         $filter_html  = '';
@@ -788,7 +837,10 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
                     $primary_seed_ids = array_values( array_filter( array_map( 'intval', htax_parse_term_ids( $this->htax_atts['filter_terms'], $this->sanitize_taxonomy_att( $this->htax_atts['taxonomy'] ) ) ) ) );
                 }
                 $resolved    = htax_resolve_filter_configs( $raw_filter_configs, array(), null, $primary_seed_ids, (string) $this->htax_atts['post_type'] );
-                $filter_html = htax_render_filter_options( $resolved, array( 'action' => '', 'class' => $filter_class ), array() );
+                $filter_html = htax_render_filter_options( $resolved, array(
+                    'action' => '',
+                    'class' => $filter_class,
+                ), array() );
             }
         }
 
@@ -808,7 +860,7 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
                 ) );
             }
             $controls_bar = '<div class="htax-controls-bar">' . $filter_html . $picker . '</div>';
-            $output = '<div class="htax-post-list-block">' . $controls_bar . $wrapper . '</div>';
+            $output       = '<div class="htax-post-list-block">' . $controls_bar . $wrapper . '</div>';
         } else {
             $output = $wrapper;
         }
@@ -826,15 +878,17 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      *
      * For div format: renders full article cards with optional thumbnail/excerpt/meta.
      *
-     * @param  WP_Post[] $posts
-     * @param  int       $start_index  1-based index of the first post (used for ol start= attribute).
+     * @since 1.0.0
+     *
+     * @param WP_Post[] $posts       Posts to render.
+     * @param int       $start_index 1-based index of the first post (used for ol start= attribute).
      * @return string
      */
     protected function render_posts_inner( $posts, $start_index = 1 ) {
         $format = $this->sanitize_format( $this->htax_atts['format'] ?? 'ul' );
 
         $prepend_tpl = $this->htax_atts['prepend'] ?? '';
-        $append_tpl  = $this->htax_atts['append']  ?? '';
+        $append_tpl  = $this->htax_atts['append'] ?? '';
 
         if ( 'div' !== $format ) {
             $attrs    = ( 'ol' === $format && $start_index > 1 ) ? ' start="' . intval( $start_index ) . '"' : '';
@@ -860,8 +914,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         }
 
         $template       = sanitize_html_class( $this->htax_atts['template'] );
-        $show_thumbnail = ( $this->htax_atts['show_thumbnail'] === 'true' );
-        $show_excerpt   = ( $this->htax_atts['show_excerpt']   === 'true' );
+        $show_thumbnail = ( 'true' === $this->htax_atts['show_thumbnail'] );
+        $show_excerpt   = ( 'true' === $this->htax_atts['show_excerpt'] );
         $meta_tpl       = $this->htax_atts['meta'] ?? '';
         $image_size     = sanitize_key( $this->htax_atts['image_size'] ?? 'medium' );
 
@@ -875,14 +929,17 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     /**
      * Render a single post article.
      *
-     * @param  WP_Post $post
-     * @param  string  $template
-     * @param  bool    $show_thumbnail
-     * @param  bool    $show_excerpt
-     * @param  string  $meta_tpl     Meta line template. Supports {date}, {author}, {modified}.
-     *                               Empty string = hide the meta line.
-     * @param  string  $prepend_tpl  Raw prepend template (placeholders not yet replaced).
-     * @param  string  $append_tpl   Raw append template (placeholders not yet replaced).
+     * @since 1.0.0
+     *
+     * @param WP_Post $post           Post object.
+     * @param string  $template       Template (style variant) name.
+     * @param bool    $show_thumbnail Whether to show the featured image.
+     * @param bool    $show_excerpt   Whether to show the excerpt.
+     * @param string  $meta_tpl       Meta line template. Supports {date}, {author}, {modified}.
+     *                                Empty string = hide the meta line.
+     * @param string  $prepend_tpl    Raw prepend template (placeholders not yet replaced).
+     * @param string  $append_tpl     Raw append template (placeholders not yet replaced).
+     * @param string  $image_size     Image size name.
      * @return string
      */
     protected function render_post( $post, $template, $show_thumbnail, $show_excerpt, $meta_tpl = '{date} by {author}', $prepend_tpl = '', $append_tpl = '', $image_size = 'medium' ) {
@@ -934,8 +991,10 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * Returns an empty string when there is only one page — the nav element is
      * omitted entirely rather than rendered hidden.
      *
-     * @param  int $current_page
-     * @param  int $max_pages
+     * @since 1.0.0
+     *
+     * @param int $current_page Current page number, 1-based.
+     * @param int $max_pages    Total number of pages.
      * @return string
      */
     protected function render_pagination_nav( $current_page, $max_pages ) {
@@ -977,17 +1036,24 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * Accepts pre-resolved term IDs and query parameters from the client (stored as
      * data attributes by the initial render), runs the same query, and returns the
      * rendered posts HTML and pagination nav as JSON.
+     *
+     * @since 1.0.0
      */
     public function ajax_load_page() {
         check_ajax_referer( 'htax_post_list', 'nonce' );
+        // Anyone can call this handler, and each distinct request is cached: limit the rate
+        // as the other public search requests are.
+        if ( ! htax_check_ajax_rate_limit( 'post_list_page' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Rate limit exceeded. Please wait a moment and try again.', 'hypertaxonomy' ) ), 429 );
+        }
 
-        $page         = max( 1, intval( wp_unslash( $_POST['page'] ?? 1 ) ) );
-        $taxonomy     = $this->sanitize_taxonomy_att( sanitize_text_field( wp_unslash( $_POST['taxonomy'] ?? 'post_tag' ) ) );
-        $term_ids     = array_values( array_filter( array_map(
+        $page           = max( 1, intval( wp_unslash( $_POST['page'] ?? 1 ) ) );
+        $taxonomy       = $this->sanitize_taxonomy_att( sanitize_text_field( wp_unslash( $_POST['taxonomy'] ?? 'post_tag' ) ) );
+        $term_ids       = array_values( array_filter( array_map(
             'intval',
             explode( ',', sanitize_text_field( wp_unslash( $_POST['term_ids'] ?? '' ) ) )
         ) ) );
-        $exclude_ids  = array_values( array_filter( array_map(
+        $exclude_ids    = array_values( array_filter( array_map(
             'intval',
             explode( ',', sanitize_text_field( wp_unslash( $_POST['exclude_ids'] ?? '' ) ) )
         ) ) );
@@ -998,7 +1064,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         }
 
         // Re-derive source-post term weights for paginated pages (related posts).
-        $term_weights = $source_post_id > 0
+        // Anyone can call this handler, so only a post visitors can see may serve as the source.
+        $term_weights = $source_post_id > 0 && is_post_publicly_viewable( $source_post_id )
             ? htax_get_post_term_strengths( $source_post_id, $term_ids )
             : array();
 
@@ -1008,13 +1075,13 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         // and submit action modes do not connect to [htax_post_list] and never reach here.
         $user_filter_sql = '';
         if ( ! empty( $_POST['htax_filter'] ) ) {
-            $filter_state    = htax_parse_filter_state_ajax( wp_unslash( $_POST['htax_filter'] ) );
+            $filter_state    = htax_parse_filter_state_ajax( htax_decode_json_request( wp_unslash( $_POST['htax_filter'] ) ) ?? array() );
             $user_filter_sql = htax_build_filter_sql( $filter_state );
         }
 
         $this->htax_atts = array(
             'taxonomy'        => $taxonomy,
-            'posts_per_page'  => max( 1, intval( wp_unslash( $_POST['posts_per_page'] ?? 10 ) ) ),
+            'posts_per_page'  => htax_clamp_search_page_size( intval( wp_unslash( $_POST['posts_per_page'] ?? 10 ) ) ),
             'max_results'     => max( 0, intval( wp_unslash( $_POST['max_results'] ?? 0 ) ) ),
             'post_type'       => sanitize_key( wp_unslash( $_POST['post_type'] ?? 'post' ) ),
             'orderby'         => sanitize_text_field( wp_unslash( $_POST['orderby'] ?? 'date:desc' ) ),
@@ -1041,7 +1108,10 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
         $result = $this->query_posts_by_term_ids( $term_ids, $taxonomy, $this->htax_atts, $exclude_ids, $page, $term_weights );
 
         if ( empty( $result['post_ids'] ) ) {
-            wp_send_json_success( array( 'posts' => '', 'nav' => '' ) );
+            wp_send_json_success( array(
+                'posts' => '',
+                'nav' => '',
+            ) );
             return;
         }
 
@@ -1068,6 +1138,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
      * Enqueue the post list pagination script.
      *
      * Called on each shortcode render; skips if already enqueued.
+     *
+     * @since 1.0.0
      */
     protected function enqueue_scripts() {
         if ( wp_script_is( 'htax-post-list', 'enqueued' ) || wp_script_is( 'htax-post-list', 'done' ) ) {
@@ -1091,6 +1163,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     /**
      * Sanitize and validate the format attribute.
      *
+     * @since 1.0.0
+     *
      * @param  string $format  Raw format value from shortcode attribute or POST data.
      * @return string  'ul', 'ol', or 'div'
      */
@@ -1101,6 +1175,8 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
     /**
      * Return the "no results" output: the no_results_message wrapped in a container
      * (if a message is configured), or an empty string.
+     *
+     * @since 1.0.0
      *
      * @return string
      */
@@ -1122,19 +1198,30 @@ class HyperTaxonomy_Shortcode_Post_List extends HyperTaxonomy_Shortcode_Base {
 
 
 // ===========================================================================
-// [ht_related_posts]
+// [htax_related_posts]
 // ===========================================================================
 
 class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post_List {
 
+    /**
+     * Register the [htax_related_posts] shortcode.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_related_posts', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_related_posts', array( $this, 'shortcode_handler' ) );
     }
 
+    /**
+     * Default shortcode attributes: the post list's, ordered by relevance, then date.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         // Default orderby for related posts puts most-relevant first, then newest
         return array_merge( parent::get_default_atts(), array(
-            'orderby'     => 'relevance:desc,date:desc',
+            'orderby'     => HTAX_DEFAULT_ORDERBY,
             'days_before' => '',
             'days_after'  => '',
         ) );
@@ -1147,6 +1234,9 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * local and remote results are scored by both term overlap and title similarity.
      * An explicit `search=""` attribute (empty string) disables this behavior.
      * Any other explicit `search` value overrides the title.
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         if ( ! is_singular() || ! get_the_ID() ) {
@@ -1162,6 +1252,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * explicitly set a `search` attribute (including an empty string to disable).
      *
      * shortcode_atts() has not run yet, so the raw $atts array is inspected.
+     *
+     * @since 1.0.0
      *
      * @param  mixed $atts Raw shortcode/block attributes.
      * @return array
@@ -1183,6 +1275,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * The block render callback already sets up global $post from block context,
      * so get_the_ID() works. The is_singular() guard in shortcode_handler() is
      * not meaningful in a REST/block-renderer context and is intentionally skipped.
+     *
+     * @since 1.0.0
      *
      * @param array $atts Block attributes.
      * @return string Rendered HTML.
@@ -1207,6 +1301,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * from all selected taxonomies are pooled; the query then scores by their
      * combined relationship strength (a post sharing terms across taxonomies ranks
      * higher), with each taxonomy's relationship-type features gated independently.
+     *
+     * @since 1.0.0
      *
      * @param  array $atts Merged shortcode attributes.
      * @return int[]       Direct term IDs of the current post across the selected taxonomies.
@@ -1240,6 +1336,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * current post's type (the opt-in "all taxonomies" mode). A single slug or a
      * CSV → those taxonomies. Only existing taxonomies are returned.
      *
+     * @since 1.0.0
+     *
      * @param  string $taxonomy_att Raw `taxonomy` attribute.
      * @param  int    $post_id      Current post ID.
      * @return string[]             Existing taxonomy slugs.
@@ -1265,6 +1363,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * The excluded post ID is encoded in the wrapper data attributes so that
      * AJAX pagination requests honor the same exclusion.
      *
+     * @since 1.0.0
+     *
      * @return int[]
      */
     protected function get_exclude_post_ids() {
@@ -1279,6 +1379,8 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
      * when it hasn't been updated since. A listed post's last update (its publication
      * date if never updated) falls between the reference minus days_before and the
      * reference plus days_after. Each bound is optional; empty or non-numeric = no limit.
+     *
+     * @since 1.0.0
      *
      * @param array $atts Merged shortcode attributes.
      * @return array 'modified_after' and 'modified_before' ('Y-m-d H:i:s' GMT); '' = no limit.
@@ -1310,12 +1412,13 @@ class HyperTaxonomy_Shortcode_Related_Posts extends HyperTaxonomy_Shortcode_Post
     /**
      * The current post is the source whose term centrality weights the query.
      *
+     * @since 1.0.0
+     *
      * @return int
      */
     protected function get_source_post_id() {
         return (int) get_the_ID();
     }
-
 }
 
 // Initialize shortcodes

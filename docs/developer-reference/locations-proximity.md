@@ -23,15 +23,15 @@ Locations of a hidden term are left out for viewers who can't see it: As the Cro
 
 ## Detection
 
-The integration class checks `function_exists( 'atcf_get_term_ids_within_radius' )` on `plugins_loaded`. Hooks that depend on As the Crow Flies are registered only while it is active. The `[ht_distance_field]` shortcode is registered unconditionally so the tag is recognized in page content at all times; if the plugin is inactive when the shortcode renders, site administrators see a notice and other users see nothing.
+The integration class checks `class_exists( 'ATCF_Distance' )` on `plugins_loaded`. Hooks that depend on As the Crow Flies are registered only while it is active. The `[htax_distance_field]` shortcode is registered unconditionally so the tag is recognized in page content at all times; if the plugin is inactive when the shortcode renders, site administrators see a notice and other users see nothing.
 
-## [ht_distance_field] Shortcode
+## [htax_distance_field] Shortcode
 
 Registered by `HyperTaxonomy_ATCF_Integration::register_distance_shortcode()` (handler `render_distance_shortcode()`). When the form is submitted, the integration hooks `htax_pre_search_fields` to intercept the field before the SQL query runs and replace it with a resolved list of matching term IDs.
 
 **Location resolution order:**
 1. JS-provided coordinates (`_atcf_lat` / `_atcf_lng` POST/GET params, populated by the geolocation button JS)
-2. When the visitor typed a postal code: its centroid (`atcf_get_term_ids_within_radius()`) — a typed place always wins over the sources below
+2. When the visitor typed a postal code: its centroid (`ATCF_Distance::get_term_ids_within_radius()`) — a typed place always wins over the sources below
 3. Otherwise `atcf_get_visitor_location()`: CDN location headers, IP geolocation, then the As the Crow Flies fallback location
 
 The search widget JS injects `_atcf_lat` / `_atcf_lng` hidden fields into the form on init and populates them when the user activates the crosshair geolocation icon. The icon sits inside the postal code input (right edge); clicking it requests browser geolocation, reverse-geocodes the result to a postal code or city name via `window.atcfGeo.reverseGeocode`, populates the input with that label, and turns gray. If the user subsequently edits the input, the icon reactivates and the stored coordinates are cleared. All icon lifecycle logic is handled by `window.atcfGeo.initGeoBtn` (exposed by As the Crow Flies' `frontend.js`); the HyperTaxonomy search widget only provides the `onSuccess`/`onReset` callbacks that write to the hidden fields.
@@ -40,13 +40,13 @@ The `_atcf_lat` / `_atcf_lng` fields are read by `near:me` PowerSearch queries, 
 
 `htax_allowed_field_types` is also hooked to add `'distance'` to the accepted field type list.
 
-Full attribute reference: see [[ht_distance_field]](../user-guide/search-widget.html#ht_distance_field--location-based-distance-filter) in the User Guide.
+Full attribute reference: see [[htax_distance_field]](../user-guide/search-widget.html#htax_distance_field--location-based-distance-filter) in the User Guide.
 
-The `expand` attribute (`all` / `none` / comma-separated `container,hierarchy,redirect`) is available on all search widget field types — `[ht_pills_field]`, `[ht_checklist_field]`, `[ht_hidden_field]`, and `[ht_distance_field]`. It controls which `relationship_type` values are included in the `wp_htax_search_terms` lookup for that field. Normalization is handled by `HyperTaxonomy_Search_Widget::normalize_expand_types()` at query time; `[ht_distance_field]` passes the raw value through unchanged when resolving term IDs.
+The `expand` attribute (`all` / `none` / comma-separated `container,hierarchy,redirect`) is available on all search widget field types — `[htax_pills_field]`, `[htax_checklist_field]`, `[htax_hidden_field]`, and `[htax_distance_field]`. It controls which `relationship_type` values are included in the `wp_htax_search_terms` lookup for that field. Normalization is handled by `HyperTaxonomy_Search_Widget::normalize_expand_types()` at query time; `[htax_distance_field]` passes the raw value through unchanged when resolving term IDs.
 
 ## Location Data in REST Responses (`htax_locations`)
 
-When **Share list of locations** is enabled for a taxonomy in [Settings → HyperTaxonomy → Features](../user-guide/plugin-settings.html#features-tab), term REST responses for that taxonomy include an `htax_locations` field. It is available on both individual term responses and peer collection responses (when `htax_locations` is requested in `_fields`). The field is computed by `ATCF_REST_API::format_term_locations( int $term_id )`, which is owned by As the Crow Flies and caches results per term ID for the lifetime of the request.
+When **Share list of locations** is enabled for a taxonomy in [Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features](../user-guide/plugin-settings.html#features-tab), term REST responses for that taxonomy include an `htax_locations` field. It is available on both individual term responses and peer collection responses (when `htax_locations` is requested in `_fields`). The field is computed by `ATCF_REST_API::format_term_locations( int $term_id )`, which is owned by As the Crow Flies and caches results per term ID for the lifetime of the request.
 
 ```json
 "htax_locations": [
@@ -78,14 +78,14 @@ When As the Crow Flies is active, `htax_parse_search_query()` recognizes proximi
 
 | Syntax | Reference point |
 |---|---|
-| `near:taxonomy:slug[/r]` | All As the Crow Flies locations of the named term, plus its WordPress descendants and HyperTaxonomy inclusions |
-| `near:X[/r]` | X checked against the configured country's postal format (uppercase). Match → postal centroid; no match → slug lookup across all location-enabled taxonomies |
+| `near:taxonomy:slug[/r]` | All As the Crow Flies locations of the named term, plus its WordPress descendants and HyperTaxonomy inclusions; the taxonomy must be location-enabled |
+| `near:X[/r]` | X checked against the configured country's postal format (uppercase). Match&nbsp;→ postal centroid; no match&nbsp;→ slug lookup across all location-enabled taxonomies |
 | `near:me[/r]` | User location — see `get_user_location()` below |
 | `-near:...` | Negation — excludes posts whose terms are in range |
 
 Location-enabled taxonomies are the public taxonomies enabled in As the Crow Flies settings. `near:X` with an ambiguous value (e.g. `near:ny`) tries the postal format first, then falls back to slug lookup — `near:ny` finds and ORs all terms with slug `ny` across the location-enabled taxonomies. The radius `r` is in the site's As the Crow Flies distance unit (`atcf_distance_units`, miles or km), and defaults to 10.
 
-**Country context** — the `near_country` attribute on `[ht_power_search]` (default `'US'`) or the [HT PowerSearch block](../user-guide/powersearch.html#ht-powersearch-block) controls which country's postal format is used for disambiguation and centroid lookup. Example: `[ht_power_search near_country="CA"]` makes `near:H3H2A9` look up a Canadian centroid.
+**Country context** — the `near_country` attribute on `[htax_power_search]` (default `'US'`) or the [HT PowerSearch block](../user-guide/powersearch.html#ht-powersearch-block) controls which country's postal format is used for disambiguation and centroid lookup. Example: `[htax_power_search near_country="CA"]` makes `near:H3H2A9` look up a Canadian centroid.
 
 A post passes `near:` when at least one of its terms in a location-enabled taxonomy has a location in range; posts whose location is unknown (no such terms, or none with a location) do not pass.
 
@@ -110,7 +110,7 @@ The As the Crow Flies integration returns `1 / (1 + d)` per post, `d` being the 
 
 `htax_search_proximity_where` (filter)
 
-Fired by PowerSearch (`perform_indexed_text_search()`) when the query contains `near:` tokens. The search widget's text field doesn't take `near:` (its forms use `[ht_distance_field]`), so it doesn't fire this filter. The returned SQL condition is added to the query's WHERE clause, before ORDER BY / LIMIT, so pagination and result totals reflect it. The As the Crow Flies integration builds the location condition through this filter; other callbacks can add conditions of their own.
+Fired by PowerSearch (`perform_indexed_text_search()`) when the query contains `near:` tokens. The search widget's text field doesn't take `near:` (its forms use `[htax_distance_field]`), so it doesn't fire this filter. The returned SQL condition is added to the query's WHERE clause, before ORDER BY / LIMIT, so pagination and result totals reflect it. The As the Crow Flies integration builds the location condition through this filter; other callbacks can add conditions of their own.
 
 ```php
 add_filter( 'htax_search_proximity_where', function( string $where, array $proximity, string $post_column ): string {
@@ -137,7 +137,7 @@ Each `$proximity` element:
 ]
 ```
 
-**Note on `postal_code` / slug disambiguation:** `location_type='postal_code'` is set whenever the value has no colon and is not `me`. The actual resolution (postal format check → centroid vs. slug lookup) happens in `resolve_reference_points()`, not at parse time, so the raw value is preserved as-is.
+**Note on `postal_code` / slug disambiguation:** `location_type='postal_code'` is set whenever the value has no colon and is not `me`. The actual resolution (postal format check&nbsp;→ centroid vs. slug lookup) happens in `resolve_reference_points()`, not at parse time, so the raw value is preserved as-is.
 
 ## Current visitor's location
 
@@ -152,7 +152,7 @@ $loc = HyperTaxonomy_ATCF_Integration::get_user_location();
 
 It returns `atcf_get_visitor_location()` from As the Crow Flies — the single location chain its own shortcodes and blocks use too: browser coordinates sent with the request (`_atcf_lat` / `_atcf_lng`), CDN location headers, IP geolocation, then that plugin's **Fallback location** setting. The search widget and PowerSearch scripts get the browser coordinates when a query contains `near:me` (`assets/js/htax-geo.js`: `HTAX_Geo.wantsLocation( text )`, and `HTAX_Geo.get()`, which delegates to As the Crow Flies' `atcfGeo.getBrowserLocation()` — the current position, otherwise the last one the browser gave, remembered for 7 days). In POST mode the coordinates are added to the form, so they travel in the results-page token and every page uses the same location.
 
-When a `near:` clause can't be resolved, or `near:me` falls back to the fallback location, the integration records a visitor-facing message with `htax_add_search_notice()` (see [Search Ranking & Notices → Search Notices](search-ranking.html#search-notices)).
+When a `near:` clause can't be resolved, or `near:me` falls back to the fallback location, the integration records a visitor-facing message with `htax_add_search_notice()` (see [Search Ranking & Notices&nbsp;→ Search Notices](search-ranking.html#search-notices)).
 
 ## Terms within range of points
 
@@ -169,9 +169,9 @@ $term_ids = HyperTaxonomy_ATCF_Integration::get_in_range_term_ids( $ref, 16.09, 
 
 The integration calls these As the Crow Flies functions, which are documented with the rest of that plugin's API in its [PHP API](https://hypertaxonomy.org/as-the-crow-flies/developer-reference/php-api.html):
 
-- `atcf_get_term_ids_within_radius()` and `atcf_get_locations_within_radius()` — the distance searches behind `near:` and the distance field.
+- `ATCF_Distance::get_term_ids_within_radius()` and `ATCF_Distance::get_locations_within_radius()` — the distance searches behind `near:` and the distance field.
 - `atcf_get_visitor_location()` — the visitor's location for `near:me`.
-- `atcf_get_postal_centroid()` and `atcf_get_postal_code_format()` — resolving and validating postal codes in `near:` tokens.
+- `ATCF_Distance::get_centroid()` and `ATCF_Distance::postal_code_format()` — resolving and validating postal codes in `near:` tokens.
 - `ATCF_Locations::get_by_term_id()` — a term's locations for the `htax_term_locations` filter, mapped to that filter's keys.
 - `ATCF_Locations::get_aggregated()` — a term's locations across its archive scope, with HyperTaxonomy's hidden terms excluded and its inclusions added.
 - `ATCF_REST_API::format_term_locations()` — the `htax_locations` REST field. HyperTaxonomy calls it behind a `method_exists()` check, since As the Crow Flies may be inactive.
@@ -180,7 +180,7 @@ The integration calls these As the Crow Flies functions, which are documented wi
 
 Cross-site matching of peer/FOAF terms by physical location works through **shared-identifier (URI) matching** — the same mechanism TermConnect uses for knowledge-base identifiers (Wikidata, GeoNames, LCSH) and TermConnect Social handles.
 
-As the Crow Flies exposes a **normalized address** per location (country + postal code + normalized address line) via `ATCF_Locations::get_normalized_addresses()`. HyperTaxonomy's As the Crow Flies integration bridges this into TermConnect by contributing a **normalized-address URI** — e.g. `urn:atcf:place:US:62704:123-main-street` — to the term's `_tc_uris` index through TermConnect's `tc_index_extra_uris` filter.
+As the Crow Flies exposes a **normalized address** per location (country + postal code + normalized address line + normalized second line, such as a suite) via `ATCF_Locations::get_normalized_addresses()`. HyperTaxonomy's As the Crow Flies integration bridges this into TermConnect by contributing a **normalized-address URI** — e.g. `urn:atcf:place:US:62704:123-main-street`, or `urn:atcf:place:US:62704:123-main-street:suite-200` when there is a second line — to the term's `_tconn_uris` index through TermConnect's `tconn_index_extra_uris` filter. Different suites of one building therefore get different URIs and don't match.
 
 Because the URI is derived from the normalized address rather than the term slug or label, the same place matches across sites even when the terms have different slugs and labels. As the Crow Flies itself stays unaware of TermConnect; HyperTaxonomy — which integrates with both — does the bridging.
 
@@ -194,4 +194,4 @@ jQuery( document ).on( 'atcf:termFilterInserted', function( e, $container ) {
 } );
 ```
 
-HyperTaxonomy listens for it to move the filter into its own filter row. `[ht_distance_field]` doesn't fire any event.
+HyperTaxonomy listens for it to move the filter into its own filter row. `[htax_distance_field]` doesn't fire any event.

@@ -18,7 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Extract post IDs from a search results array
  *
- * @param array $results Array of result rows, each expected to have a 'post_id' key
+ * @since 1.0.0
+ *
+ * @param array $results Array of result rows, each expected to have a 'post_id' key.
  * @return array Validated list of integer post IDs
  */
 function htax_extract_post_ids( $results ) {
@@ -61,11 +63,13 @@ function htax_get_term_sort_order( $term_id ) {
  * Format: "field:order,field:order" or "field,field" (defaults to DESC)
  * Example: "relevance:desc,date:desc" or "date,title:asc"
  *
- * @param string $orderby Orderby string
+ * @since 1.0.0
+ *
+ * @param string $orderby Orderby string.
  * @return array Array of field=>order pairs, e.g. ['relevance' => 'DESC', 'date' => 'DESC']
  */
 function htax_parse_orderby( $orderby ) {
-    $parsed = array();
+    $parsed       = array();
     $valid_fields = array( 'relevance', 'date', 'modified', 'title', 'author', 'comment_count', 'last_comment', 'last_activity', 'ID' );
 
     // Split by comma
@@ -117,7 +121,7 @@ function htax_build_orderby_sql( $orderby_parsed, $post_alias = 'pt', $relevance
     $order_parts = array();
     $first_dir   = null;
     foreach ( $orderby_parsed as $field => $dir ) {
-        $dir       = ( 'ASC' === $dir ) ? 'ASC' : 'DESC';
+        $dir = ( 'ASC' === $dir ) ? 'ASC' : 'DESC';
         if ( null === $first_dir ) {
             $first_dir = $dir;
         }
@@ -161,65 +165,6 @@ function htax_build_orderby_sql( $orderby_parsed, $post_alias = 'pt', $relevance
 }
 
 /**
- * Get configured relevance weights for a taxonomy, falling back to defaults.
- *
- * Merges user settings with htax_get_default_relevance_weights() so callers
- * always receive a complete weight array without needing to handle the fallback.
- *
- * @since 1.0
- *
- * @param string     $taxonomy Taxonomy slug.
- * @param array|null $options  htax_settings value to read from; null reads the stored option.
- *                             Lets callers compare weights between old and new settings.
- * @return array Weights keyed by relationship type ('direct', 'hierarchy', 'container', 'redirect').
- */
-function htax_get_relevance_weights( string $taxonomy, ?array $options = null ): array {
-    if ( null === $options ) {
-        $options = get_option( 'htax_settings', array() );
-    }
-    $multipliers = isset( $options['relevance_multipliers'] ) ? $options['relevance_multipliers'] : array();
-    $configured  = isset( $multipliers['taxonomies'][ $taxonomy ] ) ? $multipliers['taxonomies'][ $taxonomy ] : array();
-    return ! empty( $configured ) ? $configured : htax_get_default_relevance_weights( $taxonomy );
-}
-
-/**
- * Default weights for keyword matches in each post field.
- *
- * Used until the site has saved its own values on the Search settings tab, so a site
- * ranks the same before and after its first save.
- *
- * @since 1.0.0
- *
- * @return array{title: float, content: float, excerpt: float}
- */
-function htax_get_default_text_weights() {
-    return array(
-        'title'   => 1.0,
-        'content' => 0.8,
-        'excerpt' => 0.7,
-    );
-}
-
-function htax_get_default_relevance_weights( $taxonomy ) {
-    // Hierarchical taxonomies rank hierarchy above inclusions above redirects, in both
-    // columns. These are the values the Settings screen shows for Categories, so a site
-    // ranks the same before and after its first save of the Search tab.
-    if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-        return array(
-            'direct'    => array( 'explicit' => 1.0, 'text' => 0.5  ),
-            'hierarchy' => array( 'explicit' => 0.7, 'text' => 0.4  ),
-            'container' => array( 'explicit' => 0.6, 'text' => 0.35 ),
-            'redirect'  => array( 'explicit' => 0.5, 'text' => 0.3  ),
-        );
-    }
-    return array(
-        'direct'    => array( 'explicit' => 1.0,  'text' => 0.6  ),
-        'container' => array( 'explicit' => 0.75, 'text' => 0.5  ),
-        'redirect'  => array( 'explicit' => 0.6,  'text' => 0.35 ),
-    );
-}
-
-/**
  * Fetch the IDs of terms with exactly this slug.
  *
  * Used by PowerSearch's singular operators (tag:, category:, term:, a custom taxonomy's
@@ -239,7 +184,7 @@ function htax_get_slug_match_term_ids( string $slug, string $taxonomy = '' ): ar
     }
     // A taxonomy restricts the lookup; without one, every HyperTaxonomy-enabled taxonomy
     // counts (term:slug), which leaves Term Groups out.
-    $taxonomies = '' !== $taxonomy ? array( $taxonomy ) : array_values( array_diff( htax_get_enabled_taxonomies(), array( 'group' ) ) );
+    $taxonomies = '' !== $taxonomy ? array( $taxonomy ) : array_values( array_diff( htax_get_enabled_taxonomies(), array( HTAX_GROUP_TAXONOMY ) ) );
     if ( empty( $taxonomies ) ) {
         return array();
     }
@@ -365,8 +310,10 @@ function htax_apply_sql_orderby_clauses( $clauses, $query ) {
  * Removes 'term_relevance' field (only works with text search) and sets appropriate
  * orderby/order parameters for WP_Query.
  *
- * @param array $orderby_parsed Parsed orderby array from htax_parse_orderby()
- * @param array|WP_Query $query_or_args WP_Query args array or WP_Query object (passed by reference)
+ * @since 1.0.0
+ *
+ * @param array          $orderby_parsed Parsed orderby array from htax_parse_orderby().
+ * @param array|WP_Query $query_or_args  WP_Query args array or WP_Query object (passed by reference).
  * @return array|void Returns modified args array if $query_or_args is array, otherwise modifies WP_Query object directly
  */
 function htax_apply_orderby_to_wp_query( $orderby_parsed, &$query_or_args ) {
@@ -388,7 +335,7 @@ function htax_apply_orderby_to_wp_query( $orderby_parsed, &$query_or_args ) {
             $query_or_args->set( 'order', $order );
         } else {
             $query_or_args['orderby'] = $field;
-            $query_or_args['order'] = $order;
+            $query_or_args['order']   = $order;
         }
     } elseif ( count( $wp_orderby ) > 1 ) {
         // Multiple orderby (WP 4.0+)
@@ -404,7 +351,7 @@ function htax_apply_orderby_to_wp_query( $orderby_parsed, &$query_or_args ) {
             $query_or_args->set( 'order', 'DESC' );
         } else {
             $query_or_args['orderby'] = 'date';
-            $query_or_args['order'] = 'DESC';
+            $query_or_args['order']   = 'DESC';
         }
     }
 
@@ -416,6 +363,9 @@ function htax_apply_orderby_to_wp_query( $orderby_parsed, &$query_or_args ) {
 
 /**
  * Enhance WordPress search
+ *
+ * @since 1.0.0
+ * @param WP_Query $query Query object.
  */
 function htax_enhance_search_query( $query ) {
     if ( ! $query->is_search() || ! $query->is_main_query() || is_admin() ) {
@@ -434,9 +384,8 @@ function htax_enhance_search_query( $query ) {
     }
 
     // Check if enhanced search is enabled (either globally or via parameter)
-    $options = get_option( 'htax_settings', array() );
-    $always_enhance = ! empty( $options['always_enhance_search'] );
-    $param_enhance = isset( $_GET['htax_search'] );
+    $always_enhance = ! empty( htax_get_setting( 'always_enhance_search' ) );
+    $param_enhance  = isset( $_GET['htax_search'] );
 
     if ( ! $always_enhance && ! $param_enhance ) {
         return;
@@ -445,10 +394,7 @@ function htax_enhance_search_query( $query ) {
     $search_in = isset( $_GET['htax_search_in'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_search_in'] ) ) : 'all';
 
     // Get orderby from URL or settings
-    $default_orderby = isset( $options['enhanced_search_orderby'] ) && ! empty( $options['enhanced_search_orderby'] )
-        ? $options['enhanced_search_orderby']
-        : 'relevance:desc,date:desc';
-    $orderby_string = isset( $_GET['htax_orderby'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_orderby'] ) ) : $default_orderby;
+    $orderby_string = isset( $_GET['htax_orderby'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_orderby'] ) ) : htax_get_setting( 'enhanced_search_orderby' );
 
     // Parse orderby parameter
     $orderby_parsed = htax_parse_orderby( $orderby_string );
@@ -466,11 +412,11 @@ function htax_enhance_search_query( $query ) {
     if ( $query->is_feed() ) {
         $posts_per_page = (int) get_option( 'posts_per_rss', 10 );
     } else {
-        $posts_per_page = (int) $query->get( 'posts_per_page' ) > 0 ? (int) $query->get( 'posts_per_page' ) : (int) get_option( 'posts_per_page', 10 );
+        $posts_per_page = (int) $query->get( 'posts_per_page' ) > 0 ? htax_clamp_search_page_size( $query->get( 'posts_per_page' ) ) : htax_get_search_results_per_page();
     }
-    $paged          = htax_get_search_page_number( $query );
-    $power_search   = HyperTaxonomy_Power_Search::get_instance();
-    $search_result  = $power_search->perform_indexed_text_search( $search_text, array(
+    $paged         = htax_get_search_page_number( $query );
+    $power_search  = HyperTaxonomy_Power_Search::get_instance();
+    $search_result = $power_search->perform_indexed_text_search( $search_text, array(
         'search_in'      => $search_in,
         'orderby'        => $orderby_parsed,
         'posts_per_page' => $posts_per_page,
@@ -504,13 +450,17 @@ function htax_handle_widget_post_search( $query ) {
         return;
     }
 
-    $data  = $_POST;
-    $nonce = isset( $data['htax_search_nonce'] ) ? sanitize_text_field( wp_unslash( $data['htax_search_nonce'] ) ) : '';
-
-    // Verify nonce — a state restored from a results URL was verified when submitted.
-    if ( ! htax_is_search_state_request() && ! wp_verify_nonce( $nonce, 'htax-search-widget' ) ) {
-        return;
+    // A direct submission must carry a valid nonce. A state restored from a results URL token
+    // was nonce-verified when it was submitted, and only tokens this site issued are restored
+    // (see htax_restore_search_state()).
+    if ( ! htax_is_search_state_request() ) {
+        if ( ! isset( $_POST['htax_search_nonce'] )
+            || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['htax_search_nonce'] ) ), 'htax_search_widget' ) ) {
+            return;
+        }
     }
+
+    $data = $_POST;
 
     // Get the search widget instance to use its processing methods
     $widget = HyperTaxonomy_Search_Widget::get_instance();
@@ -533,93 +483,30 @@ function htax_handle_widget_post_search( $query ) {
     $query->set( 'post_type', htax_get_indexed_post_types() );
     $query->set( 'post_status', 'publish' );
 
-    // Get field data from JSON, or build from individual POST fields (JS-disabled fallback)
-    if ( ! empty( $data['htax_field_data'] ) ) {
-        // POST submission with JSON field data
-        $field_data_json = wp_unslash( $data['htax_field_data'] );
-        $field_data = json_decode( $field_data_json, true );
-        if ( ! is_array( $field_data ) ) {
-            $field_data = array();
-        }
-    } else {
-        // No JSON field data — build from individual POST fields (JS-disabled fallback)
+    // The field structure the form's script submits ({relation, fields, groups, text_search});
+    // without it (script not running) there is nothing to search by.
+    $field_data = ! empty( $data['htax_field_data'] ) ? htax_decode_json_request( wp_unslash( $data['htax_field_data'] ) ) : null;
+    $field_data = is_array( $field_data ) ? $widget->prepare_submitted_fields( $field_data ) : null;
+    if ( null === $field_data ) {
         $field_data = array();
-
-        // Read all taxonomy parameters from POST
-        foreach ( $data as $key => $value ) {
-            // Skip system fields
-            if ( in_array( $key, array( 'htax_search_nonce', '_wp_http_referer', 'htax_orderby', 'htax_post_search', 'htax_field_data' ), true ) ) {
-                continue;
-            }
-
-            // Skip empty values
-            if ( empty( $value ) ) {
-                continue;
-            }
-
-            // Check if this is a taxonomy field (remove trailing [] if present)
-            $taxonomy = preg_replace( '/\[\]$/', '', $key );
-
-            if ( taxonomy_exists( $taxonomy ) ) {
-                // Handle array values (checkboxes - categories[]=423)
-                if ( is_array( $value ) ) {
-                    $term_ids = array_map( 'intval', array_filter( $value ) );
-                    // Filter out hidden terms if user doesn't have permission
-                    $term_ids = htax_get_visible_term_ids( $term_ids );
-                    if ( ! empty( $term_ids ) ) {
-                        $field_data[ $taxonomy ] = array(
-                            'taxonomy' => $taxonomy,
-                            'terms' => $term_ids,
-                            'match' => 'any',
-                            'type' => 'checklist'
-                        );
-                    }
-                } else {
-                    // Handle comma-separated values (pills - tags=1,2,3)
-                    $term_ids = array_map( 'intval', array_filter( explode( ',', $value ) ) );
-                    // Filter out hidden terms if user doesn't have permission
-                    $term_ids = htax_get_visible_term_ids( $term_ids );
-                    if ( ! empty( $term_ids ) ) {
-                        $field_data[ $taxonomy ] = array(
-                            'taxonomy' => $taxonomy,
-                            'terms' => $term_ids,
-                            'match' => 'any',
-                            'type' => 'pills'
-                        );
-                    }
-                }
-            } else {
-                // Non-taxonomy field - treat as text search field
-                // This allows any field name to be used for text search
-                if ( ! is_array( $value ) ) {
-                    $field_data[ $key ] = array(
-                        'type' => 'text',
-                        'value' => sanitize_text_field( $value )
-                    );
-                }
-            }
-        }
     }
 
     // Extract text search and check for taxonomy terms using helper methods
-    $text_search_data = $widget->extract_text_search_from_fields( $field_data );
-    $text_search_query = $text_search_data['query'];
-    $text_search_in = $text_search_data['search_in'];
-    $has_text_search = ! empty( $text_search_query );
+    $text_search_data   = $widget->extract_text_search_from_fields( $field_data );
+    $text_search_query  = $text_search_data['query'];
+    $text_search_in     = $text_search_data['search_in'];
+    $has_text_search    = ! empty( $text_search_query );
     $has_taxonomy_terms = $widget->has_taxonomy_terms_in_fields( $field_data );
 
     // Parse orderby
     $orderby_string = ! empty( $data['htax_orderby'] )
         ? sanitize_text_field( wp_unslash( $data['htax_orderby'] ) )
-        : 'relevance:desc,date:desc';
+        : HTAX_DEFAULT_ORDERBY;
     $orderby_parsed = htax_parse_orderby( $orderby_string );
-
-    // Check if user wants term relevance scoring
-    $wants_term_relevance = isset( $orderby_parsed['relevance'] );
 
     // Pagination: the form's posts_per_page / max_results (WordPress's Reading setting
     // when absent); the page comes from /page/N/ on the tokenized results URL.
-    $posts_per_page = ! empty( $data['htax_posts_per_page'] ) ? max( 1, (int) $data['htax_posts_per_page'] ) : (int) get_option( 'posts_per_page', 10 );
+    $posts_per_page = ! empty( $data['htax_posts_per_page'] ) ? htax_clamp_search_page_size( $data['htax_posts_per_page'] ) : htax_get_search_results_per_page();
     $max_results    = isset( $data['htax_max_results'] ) ? max( 0, (int) $data['htax_max_results'] ) : 0;
     $paged          = htax_get_search_page_number( $query );
 
@@ -660,6 +547,8 @@ function htax_handle_widget_post_search( $query ) {
  * string short-circuits render_block() for the listed block types.
  *
  * Registered only for htax PowerSearch POST requests.
+ *
+ * @since 1.0.0
  *
  * @param string|null $pre       Existing override, or null to render normally.
  * @param array       $block     Parsed block data.
@@ -716,7 +605,7 @@ function htax_extract_post_body( string $html ): string {
             }
             $text = trim( wp_strip_all_tags( $m[2] ) );
             $url  = trim( $url );
-            return $text !== '' && $url !== '' ? "$text [$url]" : $text . $url;
+            return '' !== $text && '' !== $url ? "$text [$url]" : $text . $url;
         },
         $html
     );
@@ -741,7 +630,7 @@ function htax_extract_post_body( string $html ): string {
             }
             $abbr = trim( wp_strip_all_tags( $m[3] ) );
             $full = trim( $full );
-            return $abbr !== '' && $full !== '' ? "$abbr $full" : $abbr . $full;
+            return '' !== $abbr && '' !== $full ? "$abbr $full" : $abbr . $full;
         },
         $html
     );
@@ -784,6 +673,8 @@ function htax_html_attribute_value( string $attrs, string $name ): ?string {
  *
  * Fires on save_post. Inserts or replaces the row for published, draft, and
  * pending posts; deletes the row when a post transitions to trash or auto-draft.
+ *
+ * @since 1.0.0
  *
  * @param int      $post_id Post ID.
  * @param \WP_Post $post    Post object.
@@ -849,6 +740,8 @@ function htax_sync_post_text_row( $post_id, $post ) {
  * Fires on wp_update_comment_count (3 args: post_id, new_count, old_count).
  * The third argument is accepted by WordPress but not needed here.
  *
+ * @since 1.0.0
+ *
  * @param int $post_id   Post ID.
  * @param int $new_count New comment count.
  */
@@ -887,7 +780,9 @@ function htax_sync_post_text_comment( $post_id, $new_count ) {
  * This function intercepts PowerSearch POST requests and modifies
  * the main WordPress query to show search results using the PowerSearch index.
  *
- * @param WP_Query $query The WordPress query object
+ * @since 1.0.0
+ *
+ * @param WP_Query $query The WordPress query object.
  */
 function htax_handle_power_post_search( $query ) {
     // Check if this is a PowerSearch POST
@@ -900,11 +795,14 @@ function htax_handle_power_post_search( $query ) {
         return;
     }
 
-    // Verify nonce
-    $nonce = isset( $_POST['htax_power_search_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['htax_power_search_nonce'] ) ) : '';
-    // A state restored from a results URL was verified when submitted.
-    if ( ! htax_is_search_state_request() && ! wp_verify_nonce( $nonce, 'htax-power-search' ) ) {
-        return;
+    // A direct submission must carry a valid nonce. A state restored from a results URL token
+    // was nonce-verified when it was submitted, and only tokens this site issued are restored
+    // (see htax_restore_search_state()).
+    if ( ! htax_is_search_state_request() ) {
+        if ( ! isset( $_POST['htax_power_search_nonce'] )
+            || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['htax_power_search_nonce'] ) ), 'htax_power_search' ) ) {
+            return;
+        }
     }
 
     // Suppress query-running Gutenberg blocks (core/latest-posts, core/query, etc.) for the
@@ -922,7 +820,7 @@ function htax_handle_power_post_search( $query ) {
 
     // Get search parameters from POST
     $search_query = sanitize_text_field( wp_unslash( $_POST['query'] ) );
-    $min_length = isset( $_POST['htax_min_length'] ) ? intval( wp_unslash( $_POST['htax_min_length'] ) ) : 3;
+    $min_length   = isset( $_POST['htax_min_length'] ) ? intval( wp_unslash( $_POST['htax_min_length'] ) ) : 3;
 
     // Validate minimum length
     if ( mb_strlen( $search_query ) < $min_length ) {
@@ -932,10 +830,10 @@ function htax_handle_power_post_search( $query ) {
     }
 
     // Build search config from POST data
-    $orderby_string = isset( $_POST['htax_orderby'] ) ? sanitize_text_field( wp_unslash( $_POST['htax_orderby'] ) ) : 'relevance:desc,date:desc';
+    $orderby_string = isset( $_POST['htax_orderby'] ) ? sanitize_text_field( wp_unslash( $_POST['htax_orderby'] ) ) : HTAX_DEFAULT_ORDERBY;
     $orderby_parsed = htax_parse_orderby( $orderby_string );
 
-    $posts_per_page = isset( $_POST['htax_posts_per_page'] ) ? max( 1, intval( wp_unslash( $_POST['htax_posts_per_page'] ) ) ) : htax_get_search_results_per_page();
+    $posts_per_page = isset( $_POST['htax_posts_per_page'] ) ? htax_clamp_search_page_size( intval( wp_unslash( $_POST['htax_posts_per_page'] ) ) ) : htax_get_search_results_per_page();
     $paged          = htax_get_search_page_number( $query );
     $config         = array(
         'search_in'      => isset( $_POST['htax_search_in'] ) ? sanitize_text_field( wp_unslash( $_POST['htax_search_in'] ) ) : 'all',
@@ -994,8 +892,8 @@ function htax_handle_power_post_search( $query ) {
  *
  * @since 1.0.0
  *
- * @param WP_Post $post       Post object to format
- * @param string  $image_size Thumbnail size (default: 'thumbnail')
+ * @param WP_Post $post       Post object to format.
+ * @param string  $image_size Thumbnail size (default: 'thumbnail').
  * @return array Formatted post data with keys: id, title, excerpt, permalink, thumbnail, date, author
  *
  * @example
@@ -1026,10 +924,10 @@ function htax_format_search_result_post( $post, $image_size = 'thumbnail' ) {
  *
  * @since 1.0.0
  *
- * @param array $posts          Array of formatted post data
- * @param int   $total_found    Total number of results found
- * @param int   $posts_per_page Number of posts per page
- * @param int   $current_page   Current page number
+ * @param array $posts          Array of formatted post data.
+ * @param int   $total_found    Total number of results found.
+ * @param int   $posts_per_page Number of posts per page.
+ * @param int   $current_page   Current page number.
  * @param int   $max_results    Optional cap on total results (0 = no cap).
  * @return array Response array with keys: posts, found_posts, max_pages, current_page
  *
@@ -1111,7 +1009,7 @@ function htax_print_search_notices( $query ): void {
 /**
  * Replace post placeholder variables in a template string.
  *
- * Used by [ht_post_list], [ht_related_posts], and [ht_search_results]
+ * Used by [htax_post_list], [htax_related_posts], and [htax_search_results]
  * to process prepend/append content around each result item.
  *
  * Supported placeholders:
@@ -1187,7 +1085,7 @@ function htax_process_post_placeholders( $text, WP_Post $post ) {
     if ( $needs_image ) {
         $thumbnail_id = get_post_thumbnail_id( $post->ID );
         if ( $thumbnail_id ) {
-            $img_src = wp_get_attachment_image_src( $thumbnail_id, 'full' );
+            $img_src                        = wp_get_attachment_image_src( $thumbnail_id, 'full' );
             $replacements['{image_src}']    = $img_src ? esc_url( $img_src[0] ) : '';
             $replacements['{image_width}']  = $img_src ? (int) $img_src[1] : '';
             $replacements['{image_height}'] = $img_src ? (int) $img_src[2] : '';
@@ -1210,8 +1108,8 @@ function htax_process_post_placeholders( $text, WP_Post $post ) {
             if ( isset( $done_tokens[ $token ] ) ) {
                 continue;
             }
-            $done_tokens[ $token ] = true;
-            $size = ! empty( $tmatch[1] ) ? sanitize_key( $tmatch[1] ) : 'medium';
+            $done_tokens[ $token ]  = true;
+            $size                   = ! empty( $tmatch[1] ) ? sanitize_key( $tmatch[1] ) : 'medium';
             $replacements[ $token ] = get_the_post_thumbnail( $post->ID, $size );
         }
     }
@@ -1237,6 +1135,9 @@ function htax_process_post_placeholders( $text, WP_Post $post ) {
  *                             (AND across groups, OR within each group).
  * - $filter_out_term_ids   — post must not be tagged with ANY of these terms.
  *
+ * For viewers who can't see hidden terms, a hidden term never satisfies the first two, as if it
+ * didn't exist. It still excludes posts, like a NOT IN clause in a tax query.
+ *
  * @since 1.0.0
  *
  * @param int[]   $filter_term_ids       Term IDs that must ALL be present (AND).
@@ -1249,49 +1150,46 @@ function htax_build_term_filter_clauses( array $filter_term_ids, array $filter_g
     global $wpdb;
 
     $clauses = array();
+    $hidden  = htax_get_hidden_term_filter_clause( 'fst.is_hidden' );
+    // A filter term counts through the same paths as the list's own terms: each taxonomy's
+    // enabled relationship features (a term ID belongs to one taxonomy).
+    $gate = htax_relationship_gate_sql( htax_get_enabled_taxonomies(), 'fst', HTAX_RELATIONSHIP_EXPANSIONS );
 
     // filter_terms: post must carry ALL of these terms.
     if ( ! empty( $filter_term_ids ) ) {
-        $ft_count        = count( $filter_term_ids );
-        $ft_placeholders = implode( ',', array_fill( 0, $ft_count, '%d' ) );
-        $clauses[]       = $wpdb->prepare(
-            "AND pt.post_id IN (
-                SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                WHERE term_id IN ($ft_placeholders)
-                GROUP BY post_id HAVING COUNT(DISTINCT term_id) = %d
-            )",
-            ...array_merge( $filter_term_ids, array( $ft_count ) )
-        );
+        $clauses[] = 'AND pt.post_id IN (' . htax_filter_terms_subquery( $filter_term_ids ) . $gate . $hidden
+            . $wpdb->prepare( ' GROUP BY fst.post_id HAVING COUNT(DISTINCT fst.term_id) = %d )', count( $filter_term_ids ) );
     }
 
     // filter_groups: at least one term from each group must be present
     // (AND across groups, OR within each group).
     foreach ( $filter_group_term_sets as $fg_term_ids ) {
-        $fg_count        = count( $fg_term_ids );
-        $fg_placeholders = implode( ',', array_fill( 0, $fg_count, '%d' ) );
-        $clauses[]       = $wpdb->prepare(
-            "AND pt.post_id IN (
-                SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                WHERE term_id IN ($fg_placeholders)
-            )",
-            ...$fg_term_ids
-        );
+        $clauses[] = 'AND pt.post_id IN (' . htax_filter_terms_subquery( $fg_term_ids ) . $gate . $hidden . ' )';
     }
 
     // filter_out: post must not carry ANY of these terms.
     if ( ! empty( $filter_out_term_ids ) ) {
-        $fo_count        = count( $filter_out_term_ids );
-        $fo_placeholders = implode( ',', array_fill( 0, $fo_count, '%d' ) );
-        $clauses[]       = $wpdb->prepare(
-            "AND pt.post_id NOT IN (
-                SELECT post_id FROM {$wpdb->prefix}htax_search_terms
-                WHERE term_id IN ($fo_placeholders)
-            )",
-            ...$filter_out_term_ids
-        );
+        $clauses[] = 'AND pt.post_id NOT IN (' . htax_filter_terms_subquery( $filter_out_term_ids ) . $gate . ' )';
     }
 
     return $clauses;
+}
+
+/**
+ * Start of a subquery selecting the posts with search index rows for the given terms, from
+ * the index aliased fst. Callers append conditions on fst and close it.
+ *
+ * @since 1.0.0
+ * @param int[] $term_ids Term IDs; not empty.
+ * @return string Prepared SQL.
+ */
+function htax_filter_terms_subquery( array $term_ids ): string {
+    global $wpdb;
+    $term_ids = array_map( 'intval', $term_ids );
+    return $wpdb->prepare(
+        "SELECT fst.post_id FROM {$wpdb->prefix}htax_search_terms fst WHERE fst.term_id IN (" . implode( ',', array_fill( 0, count( $term_ids ), '%d' ) ) . ')',
+        $term_ids
+    );
 }
 
 /**
@@ -1303,7 +1201,7 @@ function htax_build_term_filter_clauses( array $filter_term_ids, array $filter_g
  *
  * @since 1.0.0
  *
- * @param string $column Column name to check (default: 'is_hidden')
+ * @param string $column Column name to check (default: 'is_hidden').
  * @return string SQL WHERE clause (with leading AND) or empty string
  *
  * @example
@@ -1330,7 +1228,7 @@ function htax_get_hidden_term_filter_clause( $column = 'is_hidden' ) {
  * @return array Array of taxonomy slugs with search enhancement enabled
  */
 function htax_get_enabled_taxonomies_with_search() {
-    $enabled = htax_get_enabled_taxonomies();
+    $enabled     = htax_get_enabled_taxonomies();
     $with_search = array();
 
     foreach ( $enabled as $taxonomy ) {
@@ -1378,6 +1276,8 @@ function htax_get_enabled_taxonomies_with_search() {
  * Proximity tokens (near:) are extracted into $parsed['proximity'] when ATCF is
  * active; otherwise the raw text is left in the query and falls through to FULLTEXT search.
  *
+ * @since 1.0.0
+ *
  * @param string $query        Raw query string from the user.
  * @param string $near_country ISO 3166-1 country code used when `near:postal_code` tokens need
  *                             centroid lookup or format validation. Default 'US'.
@@ -1398,12 +1298,12 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
     // When ATCF is active, extract near: tokens before the main operator pass.
     // Stripping them first prevents them from contaminating the general FULLTEXT search.
     // When ATCF is absent the text is left untouched so it falls through to FULLTEXT as-is.
-    if ( function_exists( 'atcf_get_term_ids_within_radius' ) ) {
+    if ( class_exists( 'ATCF_Distance' ) ) {
         // Matches: [-]near:(me | taxonomy:slug | postal_code)[/radius]
         // Value alternatives (no spaces — tokens are space-separated in PowerSearch):
-        //   me               user location
-        //   taxonomy:slug    has exactly one colon
-        //   postal_code      alphanum + hyphens, no colon (e.g. 07012, SW1A1AA, 97201-4567)
+        // me               user location
+        // taxonomy:slug    has exactly one colon
+        // postal_code      alphanum + hyphens, no colon (e.g. 07012, SW1A1AA, 97201-4567)
         $prox_re = '/([+\-]?)(near):((?:me|[a-z0-9_\-]+:[a-z0-9_\-]+|[a-z0-9][a-z0-9\-]*)(?:\/\d+(?:\.\d+)?)?)(?=\s|$)/i';
         preg_match_all( $prox_re, $query, $pm, PREG_SET_ORDER );
         foreach ( $pm as $m ) {
@@ -1425,7 +1325,7 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
                     'radius'        => $radius,
                 );
             } elseif ( str_contains( $value, ':' ) ) {
-                $parts = explode( ':', $value, 2 );
+                $parts                 = explode( ':', $value, 2 );
                 $parsed['proximity'][] = array(
                     'negated'       => $negated,
                     'location_type' => 'term',
@@ -1461,7 +1361,7 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
     // Taxonomy slug and singular label (e.g. product_category:) → exact slug match.
     //
     // Built-in taxonomies (post_tag, category) are handled by the fixed operators below:
-    //   tags:/tag:   categories:/category:   terms:/term:
+    // tags:/tag:   categories:/category:   terms:/term:
     $fulltext_ops = array(); // operator → taxonomy_slug, FULLTEXT matching
     $slug_ops     = array(); // operator → taxonomy_slug, exact slug matching
 
@@ -1549,7 +1449,7 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
                 break;
             default:
                 if ( isset( $fulltext_ops[ $operator ] ) ) {
-                    $slug = $fulltext_ops[ $operator ];
+                    $slug              = $fulltext_ops[ $operator ];
                     $parsed[ $slug ][] = $term_data;
                 } elseif ( isset( $slug_ops[ $operator ] ) ) {
                     $slug = $slug_ops[ $operator ];
@@ -1611,6 +1511,8 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
  * support operator syntax — relevance ranking is handled by IDF and document-
  * length normalization instead.
  *
+ * @since 1.0.0
+ *
  * @param array $field_terms   Parsed term data for one field.
  * @param array $general_terms Unqualified terms to merge in. Default empty.
  * @return string Space-joined bare words for use with IN NATURAL LANGUAGE MODE.
@@ -1632,6 +1534,8 @@ function htax_build_natural_language_query_string( array $field_terms, array $ge
  * Used wherever a match mode is needed but no explicit value was supplied by
  * the caller. Reads htax_settings[default_match_mode]; falls back to 'any'.
  *
+ * @since 1.0.0
+ *
  * @return string 'any' or 'all'.
  */
 function htax_get_default_match_mode() {
@@ -1648,26 +1552,26 @@ function htax_get_default_match_mode() {
  * @return array DB-level type names: subset of {'container', 'hierarchy', 'redirect_target'}.
  */
 function htax_get_default_expand_types(): array {
-    $expand_types = htax_get_setting( 'search_expand_types' );
-    if ( null === $expand_types ) {
-        return array( 'container', 'hierarchy', 'redirect_target' );
-    }
-    $allowed = array( 'container', 'hierarchy', 'redirect_target' );
-    return array_values( array_intersect( (array) $expand_types, $allowed ) );
+    $allowed = HTAX_RELATIONSHIP_EXPANSIONS;
+    return array_values( array_intersect( (array) htax_get_setting( 'search_expand_types' ), $allowed ) );
 }
 
 /**
  * Get the active relationship types for a taxonomy, applying both site settings and feature flags.
  *
- * Always includes 'direct'. Each expansion type requires both the site-wide setting to be
- * enabled AND the taxonomy-level feature flag to be active.
+ * Always includes 'direct'. Each expansion type must be requested (by default, the types
+ * the site-wide setting enables) AND allowed by the taxonomy: hierarchy needs a hierarchical
+ * taxonomy, container the Term Relationships feature, redirect_target the Redirects feature.
+ * A search field's own expand setting passes $requested; the feature flags still apply, so
+ * a field can't search through dormant redirects or containers.
  *
  * @since 1.0.0
- * @param string $taxonomy Taxonomy slug.
+ * @param string        $taxonomy  Taxonomy slug.
+ * @param string[]|null $requested Expansion types asked for; null for the site-wide defaults.
  * @return array DB-level relationship_type values for use in IN(...) clauses.
  */
-function htax_get_expand_types_for_taxonomy( string $taxonomy ): array {
-    $defaults = htax_get_default_expand_types();
+function htax_get_expand_types_for_taxonomy( string $taxonomy, ?array $requested = null ): array {
+    $defaults = null === $requested ? htax_get_default_expand_types() : array_map( 'strval', $requested );
     $types    = array( 'direct' );
     if ( in_array( 'hierarchy', $defaults, true ) && is_taxonomy_hierarchical( $taxonomy ) ) {
         $types[] = 'hierarchy';
@@ -1682,17 +1586,68 @@ function htax_get_expand_types_for_taxonomy( string $taxonomy ): array {
 }
 
 /**
+ * SQL condition limiting search index rows to the relationship types each taxonomy allows.
+ *
+ * The index keeps a row for every path a post reaches a term by, whatever features are on;
+ * this gate decides at query time which of them count: per taxonomy, the types
+ * htax_get_expand_types_for_taxonomy() returns.
+ *
+ * @since 1.0.0
+ * @param string[]      $taxonomies Taxonomies whose rows may count; rows of any other match nothing.
+ * @param string        $alias      Alias of the search index table in the query.
+ * @param string[]|null $requested  Expansion types asked for; null for the site-wide search defaults.
+ * @return string Prepared condition with a leading AND.
+ */
+function htax_relationship_gate_sql( array $taxonomies, string $alias, ?array $requested = null ): string {
+    global $wpdb;
+    $alias = preg_replace( '/[^A-Za-z0-9_]/', '', $alias );
+    $parts = array();
+    foreach ( array_unique( $taxonomies ) as $taxonomy ) {
+        $types   = htax_get_expand_types_for_taxonomy( (string) $taxonomy, $requested );
+        $parts[] = '(' . $alias . '.taxonomy = ' . $wpdb->prepare( '%s', (string) $taxonomy )
+            . ' AND ' . $alias . '.relationship_type IN (' . $wpdb->prepare( implode( ',', array_fill( 0, count( $types ), '%s' ) ), $types ) . '))';
+    }
+    return $parts ? ' AND (' . implode( ' OR ', $parts ) . ')' : ' AND 0 = 1';
+}
+
+/**
  * Get the default results-per-page for all HT search forms.
  *
  * Falls back to the WordPress "Blog pages show at most" Reading setting so
  * there is a single place for admins to configure pagination site-wide.
  *
+ * @since 1.0.0
+ *
  * @return int
  */
 function htax_get_search_results_per_page() {
-    return max( 1, (int) get_option( 'posts_per_page', 20 ) );
+    return htax_clamp_search_page_size( (int) get_option( 'posts_per_page', 20 ) );
 }
 
+/**
+ * Keep a results page size between 1 and 100.
+ *
+ * Every search engine query and the WordPress query showing its page use this, so they
+ * agree on where pages start: a larger value would make WordPress count fewer pages than
+ * the engine serves.
+ *
+ * @since 1.0.0
+ * @param int|string $posts_per_page Requested page size.
+ * @return int
+ */
+function htax_clamp_search_page_size( $posts_per_page ): int {
+    return min( 100, max( 1, (int) $posts_per_page ) );
+}
+
+/**
+ * Build a MySQL boolean-mode FULLTEXT query from parsed search terms: + for required,
+ * - for excluded, and quotes around phrases.
+ *
+ * @since 1.0.0
+ * @param array $field_terms   Field-specific terms, each with 'term', 'required' and 'excluded'.
+ * @param array $general_terms Terms for every field, in the same shape.
+ * @return string Boolean-mode query.
+ */
 function htax_build_boolean_query_string( array $field_terms, array $general_terms = array() ) {
     $parts = array();
     foreach ( array_merge( $field_terms, $general_terms ) as $td ) {
@@ -1706,4 +1661,19 @@ function htax_build_boolean_query_string( array $field_terms, array $general_ter
         }
     }
     return implode( ' ', $parts );
+}
+
+/**
+ * Add security headers to search result pages.
+ *
+ * X-XSS-Protection is not sent: browsers dropped the filter it controlled, and current
+ * advice is to leave it off.
+ *
+ * @since 1.0.0
+ */
+function htax_add_security_headers() {
+    if ( ! is_admin() && isset( $_GET['htax_search'] ) ) {
+        header( 'X-Content-Type-Options: nosniff' );
+        header( 'X-Frame-Options: SAMEORIGIN' );
+    }
 }

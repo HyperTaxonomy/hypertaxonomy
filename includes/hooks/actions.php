@@ -17,22 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action( 'init', 'htax_load_textdomain' );
 add_action( 'plugins_loaded', 'htax_check_version' );
 
-add_action( 'plugins_loaded', function() {
+add_action( 'plugins_loaded', function () {
     htax_get_search_index();
 }, 10 );
-
-// Health check
-add_action( 'admin_init', function() {
-    $current_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-    $check_screens = array( 'edit-tags', 'term', 'settings_page_hypertaxonomy' );
-    if ( $current_screen && in_array( $current_screen->base, $check_screens, true ) ) {
-        static $health_checked = false;
-        if ( ! $health_checked ) {
-            $health_checked = true;
-            htax_health_check();
-        }
-    }
-} );
 
 add_action( 'admin_init', array( 'HyperTaxonomy_Upgrader', 'check_upgrades' ) );
 add_action( 'init', 'htax_integrate_description_display' );
@@ -60,7 +47,7 @@ add_action( 'admin_notices', 'htax_display_queued_notices', 5 );
  * @since 1.0.0
  */
 function htax_maybe_show_tag_groups_coexistence_notice() {
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         return;
     }
     if ( get_user_meta( get_current_user_id(), '_htax_dismissed_tag_groups_notice', true ) ) {
@@ -99,14 +86,14 @@ function htax_maybe_show_tag_groups_coexistence_notice() {
             ?>
         </p>
     </div>
-    <script>
+    <?php ob_start(); ?>
     jQuery( document ).on( 'click', '.htax-tag-groups-notice .notice-dismiss', function() {
         jQuery.post( ajaxurl, {
             action: 'htax_dismiss_tag_groups_notice',
             nonce: jQuery( '.htax-tag-groups-notice' ).data( 'nonce' )
         } );
     } );
-    </script>
+    <?php htax_add_inline_script( 'tag-groups-notice', ob_get_clean() ); ?>
     <?php
 }
 add_action( 'admin_notices', 'htax_maybe_show_tag_groups_coexistence_notice' );
@@ -134,7 +121,7 @@ add_action( 'deactivated_plugin', 'htax_clear_tag_groups_notice_dismissal_on_dea
 // ==============================================================================
 
 // Register hooks dynamically for all enabled taxonomies on init
-add_action( 'init', function() {
+add_action( 'init', function () {
     $enabled_taxonomies = htax_get_enabled_taxonomies();
 
     foreach ( $enabled_taxonomies as $taxonomy ) {
@@ -164,19 +151,19 @@ add_action( 'init', function() {
 
         // Priority 17: Single unified tabbed inclusions/relationships field — handles both
         // add and edit forms. For new terms (add form) all panels start empty.
-        add_action( "{$taxonomy}_add_form_fields",  'htax_add_inclusions_tabs_field', 17 );
+        add_action( "{$taxonomy}_add_form_fields", 'htax_add_inclusions_tabs_field', 17 );
         add_action( "{$taxonomy}_edit_form_fields", 'htax_add_inclusions_tabs_field', 17 );
 
         // Add/edit form collapsibles and Term Groups are not applicable to the group
         // taxonomy — it has its own admin UI and none of the collapsible fields apply.
-        if ( 'group' !== $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY !== $taxonomy ) {
             // Term Groups normally sits at priority 8, always visible above the
             // collapsible. When Tag Groups is the admin's active primary tool (Locked
             // mode, Tag Groups active), the JS reorder promotes Tag Groups' own native
             // field to that spot instead and our field — now read-only for the groups
             // it manages — is demoted to priority 16, between Redirect and Term
             // Relationships, where it still lands inside the collapsible zone.
-            $term_groups_priority = ( function_exists( 'htax_tag_groups_native_field_promoted' ) && htax_tag_groups_native_field_promoted() )
+            $term_groups_priority = htax_tag_groups_native_field_promoted()
                 ? 16
                 : 8;
 
@@ -225,7 +212,7 @@ add_action( 'edited_term', 'htax_handle_term_rename', 10, 3 );
 add_action( 'delete_term', 'htax_invalidate_term_caches_on_delete', 10, 3 );
 
 // Clear site-wide hidden terms cache only when visibility meta actually changes.
-add_action( 'added_term_meta',   'htax_clear_hidden_terms_cache_on_meta', 10, 3 );
+add_action( 'added_term_meta', 'htax_clear_hidden_terms_cache_on_meta', 10, 3 );
 add_action( 'updated_term_meta', 'htax_clear_hidden_terms_cache_on_meta', 10, 3 );
 add_action( 'deleted_term_meta', 'htax_clear_hidden_terms_cache_on_meta', 10, 3 );
 
@@ -233,21 +220,18 @@ add_action( 'deleted_term_meta', 'htax_clear_hidden_terms_cache_on_meta', 10, 3 
 add_action( 'htax_term_groups_changed', 'htax_update_group_membership_caches', 5, 4 ); // Before the index handler (10) reads the caches.
 add_action( 'htax_term_groups_changed', 'htax_update_group_counts_on_membership_change', 10, 4 );
 
-// Group-membership propagation now runs synchronously in htax_update_group_membership_caches();
-// this handler only serves events scheduled before that change.
-add_action( 'htax_async_group_propagate', 'htax_invalidate_group_relationship_caches' );
-
 // Note: Count cache for set_object_terms/deleted_term_relationships is now cleared
 // in class-search-index.php on_term_relationships_added() for targeted invalidation
 
 // Post list shortcode cache invalidation on post-term assignment changes.
 // set_object_terms receives 6 args so we can diff old vs new term taxonomy IDs in one call.
-add_action( 'set_object_terms',          'htax_post_list_cache_on_object_terms_set',          10, 6 );
+add_action( 'set_object_terms', 'htax_post_list_cache_on_object_terms_set', 10, 6 );
 add_action( 'deleted_term_relationships', 'htax_post_list_cache_on_term_relationships_deleted', 10, 3 );
-add_action( 'transition_post_status',    'htax_post_list_cache_on_post_status_change',          10, 3 );
-add_action( 'wp_update_comment_count',   'htax_post_list_cache_on_comment_count',               10, 1 );
-add_action( 'htax_term_visibility_changed', 'htax_post_list_cache_on_visibility_change',        20, 1 );
-add_action( 'htax_term_visibility_changed', 'htax_invalidate_archives_on_visibility_change',   20, 2 );
+add_action( 'transition_post_status', 'htax_post_list_cache_on_post_status_change', 10, 3 );
+add_action( 'wp_update_comment_count', 'htax_post_list_cache_on_comment_count', 10, 1 );
+add_action( 'post_updated', 'htax_post_list_cache_on_post_updated', 10, 3 );
+add_action( 'htax_term_visibility_changed', 'htax_post_list_cache_on_visibility_change', 20, 1 );
+add_action( 'htax_term_visibility_changed', 'htax_invalidate_archives_on_visibility_change', 20, 2 );
 
 // Clear AJAX caches (priority 15)
 add_action( 'edited_term', 'htax_clear_ajax_caches', 15, 1 );
@@ -323,6 +307,11 @@ add_action( 'created_term', 'htax_cleanup_hierarchy_conflicts', 20, 3 );
 add_action( 'edited_term', 'htax_cascade_hidden_on_reparent', 21, 3 );
 // Hidden-flag cascade when a new term is created under a hidden parent (priority 21)
 add_action( 'created_term', 'htax_cascade_hidden_on_create', 21, 3 );
+// Hidden-flag cascade to redirects, before the search index handlers (priority 10)
+add_action( 'htax_term_visibility_changed', 'htax_cascade_hidden_to_redirects', 5, 1 );
+add_action( 'htax_redirect_changed', 'htax_hide_redirect_to_hidden_term', 5, 3 );
+// Hidden flags only count where Visibility is on (priority 20 - after caches are cleared at 10)
+add_action( 'update_option_htax_settings', 'htax_update_hidden_terms_on_feature_change', 20, 2 );
 
 // Term deletion cleanup
 add_action( 'delete_term', 'htax_cleanup_deleted_term', 10, 2 );
@@ -347,6 +336,9 @@ add_action( 'pre_get_posts', 'htax_expand_secondary_query', 10 );
 
 // Modify archive queries for sticky posts (priority 15 - after main modification)
 add_action( 'pre_get_posts', 'htax_modify_archive_query_for_stickies', 15 );
+
+// Pin sticky posts in REST API posts collections filtered by one term
+add_action( 'rest_api_init', 'htax_register_rest_sticky_query_filters' );
 
 // Enhance search query (for text-based searches)
 add_action( 'pre_get_posts', 'htax_enhance_search_query' );
@@ -438,7 +430,7 @@ add_action( 'htax_container_groups_changed', 'htax_fire_archive_changed_for_cont
 add_action( 'htax_included_groups_changed', 'htax_fire_term_archive_changed', 10, 2 );
 // Only fire when T first becomes a redirect; changing an existing redirect's target has no
 // archive effect (T's archive was already gone), and the target's archive is never affected.
-add_action( 'htax_redirect_changed', function( $term_id, $taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
+add_action( 'htax_redirect_changed', function ( $term_id, $taxonomy, $new_target_id, $new_target_taxonomy, $old_target ) {
     if ( false === $old_target ) {
         do_action( 'htax_term_archive_changed', (int) $term_id, $taxonomy );
     }

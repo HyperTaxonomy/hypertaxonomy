@@ -17,6 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Walker class for hierarchical term checkbox list
  * Based on WordPress core's Walker_Category_Checklist
+ *
+ * @since 1.0.0
  */
 class HyperTaxonomy_Walker_Checklist extends Walker {
     public $tree_type = 'term';
@@ -28,9 +30,11 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
     /**
      * Starts the list before the elements are added
      *
-     * @param string $output Used to append additional content (passed by reference)
-     * @param int    $depth  Depth of term
-     * @param array  $args   An array of arguments
+     * @since 1.0.0
+     *
+     * @param string $output Used to append additional content (passed by reference).
+     * @param int    $depth  Depth of term.
+     * @param array  $args   An array of arguments.
      */
     public function start_lvl( &$output, $depth = 0, $args = array() ) {
         $indent  = str_repeat( "\t", $depth );
@@ -40,9 +44,11 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
     /**
      * Ends the list after the elements are added
      *
-     * @param string $output Used to append additional content (passed by reference)
-     * @param int    $depth  Depth of term
-     * @param array  $args   An array of arguments
+     * @since 1.0.0
+     *
+     * @param string $output Used to append additional content (passed by reference).
+     * @param int    $depth  Depth of term.
+     * @param array  $args   An array of arguments.
      */
     public function end_lvl( &$output, $depth = 0, $args = array() ) {
         $indent  = str_repeat( "\t", $depth );
@@ -52,17 +58,19 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
     /**
      * Start the element output
      *
-     * @param string  $output            Used to append additional content (passed by reference)
-     * @param WP_Term $data_object       The current term object
-     * @param int     $depth             Depth of the term in reference to parents
-     * @param array   $args              An array of arguments
-     * @param int     $current_object_id Optional. ID of the current term. Default 0
+     * @since 1.0.0
+     *
+     * @param string  $output            Used to append additional content (passed by reference).
+     * @param WP_Term $data_object       The current term object.
+     * @param int     $depth             Depth of the term in reference to parents.
+     * @param array   $args              An array of arguments.
+     * @param int     $current_object_id Optional. ID of the current term. Default 0.
      */
     public function start_el( &$output, $data_object, $depth = 0, $args = array(), $current_object_id = 0 ) {
         $term = $data_object;
 
         if ( empty( $args['taxonomy'] ) ) {
-            $taxonomy = 'group';
+            $taxonomy = HTAX_GROUP_TAXONOMY;
         } else {
             $taxonomy = $args['taxonomy'];
         }
@@ -76,7 +84,7 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
 
         // Add popular class if this is a popular term
         $args['popular_terms'] = ! empty( $args['popular_terms'] ) ? array_map( 'intval', $args['popular_terms'] ) : array();
-        $class = in_array( $term->term_id, $args['popular_terms'], true ) ? ' class="popular-term"' : '';
+        $class                 = in_array( $term->term_id, $args['popular_terms'], true ) ? ' class="htax-popular-term"' : '';
 
         // Get selected terms
         $args['selected_terms'] = ! empty( $args['selected_terms'] ) ? array_map( 'intval', $args['selected_terms'] ) : array();
@@ -96,8 +104,10 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
             : '';
         $item_class  = $disabled ? ' class="htax-checklist-item-locked"' : '';
 
-        $output .= "\n<li id='htax-{$taxonomy}-{$term->term_id}'$class>" .
-            "<label$label_attrs class=\"selectit\"><input value=\"" . $term->term_id . '" type="checkbox" name="' . $name . '[]" id="in-htax-' . $taxonomy . '-' . $term->term_id . '"' .
+        $tax_attr  = esc_attr( $taxonomy );
+        $name_attr = esc_attr( $name );
+        $output   .= "\n<li id='htax-{$tax_attr}-{$term->term_id}'$class>" .
+            "<label$label_attrs class=\"selectit\"><input value=\"" . (int) $term->term_id . '" type="checkbox" name="' . $name_attr . '[]" id="in-htax-' . $tax_attr . '-' . (int) $term->term_id . '"' .
             checked( in_array( $term->term_id, $args['selected_terms'], true ), true, false ) .
             disabled( $disabled, true, false ) . " /> <span$item_class>" .
             esc_html( $term->name ) . '</span></label>';
@@ -106,10 +116,12 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
     /**
      * Ends the element output
      *
-     * @param string  $output      Used to append additional content (passed by reference)
-     * @param WP_Term $data_object The current term object
-     * @param int     $depth       Depth of the term in reference to parents
-     * @param array   $args        An array of arguments
+     * @since 1.0.0
+     *
+     * @param string  $output      Used to append additional content (passed by reference).
+     * @param WP_Term $data_object The current term object.
+     * @param int     $depth       Depth of the term in reference to parents.
+     * @param array   $args        An array of arguments.
      */
     public function end_el( &$output, $data_object, $depth = 0, $args = array() ) {
         $output .= "</li>\n";
@@ -123,9 +135,9 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
  * @since 1.0.0
  *
  * @param array $args {
- *     Arguments for rendering the checklist
+ *                    Arguments for rendering the checklist.
  *
- *     @type string $taxonomy        Taxonomy to display. Default 'group'.
+ *     @type string $taxonomy        Taxonomy to display. Default 'htax_group'.
  *     @type array  $selected_terms  Array of term IDs to mark as checked. Default array().
  *     @type string $name            Name attribute for checkboxes. Default 'tax_input[{taxonomy}]'.
  *     @type string $id              Container ID. Default 'htax-{taxonomy}-checklist'.
@@ -144,7 +156,7 @@ class HyperTaxonomy_Walker_Checklist extends Walker {
  */
 function htax_hierarchical_checklist( $args = array() ) {
     $defaults = array(
-        'taxonomy'       => 'group',
+        'taxonomy'       => HTAX_GROUP_TAXONOMY,
         'selected_terms' => array(),
         'name'           => '',
         'id'             => '',
@@ -252,7 +264,7 @@ function htax_hierarchical_checklist( $args = array() ) {
             </ul>
         <?php endif; ?>
 
-        <div id="<?php echo esc_attr( $args['id'] . '-all' ); ?>" class="tabs-panel" <?php echo $args['show_tabs'] ? 'style="display: none; margin: 0; padding: 0;"' : 'style="border: 0; padding: 0; margin: 0;"'; ?>>
+        <div id="<?php echo esc_attr( $args['id'] . '-all' ); ?>" class="tabs-panel htax-tabs-panel" <?php echo $args['show_tabs'] ? 'style="display: none; margin: 0; padding: 0;"' : 'style="border: 0; padding: 0; margin: 0;"'; ?>>
             <?php
             // Hidden input to ensure empty value is sent
             echo '<input type="hidden" name="' . esc_attr( $args['name'] ) . '[]" value="0" />';
@@ -298,13 +310,13 @@ function htax_hierarchical_checklist( $args = array() ) {
  *
  * @since 1.0.0
  *
- * @param array $terms All terms to display
- * @param array $args  Arguments for walker
+ * @param array $terms All terms to display.
+ * @param array $args  Arguments for walker.
  * @return string HTML output
  */
 function htax_render_checklist_terms( $terms, $args = array() ) {
     $defaults = array(
-        'taxonomy'       => 'group',
+        'taxonomy'       => HTAX_GROUP_TAXONOMY,
         'name'           => '',
         'selected_terms' => array(),
         'popular_terms'  => array(),
@@ -319,7 +331,7 @@ function htax_render_checklist_terms( $terms, $args = array() ) {
 
     // Filter to only popular if requested
     if ( $args['filter_popular'] && ! empty( $args['popular_terms'] ) ) {
-        $terms = array_filter( $terms, function( $term ) use ( $args ) {
+        $terms = array_filter( $terms, function ( $term ) use ( $args ) {
             return in_array( $term->term_id, $args['popular_terms'], true );
         } );
     }
@@ -350,10 +362,10 @@ function htax_render_checklist_terms( $terms, $args = array() ) {
  *
  * @since 1.0.0
  *
- * @param array  $terms  Terms to walk
- * @param int    $depth  Starting depth (not used, kept for compatibility)
- * @param array  $args   Arguments
- * @param Walker $walker Walker instance
+ * @param array  $terms  Terms to walk.
+ * @param int    $depth  Starting depth (not used, kept for compatibility).
+ * @param array  $args   Arguments.
+ * @param Walker $walker Walker instance.
  * @return string HTML output
  */
 function htax_walk_tree( $terms, $depth, $args, $walker ) {

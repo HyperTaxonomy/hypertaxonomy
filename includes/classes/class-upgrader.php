@@ -11,9 +11,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class HyperTaxonomy_Upgrader {
-    
+
     /**
      * Check and run upgrades if needed
+     *
+     * @since 1.0.0
      */
     public static function check_upgrades() {
         $current_db_version = get_option( 'htax_db_version', '0.0.0' );
@@ -38,6 +40,8 @@ class HyperTaxonomy_Upgrader {
      * The editor also keeps a copy in the browser's localStorage and uses whichever copy
      * has the newer `_modified` timestamp, so the cleaned copy is stamped with the current
      * time — otherwise a browser copy could restore the stale entries.
+     *
+     * @since 1.0.0
      */
     private static function clean_stale_panel_prefs() {
         $stale = array(
@@ -47,7 +51,10 @@ class HyperTaxonomy_Upgrader {
 
         global $wpdb;
         $prefs_key = $wpdb->get_blog_prefix() . 'persisted_preferences';
-        $users     = get_users( array( 'fields' => 'ID', 'meta_key' => $prefs_key ) );
+        $users     = get_users( array(
+            'fields' => 'ID',
+            'meta_key' => $prefs_key,
+        ) );
         foreach ( $users as $user_id ) {
             $prefs = get_user_meta( $user_id, $prefs_key, true );
             if ( ! is_array( $prefs ) || empty( $prefs['core']['openPanels'] ) ) {
@@ -66,12 +73,13 @@ class HyperTaxonomy_Upgrader {
     }
 
     /**
-     * Upgrade to version 1.0.0
+     * Install the 1.0.0 schema when it isn't recorded as installed, e.g. when
+     * table creation failed during activation. install_schema() records the
+     * version only once every table exists, so a failure is retried.
+     *
+     * @since 1.0.0
      */
     private static function upgrade_to_1_0_0() {
-        HyperTaxonomy_Activator::add_indexes();
-        update_option( 'htax_db_version', '1.0.0' );
+        HyperTaxonomy_Activator::install_schema();
     }
-    
-    
 }

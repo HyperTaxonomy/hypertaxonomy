@@ -77,8 +77,8 @@ if ( defined( 'HTAX_TIMING' ) && HTAX_TIMING ) {
     add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
         $GLOBALS['htax_rest_t0']    = microtime( true );
         $GLOBALS['htax_rest_route'] = $request->get_route();
-        $qs = $request->get_query_params();
-        $ctx = isset( $qs['context'] ) ? '?context=' . $qs['context'] : '';
+        $qs                         = $request->get_query_params();
+        $ctx                        = isset( $qs['context'] ) ? '?context=' . $qs['context'] : '';
         htax_trace( 'REST_START ' . $request->get_route() . $ctx );
         return $result;
     }, 1, 3 );
@@ -276,7 +276,8 @@ function htax_is_per_object_transient( string $key ): bool {
 }
 
 /**
- * Load many HyperTaxonomy per-object transients in one query before reading them one by one.
+ * Load many HyperTaxonomy per-object transients at once (one query per 200) before reading
+ * them one by one.
  *
  * Per-object caches aren't autoloaded (htax_is_per_object_transient()), so each read costs a
  * query unless it was loaded here first. Absent keys are remembered too, so reading them
@@ -296,8 +297,10 @@ function htax_prime_transients( array $keys ): void {
             $options[] = '_transient_' . $key;
         }
     }
-    if ( $options ) {
-        wp_prime_option_caches( $options );
+    // In batches: past a few hundred names MySQL may scan all of wp_options instead of using
+    // its option_name index (seen at 751 names in a 9,800-row table: 32 ms against 14 ms).
+    foreach ( array_chunk( $options, 200 ) as $chunk ) {
+        wp_prime_option_caches( $chunk );
     }
 }
 
@@ -380,12 +383,22 @@ final class HyperTaxonomy_Transient_Batch {
     /** @var array Values to write, by transient key. */
     private static $pending = array();
 
+    /**
+     * Start (or join) a batch.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        self::$depth++;
+        ++self::$depth;
     }
 
+    /**
+     * End this instance; the last one to end writes the held values.
+     *
+     * @since 1.0.0
+     */
     public function __destruct() {
-        self::$depth--;
+        --self::$depth;
         if ( 0 === self::$depth ) {
             self::write();
         }
@@ -393,6 +406,8 @@ final class HyperTaxonomy_Transient_Batch {
 
     /**
      * Hold a value if a batch is running.
+     *
+     * @since 1.0.0
      *
      * @param string $key   Transient key.
      * @param mixed  $value Value.
@@ -406,25 +421,52 @@ final class HyperTaxonomy_Transient_Batch {
         return true;
     }
 
+    /**
+     * Whether a value is held for a key.
+     *
+     * @since 1.0.0
+     * @param string $key Transient key.
+     * @return bool
+     */
     public static function has( string $key ): bool {
         return array_key_exists( $key, self::$pending );
     }
 
+    /**
+     * The value held for a key; check has() first.
+     *
+     * @since 1.0.0
+     * @param string $key Transient key.
+     * @return mixed
+     */
     public static function get( string $key ) {
         return self::$pending[ $key ];
     }
 
+    /**
+     * Drop the value held for a key, when the transient is deleted.
+     *
+     * @since 1.0.0
+     * @param string $key Transient key.
+     */
     public static function forget( string $key ): void {
         unset( self::$pending[ $key ] );
     }
 
     /**
      * Drop held values, because a bulk clear means they may no longer be current.
+     *
+     * @since 1.0.0
      */
     public static function discard(): void {
         self::$pending = array();
     }
 
+    /**
+     * Store the held values in one statement and clear them.
+     *
+     * @since 1.0.0
+     */
     private static function write(): void {
         global $wpdb;
 
@@ -437,13 +479,17 @@ final class HyperTaxonomy_Transient_Batch {
         foreach ( array_chunk( $pending, 500, true ) as $chunk ) {
             $values = array();
             foreach ( $chunk as $key => $value ) {
-                $autoload = htax_is_per_object_transient( (string) $key ) ? 'off' : 'on';
-                $values[] = $wpdb->prepare( '(%s, %s, %s)', '_transient_' . $key, maybe_serialize( $value ), $autoload );
+                $values[] = '_transient_' . $key;
+                $values[] = maybe_serialize( $value );
+                $values[] = htax_is_per_object_transient( (string) $key ) ? 'off' : 'on';
             }
             $wpdb->query(
-                "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES "
-                . implode( ', ', $values )
-                . ' ON DUPLICATE KEY UPDATE option_value = VALUES(option_value), autoload = VALUES(autoload)'
+                $wpdb->prepare(
+                    "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES "
+                    . implode( ', ', array_fill( 0, count( $chunk ), '(%s, %s, %s)' ) )
+                    . ' ON DUPLICATE KEY UPDATE option_value = VALUES(option_value), autoload = VALUES(autoload)',
+                    $values
+                )
             );
         }
 
@@ -525,10 +571,10 @@ add_action( 'update_option_htax_settings', 'htax_clear_caches_on_feature_change'
  * @param string $taxonomy Taxonomy.
  */
 function htax_capture_effective_sets_before_delete( $term_id, $taxonomy ): void {
-    if ( 'group' === $taxonomy || ! htax_is_taxonomy_enabled( (string) $taxonomy ) ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy || ! htax_is_taxonomy_enabled( (string) $taxonomy ) ) {
         return;
     }
-    $captured                    = &htax_request_cache( 'deleted_term_sets' );
+    $captured                   = &htax_request_cache( 'deleted_term_sets' );
     $captured[ (int) $term_id ] = array(
         'included'   => htax_load_included_term_ids( (int) $term_id, true, true ),
         'containers' => htax_load_container_term_ids( (int) $term_id, true ),
@@ -545,25 +591,42 @@ function htax_clear_relationship_caches() {
     global $wpdb;
 
     $like_pairs = array(
-        '_transient_htax_inc_',          '_transient_timeout_htax_inc_',
-        '_transient_htax_cont_',         '_transient_timeout_htax_cont_',
-        '_transient_htax_excl_',         '_transient_timeout_htax_excl_',
-        '_transient_htax_redir_',        '_transient_timeout_htax_redir_',
-        '_transient_htax_redirect_terms', '_transient_timeout_htax_redirect_terms',
-        '_transient_htax_groups_',       '_transient_timeout_htax_groups_',
-        '_transient_htax_direct_rel_',   '_transient_timeout_htax_direct_rel_',
-        '_transient_htax_reverse_rel_',  '_transient_timeout_htax_reverse_rel_',
-        '_transient_htax_crel_',         '_transient_timeout_htax_crel_',
-        '_transient_htax_grp_',          '_transient_timeout_htax_grp_',
-        '_transient_htax_hidden',        '_transient_timeout_htax_hidden',
-        '_transient_htax_term_data_',    '_transient_timeout_htax_term_data_',
+        '_transient_htax_inc_',
+        '_transient_timeout_htax_inc_',
+        '_transient_htax_cont_',
+        '_transient_timeout_htax_cont_',
+        '_transient_htax_excl_',
+        '_transient_timeout_htax_excl_',
+        '_transient_htax_redir_',
+        '_transient_timeout_htax_redir_',
+        '_transient_htax_redirect_terms',
+        '_transient_timeout_htax_redirect_terms',
+        '_transient_htax_groups_',
+        '_transient_timeout_htax_groups_',
+        '_transient_htax_direct_rel_',
+        '_transient_timeout_htax_direct_rel_',
+        '_transient_htax_reverse_rel_',
+        '_transient_timeout_htax_reverse_rel_',
+        '_transient_htax_crel_',
+        '_transient_timeout_htax_crel_',
+        '_transient_htax_grp_',
+        '_transient_timeout_htax_grp_',
+        '_transient_htax_hidden',
+        '_transient_timeout_htax_hidden',
+        '_transient_htax_term_data_',
+        '_transient_timeout_htax_term_data_',
     );
 
-    $clauses = array();
+    $patterns = array();
     foreach ( $like_pairs as $prefix ) {
-        $clauses[] = $wpdb->prepare( 'option_name LIKE %s', $wpdb->esc_like( $prefix ) . '%' );
+        $patterns[] = $wpdb->esc_like( $prefix ) . '%';
     }
-    $wpdb->query( 'DELETE FROM ' . $wpdb->options . ' WHERE ' . implode( ' OR ', $clauses ) );
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->options} WHERE " . implode( ' OR ', array_fill( 0, count( $patterns ), 'option_name LIKE %s' ) ),
+            $patterns
+        )
+    );
     htax_bump_cache_family( 'rel' );
 
     // The transients are gone; drop the per-request copies of the ones that have them too.
@@ -611,6 +674,8 @@ function htax_clear_shortcode_caches() {
 
 /**
  * Delete all HyperTaxonomy transients for a single term.
+ *
+ * @since 1.0.0
  *
  * @param int $term_id Term ID.
  */
@@ -750,7 +815,10 @@ function htax_delete_custom_rel_caches_for_term( int $term_id ): void {
 function htax_invalidate_group_relationship_caches( array $group_ids ): array {
     $group_ids = array_values( array_filter( array_map( 'intval', $group_ids ) ) );
     if ( empty( $group_ids ) ) {
-        return array( 'including' => array(), 'included' => array() );
+        return array(
+            'including' => array(),
+            'included' => array(),
+        );
     }
 
     global $wpdb;
@@ -776,9 +844,9 @@ function htax_invalidate_group_relationship_caches( array $group_ids ): array {
                 "SELECT DISTINCT source_term_id
                  FROM {$table}
                  WHERE target_term_id IN ({$placeholders})
-                 AND target_taxonomy = 'group'
+                 AND target_taxonomy = %s
                  AND {$includes_in}",
-                $groups_with_ancestors
+                array_merge( $groups_with_ancestors, array( HTAX_GROUP_TAXONOMY ) )
             ),
             ARRAY_A
         );
@@ -795,9 +863,9 @@ function htax_invalidate_group_relationship_caches( array $group_ids ): array {
                 "SELECT DISTINCT target_term_id
                  FROM {$table}
                  WHERE source_term_id IN ({$placeholders})
-                 AND source_taxonomy = 'group'
+                 AND source_taxonomy = %s
                  AND {$includes_in}",
-                $groups_all
+                array_merge( $groups_all, array( HTAX_GROUP_TAXONOMY ) )
             ),
             ARRAY_A
         );
@@ -823,8 +891,8 @@ function htax_invalidate_group_relationship_caches( array $group_ids ): array {
                 "SELECT DISTINCT source_term_id, relationship_type
                  FROM {$table}
                  WHERE target_term_id IN ({$placeholders})
-                 AND target_taxonomy = 'group'",
-                $groups_with_ancestors
+                 AND target_taxonomy = %s",
+                array_merge( $groups_with_ancestors, array( HTAX_GROUP_TAXONOMY ) )
             ),
             ARRAY_A
         );
@@ -844,8 +912,8 @@ function htax_invalidate_group_relationship_caches( array $group_ids ): array {
                 "SELECT DISTINCT target_term_id, relationship_type
                  FROM {$table}
                  WHERE source_term_id IN ({$placeholders})
-                 AND source_taxonomy = 'group'",
-                $groups_all
+                 AND source_taxonomy = %s",
+                array_merge( $groups_all, array( HTAX_GROUP_TAXONOMY ) )
             ),
             ARRAY_A
         );
@@ -857,7 +925,10 @@ function htax_invalidate_group_relationship_caches( array $group_ids ): array {
         }
     }
 
-    return array( 'including' => array_values( array_unique( $including_ids ) ), 'included' => array_values( array_unique( $included_ids ) ) );
+    return array(
+        'including' => array_values( array_unique( $including_ids ) ),
+        'included' => array_values( array_unique( $included_ids ) ),
+    );
 }
 
 /**
@@ -940,14 +1011,14 @@ function htax_clear_member_caches_for_groups( array $group_ids, string $mode, st
  * @param string $taxonomy Taxonomy slug.
  */
 function htax_invalidate_caches_on_group_reparent( int $term_id, int $tt_id, string $taxonomy ): void {
-    if ( 'group' !== $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY !== $taxonomy ) {
         return;
     }
 
     $old_data   = htax_get_transient( 'htax_term_data_' . $tt_id );
     $old_parent = isset( $old_data['parent'] ) ? (int) $old_data['parent'] : 0;
 
-    $term = get_term( $term_id, 'group' );
+    $term = get_term( $term_id, HTAX_GROUP_TAXONOMY );
     if ( ! $term || is_wp_error( $term ) ) {
         return;
     }
@@ -1044,9 +1115,9 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
     // Outgoing data drives step 3b (clear inverse caches of terms T pointed to).
     // Direct caches have no TTL and are cleared together as a group, so if the two core
     // caches are warm the per-slug ones will be warm too — but we verify individually.
-    $out_inc_ids     = htax_get_transient( 'htax_direct_rel_includes_' . $term_id ); // T→U core includes
-    $out_inc_grp_ids = htax_get_transient( 'htax_direct_rel_grp_includes_' . $term_id ); // T→G core includes
-    $out_crel_ids    = array(); // slug => int[]  (T→U per custom type)
+    $out_inc_ids      = htax_get_transient( 'htax_direct_rel_includes_' . $term_id ); // T→U core includes
+    $out_inc_grp_ids  = htax_get_transient( 'htax_direct_rel_grp_includes_' . $term_id ); // T→G core includes
+    $out_crel_ids     = array(); // slug => int[]  (T→U per custom type)
     $out_crel_grp_ids = array(); // slug => int[] (T→G per custom type)
 
     $outgoing_from_cache = ( false !== $out_inc_ids && false !== $out_inc_grp_ids );
@@ -1069,9 +1140,9 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
 
     if ( ! $outgoing_from_cache ) {
         // One or more caches cold; run one broad outgoing query and categorize results.
-        $out_inc_ids     = array();
-        $out_inc_grp_ids = array();
-        $out_crel_ids    = array();
+        $out_inc_ids      = array();
+        $out_inc_grp_ids  = array();
+        $out_crel_ids     = array();
         $out_crel_grp_ids = array();
 
         $includes_slugs = htax_get_relationship_type_slugs( 'includes' );
@@ -1082,7 +1153,7 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
         ), ARRAY_A );
 
         foreach ( $outgoing_rows as $row ) {
-            $is_group  = ( 'group' === $row['target_taxonomy'] );
+            $is_group  = ( HTAX_GROUP_TAXONOMY === $row['target_taxonomy'] );
             $target_id = (int) $row['target_term_id'];
             $type_def  = htax_get_relationship_type( $row['relationship_type'] );
             $is_inc    = in_array( $row['relationship_type'], $includes_slugs, true );
@@ -1109,16 +1180,16 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
     htax_delete_term_transients( $term_id );
     // Clear site-wide hidden terms cache — deleted term may have been hidden.
     htax_delete_transient( 'htax_hidden_terms' );
-    // Clear sticky posts cache for this term (its archive no longer exists).
-    htax_delete_transient( 'htax_sticky_' . (int) $term_id );
+    // (htax_cleanup_deleted_term() deletes the term's sticky pins and clears their cache.)
 
     // 2. Find member groups this term belongs to
     $member_groups = $wpdb->get_col( $wpdb->prepare(
         "SELECT target_term_id FROM {$table_name}
          WHERE source_term_id = %d
-         AND target_taxonomy = 'group'
+         AND target_taxonomy = %s
          AND relationship_type = 'member_of'",
-        $term_id
+        $term_id,
+        HTAX_GROUP_TAXONOMY
     ) );
 
     // Surgically remove the deleted term from its groups' member caches (direct members only;
@@ -1150,7 +1221,7 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
         htax_reload_term_caches_on_edit( (int) $row['source_term_id'] );
         // When source is a group (G→T container row), members of G and G's ancestor groups
         // had T in their htax_inc_M via path 3 of htax_get_included_terms.
-        if ( 'group' === $row['source_taxonomy'] ) {
+        if ( HTAX_GROUP_TAXONOMY === $row['source_taxonomy'] ) {
             $type_def = htax_get_relationship_type( $row['relationship_type'] );
             if ( $type_def && ! empty( $type_def['is_core'] ) ) {
                 htax_clear_member_caches_for_groups( array( (int) $row['source_term_id'] ), 'inc' );
@@ -1162,7 +1233,7 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
     foreach ( $out_inc_ids as $target_id ) {
         htax_delete_transient( 'htax_cont_' . $target_id );
         // The deleted term is a group when these were container-group rows (G→T).
-        htax_delete_transient( 'htax_reverse_rel_' . ( 'group' === $taxonomy ? 'grp_' : '' ) . 'includes_' . $target_id );
+        htax_delete_transient( 'htax_reverse_rel_' . ( HTAX_GROUP_TAXONOMY === $taxonomy ? 'grp_' : '' ) . 'includes_' . $target_id );
     }
     foreach ( $out_inc_grp_ids as $grp_id ) {
         // Clear the group's own direct-container cache: T (now deleted) was a non-group source pointing to G.
@@ -1172,7 +1243,7 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
     foreach ( $out_crel_ids as $slug => $target_ids ) {
         foreach ( $target_ids as $target_id ) {
             htax_delete_transient( 'htax_crel_rev_' . $slug . '_' . $target_id );
-            htax_delete_transient( 'htax_reverse_rel_' . ( 'group' === $taxonomy ? 'grp_' : '' ) . $slug . '_' . $target_id );
+            htax_delete_transient( 'htax_reverse_rel_' . ( HTAX_GROUP_TAXONOMY === $taxonomy ? 'grp_' : '' ) . $slug . '_' . $target_id );
         }
     }
     foreach ( $out_crel_grp_ids as $slug => $grp_ids ) {
@@ -1185,7 +1256,7 @@ function htax_invalidate_term_caches_on_delete( $term_id_or_term, $tt_id = 0, $t
 
     // 4. DELETE caches for terms affected via group membership
     if ( ! empty( $all_member_groups ) ) {
-        $placeholders = htax_sql_placeholders( count( $all_member_groups ) );
+        $placeholders        = htax_sql_placeholders( count( $all_member_groups ) );
         $affected_via_groups = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT source_term_id FROM {$table_name}
              WHERE target_term_id IN ({$placeholders})",
@@ -1263,7 +1334,7 @@ function htax_handle_term_rename( $term_id, $tt_id, $taxonomy ) {
     if ( ! isset( $old_data['name'] ) || ! $term instanceof WP_Term || $old_data['name'] === $term->name ) {
         return;
     }
-    if ( 'group' === $taxonomy || ! htax_is_taxonomy_enabled( $taxonomy ) ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy || ! htax_is_taxonomy_enabled( $taxonomy ) ) {
         return;
     }
 
@@ -1317,10 +1388,10 @@ function htax_clear_term_inclusion_caches( int $term_id ): void {
  *
  * @since 1.0.0
  *
- * @param int    $term_id    Term ID
- * @param string $taxonomy   Taxonomy slug
- * @param int[]  $new_groups Array of new group IDs
- * @param int[]  $old_groups Array of old group IDs
+ * @param int    $term_id    Term ID.
+ * @param string $taxonomy   Taxonomy slug.
+ * @param int[]  $new_groups Array of new group IDs.
+ * @param int[]  $old_groups Array of old group IDs.
  */
 function htax_update_group_membership_caches( $term_id, $taxonomy, $new_groups, $old_groups ) {
     // 1. Invalidate and reload term's own group membership cache
@@ -1328,8 +1399,8 @@ function htax_update_group_membership_caches( $term_id, $taxonomy, $new_groups, 
     htax_get_term_group_ids( $term_id );
 
     // 2. Surgical update of group member caches. Each group's cache lists its direct members
-    //    only (htax_load_terms_in_groups() expands subgroups when it reads them), so only the
-    //    groups the term joined or left change; their ancestors' lists stay as they are.
+    // only (htax_load_terms_in_groups() expands subgroups when it reads them), so only the
+    // groups the term joined or left change; their ancestors' lists stay as they are.
     $new_groups          = array_map( 'intval', (array) $new_groups );
     $old_groups          = array_map( 'intval', (array) $old_groups );
     $all_affected_groups = array_unique( array_merge( $new_groups, $old_groups ) );
@@ -1364,9 +1435,9 @@ function htax_update_group_membership_caches( $term_id, $taxonomy, $new_groups, 
     $connected = htax_invalidate_group_relationship_caches( array_merge( array_diff( $new_groups, $old_groups ), array_diff( $old_groups, $new_groups ) ) );
 
     // 4. The term's own lists change only through those connections: its containers when some
-    //    term includes one of the groups (or a parent group), its inclusions and archive when
-    //    one of the groups (or a subgroup) is a container group for some term. Its redirect,
-    //    exclusions and relationship rows are unchanged.
+    // term includes one of the groups (or a parent group), its inclusions and archive when
+    // one of the groups (or a subgroup) is a container group for some term. Its redirect,
+    // exclusions and relationship rows are unchanged.
     if ( ! empty( $connected['including'] ) ) {
         htax_delete_transient( 'htax_cont_' . $term_id );
     }
@@ -1383,8 +1454,8 @@ function htax_update_group_membership_caches( $term_id, $taxonomy, $new_groups, 
  *
  * @since 1.0.0
  *
- * @param array  $term_ids Array of term IDs to clear cache for
- * @param string $taxonomy Taxonomy name
+ * @param array  $term_ids Array of term IDs to clear cache for.
+ * @param string $taxonomy Taxonomy name.
  */
 function htax_clear_count_cache( $term_ids = array(), $taxonomy = '' ) {
     // Broad clear if no terms provided
@@ -1394,7 +1465,7 @@ function htax_clear_count_cache( $term_ids = array(), $taxonomy = '' ) {
     }
 
     // Collect all affected term IDs and group IDs
-    $affected_term_ids = (array) $term_ids;
+    $affected_term_ids  = (array) $term_ids;
     $affected_group_ids = array();
 
     foreach ( $affected_term_ids as $term_id ) {
@@ -1407,7 +1478,7 @@ function htax_clear_count_cache( $term_ids = array(), $taxonomy = '' ) {
         }
 
         // If this term is a group, add to affected groups
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             $affected_group_ids[] = $term_id;
         }
 
@@ -1417,7 +1488,7 @@ function htax_clear_count_cache( $term_ids = array(), $taxonomy = '' ) {
             $affected_group_ids[] = $group->term_id;
 
             // Get ancestor groups
-            $ancestors = get_ancestors( $group->term_id, 'group', 'taxonomy' );
+            $ancestors          = get_ancestors( $group->term_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
             $affected_group_ids = array_merge( $affected_group_ids, $ancestors );
         }
     }
@@ -1436,8 +1507,8 @@ function htax_clear_count_cache( $term_ids = array(), $taxonomy = '' ) {
  *
  * @since 1.0.0
  *
- * @param int $term_id Term ID
- * @param int $tt_id Term taxonomy ID
+ * @param int $term_id Term ID.
+ * @param int $tt_id   Term taxonomy ID.
  */
 function htax_clear_count_cache_on_save( $term_id, $tt_id ) {
     // Get taxonomy from tt_id
@@ -1521,9 +1592,9 @@ function htax_delete_transients_by_prefix( $prefix ) {
  *
  * @since 1.0.0
  *
- * @param array  $group_ids Array of group IDs to match
- * @param array  $term_ids  Array of term IDs to match
- * @param string $taxonomy  Taxonomy name
+ * @param array  $group_ids Array of group IDs to match.
+ * @param array  $term_ids  Array of term IDs to match.
+ * @param string $taxonomy  Taxonomy name.
  * @return int|false Number of rows deleted, or false on error
  */
 function htax_delete_count_cache_for_ids( $group_ids, $term_ids, $taxonomy ) {
@@ -1536,40 +1607,30 @@ function htax_delete_count_cache_for_ids( $group_ids, $term_ids, $taxonomy ) {
     // Build LIKE clauses for each ID
     // Pattern: %gX_% matches both igX_ (include group) and egX_ (exclude group)
     // Pattern: %tX_% matches both itX_ (include term) and etX_ (exclude term)
-    $like_clauses = array();
     $prepare_values = array();
 
-    // Add patterns for groups: g{id}_
     $prefix_escaped         = $wpdb->esc_like( '_transient_htax_total_' );
     $timeout_prefix_escaped = $wpdb->esc_like( '_transient_timeout_htax_total_' );
     $sep_escaped            = $wpdb->esc_like( '_' );
     $taxonomy_escaped       = $wpdb->esc_like( $taxonomy );
-    $timeout_clauses        = array();
+    $segments               = array();
+    // Groups: g{id}_
     foreach ( $group_ids as $group_id ) {
-        $like_clauses[]    = "option_name LIKE %s";
-        $timeout_clauses[] = "option_name LIKE %s";
-        $suffix = '%g' . intval( $group_id ) . $sep_escaped . '%' . $sep_escaped . $taxonomy_escaped;
-        $prepare_values[]  = $prefix_escaped . $suffix;
-        $prepare_values[]  = $timeout_prefix_escaped . $suffix;
+        $segments[] = 'g' . intval( $group_id );
     }
-
-    // Add patterns for terms: t{id}_
+    // Terms: t{id}_
     foreach ( $term_ids as $term_id ) {
-        $like_clauses[]    = "option_name LIKE %s";
-        $timeout_clauses[] = "option_name LIKE %s";
-        $suffix = '%t' . intval( $term_id ) . $sep_escaped . '%' . $sep_escaped . $taxonomy_escaped;
-        $prepare_values[]  = $prefix_escaped . $suffix;
-        $prepare_values[]  = $timeout_prefix_escaped . $suffix;
+        $segments[] = 't' . intval( $term_id );
+    }
+    foreach ( $segments as $segment ) {
+        $suffix           = '%' . $segment . $sep_escaped . '%' . $sep_escaped . $taxonomy_escaped;
+        $prepare_values[] = $prefix_escaped . $suffix;
+        $prepare_values[] = $timeout_prefix_escaped . $suffix;
     }
 
-    // Build combined WHERE clause
-    $all_clauses = array_merge( $like_clauses, $timeout_clauses );
-    $full_where  = implode( ' OR ', $all_clauses );
-
-    // Execute deletion
     $result = $wpdb->query(
         $wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE $full_where",
+            "DELETE FROM {$wpdb->options} WHERE " . implode( ' OR ', array_fill( 0, count( $prepare_values ), 'option_name LIKE %s' ) ),
             $prepare_values
         )
     );
@@ -1587,16 +1648,18 @@ function htax_delete_count_cache_for_ids( $group_ids, $term_ids, $taxonomy ) {
  * @since 1.0.0
  *
  * @param int|int[] $term_id Term ID, or several, to clear the caches of (one query for all).
+ * @param bool      $counts  Whether to also clear the term's post counts.
  */
-function htax_invalidate_contrib_cache( $term_id ) {
+function htax_invalidate_contrib_cache( $term_id, bool $counts = true ) {
     // Already cleared this request (e.g. htax_delete_term_transients and htax_term_archive_changed
-    // both fire for the same term on edited_term) and nothing written since: skip it.
+    // both fire for the same term on edited_term) and nothing written since: skip it. The record
+    // says whether the counts went too (true), so a sweep without them doesn't skip a later one with.
     $cleared = &htax_request_cache( 'contrib_swept' );
 
     $term_ids = array();
     foreach ( array_unique( array_filter( array_map( 'intval', (array) $term_id ) ) ) as $tid ) {
-        if ( ! isset( $cleared[ $tid ] ) ) {
-            $cleared[ $tid ] = true;
+        if ( ! isset( $cleared[ $tid ] ) || ( $counts && true !== $cleared[ $tid ] ) ) {
+            $cleared[ $tid ] = $counts || ! empty( $cleared[ $tid ] );
             $term_ids[]      = $tid;
         }
     }
@@ -1605,20 +1668,21 @@ function htax_invalidate_contrib_cache( $term_id ) {
     }
 
     global $wpdb;
-    $clauses = array();
-    $values  = array();
+    $values = array();
     foreach ( $term_ids as $tid ) {
         // Keys are htax_contrib_{term_id}_p{page}[H]: the trailing "_" keeps term 1 from matching 10.
-        $clauses[] = 'option_name LIKE %s OR option_name LIKE %s';
-        $values[]  = $wpdb->esc_like( '_transient_htax_contrib_' . $tid . '_' ) . '%';
-        $values[]  = $wpdb->esc_like( '_transient_timeout_htax_contrib_' . $tid . '_' ) . '%';
+        $values[] = $wpdb->esc_like( '_transient_htax_contrib_' . $tid . '_' ) . '%';
+        $values[] = $wpdb->esc_like( '_transient_timeout_htax_contrib_' . $tid . '_' ) . '%';
     }
     $wpdb->query( $wpdb->prepare(
-        "DELETE FROM {$wpdb->options} WHERE " . implode( ' OR ', $clauses ),
+        "DELETE FROM {$wpdb->options} WHERE " . implode( ' OR ', array_fill( 0, count( $values ), 'option_name LIKE %s' ) ),
         $values
     ) );
-    // The terms' expanded post counts depend on the same archive composition.
-    htax_delete_term_cache_family_batch( $term_ids, array( 'htax_tcount_' ), array( '', '_h' ) );
+    // The terms' expanded post counts depend on the same archive composition, but not on
+    // the order of its posts (htax_invalidate_contrib_cache_for_fields() passes false).
+    if ( $counts ) {
+        htax_delete_term_cache_family_batch( $term_ids, array( 'htax_tcount_' ), array( '', '_h' ) );
+    }
     // Contrib keys are not enumerable per term in an object cache; bump the family.
     htax_bump_cache_family( 'contrib' );
 }
@@ -1751,7 +1815,7 @@ function htax_invalidate_all_contrib_caches() {
  * @return void
  */
 function htax_fire_archive_changed_on_hierarchy( int $term_id, int $tt_id, string $taxonomy ): void {
-    if ( ! is_taxonomy_hierarchical( $taxonomy ) || 'group' === $taxonomy ) {
+    if ( ! is_taxonomy_hierarchical( $taxonomy ) || HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return;
     }
 
@@ -1917,60 +1981,74 @@ function htax_fire_term_archive_changed( int $term_id, string $taxonomy ): void 
  *
  * @since 1.0.0
  *
- * @param int[] $term_ids Term IDs whose dependent post list caches should be cleared.
+ * @param int[]  $term_ids Term IDs whose dependent post list caches should be cleared.
+ * @param string $changed  Letters of the changed post fields; '' for any change.
  */
-function htax_invalidate_post_list_cache( $term_ids ) {
+function htax_invalidate_post_list_cache( $term_ids, string $changed = '' ) {
     global $wpdb;
-
-    // A term already swept in this request has no post list cached since, unless one was
-    // written in between (htax_set_transient() resets this record): skip it.
-    $swept    = &htax_request_cache( 'post_lists_swept' );
-    $term_ids = array_values( array_diff(
-        array_filter( array_unique( array_map( 'intval', (array) $term_ids ) ) ),
-        array_keys( $swept )
-    ) );
-    foreach ( $term_ids as $tid ) {
-        $swept[ $tid ] = true;
+    $term_ids = array_filter( array_unique( array_map( 'intval', (array) $term_ids ) ) );
+    if ( '' === $changed ) {
+        // A term already swept in this request has no post list cached since, unless one was
+        // written in between (htax_set_transient() resets this record): skip it.
+        $swept    = &htax_request_cache( 'post_lists_swept' );
+        $term_ids = array_values( array_diff( $term_ids, array_keys( $swept ) ) );
+        foreach ( $term_ids as $tid ) {
+            $swept[ $tid ] = true;
+        }
     }
+    $term_ids = array_values( $term_ids );
     if ( empty( $term_ids ) ) {
         return;
     }
-
+    // Only the lists whose _k segment names a changed field.
+    $field_patterns = array();
+    if ( '' !== $changed ) {
+        foreach ( array_unique( str_split( $changed ) ) as $letter ) {
+            $field_patterns[] = '%' . $wpdb->esc_like( '_k' ) . '%' . $letter . '%';
+        }
+    }
+    $field_sql = empty( $field_patterns )
+        ? ''
+        : ' AND (' . implode( ' OR ', array_fill( 0, count( $field_patterns ), 'option_name LIKE %s' ) ) . ')';
     // Past this size a pattern per term costs more than rebuilding what's cached.
     if ( count( $term_ids ) > 100 ) {
-        htax_delete_transients_by_prefix( 'htax_pl_' );
+        if ( '' === $changed ) {
+            htax_delete_transients_by_prefix( 'htax_pl_' );
+        } else {
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$wpdb->options} WHERE (option_name LIKE %s OR option_name LIKE %s)" . $field_sql,
+                    array_merge(
+                        array( $wpdb->esc_like( '_transient_htax_pl_' ) . '%', $wpdb->esc_like( '_transient_timeout_htax_pl_' ) . '%' ),
+                        $field_patterns
+                    )
+                )
+            );
+            htax_bump_cache_family( 'pl' );
+        }
         return;
     }
-
-    $clauses = array();
-    $values  = array();
+    $values = array();
+    $sep    = $wpdb->esc_like( '_' );
     foreach ( $term_ids as $tid ) {
-        // Match as a main term (t{id}_), individual filter term (f{id}_),
-        // or filter group (g{id}_). Group IDs are passed via htax_delete_term_transients
-        // when a group is edited, so g{id} entries are invalidated automatically.
-        $sep = $wpdb->esc_like( '_' );
-        $clauses[] = 'option_name LIKE %s';
-        $clauses[] = 'option_name LIKE %s';
-        $clauses[] = 'option_name LIKE %s';
-        $clauses[] = 'option_name LIKE %s';
-        $clauses[] = 'option_name LIKE %s';
-        $clauses[] = 'option_name LIKE %s';
-        $values[]  = '_transient_htax_pl_%t' . $tid . $sep . '%';
-        $values[]  = '_transient_timeout_htax_pl_%t' . $tid . $sep . '%';
-        $values[]  = '_transient_htax_pl_%f' . $tid . $sep . '%';
-        $values[]  = '_transient_timeout_htax_pl_%f' . $tid . $sep . '%';
-        $values[]  = '_transient_htax_pl_%g' . $tid . $sep . '%';
-        $values[]  = '_transient_timeout_htax_pl_%g' . $tid . $sep . '%';
+        // Match as a main term (t{id}_), filter term (f{id}_), filter group (g{id}_, which
+        // also matches fog{id}_) or filtered-out term (fo{id}_). Group IDs are passed via
+        // htax_delete_term_transients when a group is edited.
+        foreach ( array( 't', 'f', 'g', 'fo' ) as $segment ) {
+            foreach ( array( '_transient_htax_pl_%', '_transient_timeout_htax_pl_%' ) as $prefix ) {
+                $values[] = $prefix . $segment . $tid . $sep . '%';
+            }
+        }
     }
-
     $wpdb->query(
         $wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE " . implode( ' OR ', $clauses ),
-            $values
+            "DELETE FROM {$wpdb->options} WHERE (" . implode( ' OR ', array_fill( 0, count( $values ), 'option_name LIKE %s' ) ) . ')' . $field_sql,
+            array_merge( $values, $field_patterns )
         )
     );
     htax_bump_cache_family( 'pl' );
 }
+
 
 /**
  * Convert term taxonomy IDs to term IDs.
@@ -2034,7 +2112,7 @@ function htax_get_post_index_term_ids( $post_ids ) {
  * @return void
  */
 function htax_invalidate_archives_on_visibility_change( $term_id, $taxonomy ) {
-    if ( 'group' === $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return;
     }
     htax_invalidate_contrib_cache( htax_expand_term_ids_for_contrib_invalidation( array( (int) $term_id ), (string) $taxonomy ) );
@@ -2060,6 +2138,113 @@ function htax_post_list_cache_on_visibility_change( $term_id ) {
 }
 
 /**
+ * Letters for the post fields a post list's result depends on, for its cache key's
+ * `_k{letters}` segment.
+ *
+ * m = modified date, t = title, x = content or excerpt, d = publication date, a = author,
+ * c = comments, r = relevance score. Membership (which posts have which terms, publish
+ * state, visibility) isn't listed: every list depends on it, and such changes clear all
+ * of a term's lists.
+ *
+ * @since 1.0.0
+ *
+ * @param string[] $order_fields Sort fields, as htax_parse_orderby() keys.
+ * @param bool     $has_search   Whether the list filters by a search string.
+ * @param bool     $has_range    Whether the list filters by a modified-date range.
+ * @return string Sorted letters, '' when the list depends on none of these fields.
+ */
+function htax_post_list_dependency_letters( array $order_fields, bool $has_search, bool $has_range ): string {
+    $map     = array(
+        'date'          => 'd',
+        'modified'      => 'm',
+        'title'         => 't',
+        'author'        => 'a',
+        'comment_count' => 'c',
+        'last_comment'  => 'c',
+        'last_activity' => 'cm',
+        'relevance'     => 'r',
+    );
+    $letters = '';
+    foreach ( $order_fields as $field ) {
+        $letters .= $map[ $field ] ?? '';
+    }
+    if ( $has_search ) {
+        $letters .= 'tx';
+    }
+    if ( $has_range ) {
+        $letters .= 'm';
+    }
+    $letters = array_unique( str_split( $letters ) );
+    sort( $letters );
+    return implode( '', array_filter( $letters ) );
+}
+
+/**
+ * Letters for the post fields that differ between two versions of a post (see
+ * htax_post_list_dependency_letters()).
+ *
+ * @since 1.0.0
+ *
+ * @param WP_Post $before Post before the update.
+ * @param WP_Post $after  Post after the update.
+ * @return string Letters of the changed fields.
+ */
+function htax_post_changed_letters( WP_Post $before, WP_Post $after ): string {
+    $letters = '';
+    if ( $before->post_modified_gmt !== $after->post_modified_gmt ) {
+        $letters .= 'm';
+    }
+    if ( $before->post_title !== $after->post_title ) {
+        $letters .= 't';
+    }
+    if ( $before->post_content !== $after->post_content || $before->post_excerpt !== $after->post_excerpt ) {
+        $letters .= 'x';
+    }
+    if ( $before->post_date_gmt !== $after->post_date_gmt ) {
+        $letters .= 'd';
+    }
+    if ( (int) $before->post_author !== (int) $after->post_author ) {
+        $letters .= 'a';
+    }
+    return $letters;
+}
+
+/**
+ * Letters for the post fields a term archive's order depends on: the term's sort order
+ * override, or the publication date (WordPress's archive order).
+ *
+ * @since 1.0.0
+ *
+ * @param int $term_id Term ID.
+ * @return string Letters (see htax_post_list_dependency_letters()).
+ */
+function htax_term_archive_dependency_letters( int $term_id ): string {
+    $order = htax_get_term_sort_order( $term_id );
+    return htax_post_list_dependency_letters( $order ? array_keys( $order ) : array( 'date' ), false, false );
+}
+
+/**
+ * Clear the contributing-terms caches of the archives among $term_ids whose order depends
+ * on one of $letters. Counts don't depend on post fields, so they are left alone.
+ *
+ * @since 1.0.0
+ *
+ * @param int[]  $term_ids Term IDs.
+ * @param string $letters  Letters of the changed post fields.
+ */
+function htax_invalidate_contrib_cache_for_fields( array $term_ids, string $letters ): void {
+    $affected = array();
+    foreach ( array_unique( array_map( 'intval', $term_ids ) ) as $tid ) {
+        if ( $tid && strpbrk( htax_term_archive_dependency_letters( $tid ), $letters ) ) {
+            $affected[] = $tid;
+        }
+    }
+    if ( $affected ) {
+        htax_invalidate_contrib_cache( $affected, false );
+    }
+}
+
+/**
  * Invalidate post list caches when a post's comment count changes, since lists can sort by it.
  *
  * @since 1.0.0
@@ -2068,8 +2253,41 @@ function htax_post_list_cache_on_visibility_change( $term_id ) {
  */
 function htax_post_list_cache_on_comment_count( $post_id ) {
     if ( 'publish' === get_post_status( $post_id ) ) {
-        htax_invalidate_post_list_cache( htax_get_post_index_term_ids( $post_id ) );
+        $term_ids = htax_get_post_index_term_ids( $post_id );
+        htax_invalidate_post_list_cache( $term_ids, 'c' );
+        htax_invalidate_contrib_cache_for_fields( $term_ids, 'c' );
     }
+}
+
+/**
+ * Invalidate the post lists and archive caches that depend on a published post's own fields
+ * when they change: modified date (every save), title, content or excerpt, publication date
+ * and author. Only caches whose keys or archive order depend on a changed field are cleared.
+ *
+ * Membership changes (terms, publish state) have their own handlers and clear all of a
+ * term's lists.
+ *
+ * Hook: post_updated.
+ *
+ * @since 1.0.0
+ * @param int     $post_id Post ID.
+ * @param WP_Post $after   Post after the update.
+ * @param WP_Post $before  Post before the update.
+ */
+function htax_post_list_cache_on_post_updated( $post_id, $after, $before ): void {
+    if ( ! $after instanceof WP_Post || ! $before instanceof WP_Post
+        || 'publish' !== $after->post_status || 'publish' !== $before->post_status
+        || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id )
+        || ! in_array( $after->post_type, htax_get_indexed_post_types(), true ) ) {
+        return;
+    }
+    $letters = htax_post_changed_letters( $before, $after );
+    if ( '' === $letters ) {
+        return;
+    }
+    $term_ids = htax_get_post_index_term_ids( (int) $post_id );
+    htax_invalidate_post_list_cache( $term_ids, $letters );
+    htax_invalidate_contrib_cache_for_fields( $term_ids, $letters );
 }
 
 /**
@@ -2105,7 +2323,16 @@ function htax_post_list_cache_on_object_terms_set( $object_id, $_terms, $tt_ids,
 
     $new_term_ids = htax_tt_ids_to_term_ids( $tt_ids );
     $old_term_ids = htax_tt_ids_to_term_ids( $old_tt_ids );
-    $direct_ids   = array_unique( array_merge( $new_term_ids, $old_term_ids ) );
+    // WordPress sets a post's terms on every save. When they didn't change, no list or
+    // archive gains or loses the post; its own fields are handled on post_updated.
+    $sorted_new = $new_term_ids;
+    $sorted_old = $old_term_ids;
+    sort( $sorted_new );
+    sort( $sorted_old );
+    if ( $sorted_new === $sorted_old ) {
+        return;
+    }
+    $direct_ids = array_unique( array_merge( $new_term_ids, $old_term_ids ) );
     if ( empty( $direct_ids ) ) {
         return;
     }
@@ -2207,8 +2434,10 @@ function htax_post_list_cache_on_post_status_change( $new_status, $old_status, $
  * Version of the term data that search forms cache (htax_get_term_data_cache_version()).
  *
  * The search widget caches each field's term data (members of its groups, names, counts,
- * icons) under a key that includes this number. Anything that can change that data bumps it,
- * at most once per request, so older entries are never read again and expire on their own.
+ * icons) under a key that includes this number. Anything that can change the members, names
+ * or icons bumps it, at most once per request, so older entries are never read again and
+ * expire on their own. Post counts aren't tracked: the browser uses them only to order a few
+ * pill suggestions, so an entry's counts may be up to a day (its lifetime) out of date.
  *
  * @since 1.0.0
  * @return int
@@ -2221,7 +2450,7 @@ function htax_get_term_data_cache_version(): int {
  * Bump the term data cache version (see htax_get_term_data_cache_version()).
  *
  * Hooked to term creation, edits and deletion (groups included), group membership, hidden
- * state, term icons, archive changes (which cover post counts) and settings saves.
+ * state, term icons and settings saves.
  *
  * @since 1.0.0
  */
@@ -2234,7 +2463,7 @@ function htax_bump_term_data_cache_version(): void {
     $bumped['done'] = true;
     update_option( 'htax_term_data_version', htax_get_term_data_cache_version() + 1, true );
 }
-foreach ( array( 'created_term', 'edited_term', 'delete_term', 'htax_term_groups_changed', 'htax_term_visibility_changed', 'htax_term_archive_changed', 'update_option_htax_settings' ) as $htax_hook ) {
+foreach ( array( 'created_term', 'edited_term', 'delete_term', 'htax_term_groups_changed', 'htax_term_visibility_changed', 'update_option_htax_settings' ) as $htax_hook ) {
     add_action( $htax_hook, 'htax_bump_term_data_cache_version', 99, 0 );
 }
 unset( $htax_hook );
@@ -2257,3 +2486,45 @@ foreach ( array( 'added_term_meta', 'updated_term_meta', 'deleted_term_meta' ) a
 }
 unset( $htax_hook );
 
+/**
+ * Generate a safe transient key: the prefix plus the unique part, hashed if too long.
+ *
+ * @since 1.0.0
+ *
+ * @param string $prefix     Transient prefix.
+ * @param string $unique     Unique identifier.
+ * @param int    $max_length Maximum key length (default 172 for transients).
+ * @return string Safe transient key
+ */
+function htax_generate_transient_key( $prefix, $unique, $max_length = 172 ) {
+    $key = $prefix . $unique;
+
+    // If key is too long, use hash for the unique part
+    if ( strlen( $key ) > $max_length ) {
+        // Preserve prefix for easy identification, hash the rest
+        $max_unique_length = $max_length - strlen( $prefix ) - 1; // -1 for separator
+
+        if ( $max_unique_length < 32 ) {
+            // If not enough space, just hash everything (SHA-256 provides 2^128 collision resistance)
+            $key = $prefix . substr( hash( 'sha256', $unique ), 0, $max_length - strlen( $prefix ) );
+        } else {
+            // Use partial original + hash (16 chars from SHA-256 = 2^64 possibilities)
+            $hash      = substr( hash( 'sha256', $unique ), 0, 16 );
+            $remaining = $max_unique_length - strlen( $hash ) - 1;
+            $key       = $prefix . substr( $unique, 0, $remaining ) . '_' . $hash;
+        }
+    }
+
+    return $key;
+}
+
+/**
+ * Get a cache duration from settings.
+ *
+ * @since 1.0.0
+ * @param string $type Cache type: 'search', 'autocomplete', 'relationship', 'sticky' or 'shortcode'.
+ * @return int Seconds; 0 = never expires (cleared when the data changes).
+ */
+function htax_get_cache_duration( $type = 'default' ) {
+    return (int) ( htax_get_setting( 'cache_settings' )[ $type . '_cache_duration' ] ?? 0 );
+}

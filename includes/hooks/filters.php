@@ -23,12 +23,12 @@ add_filter( 'plugin_row_meta', 'htax_add_plugin_meta_links', 10, 2 );
 
 // Register filters dynamically for all enabled taxonomies.
 // Deferred to init so custom taxonomies registered on init are included.
-add_action( 'init', function() {
+add_action( 'init', function () {
     $enabled_taxonomies = htax_get_enabled_taxonomies();
 
     // Filter term links to hide hidden terms.
     foreach ( $enabled_taxonomies as $taxonomy ) {
-        add_filter( "term_links-{$taxonomy}", function( $term_links ) use ( $taxonomy ) {
+        add_filter( "term_links-{$taxonomy}", function ( $term_links ) use ( $taxonomy ) {
             return htax_filter_term_links( $term_links, $taxonomy );
         }, 10, 1 );
     }
@@ -50,7 +50,7 @@ add_filter( 'wp_tag_cloud', 'htax_filter_tag_cloud', 10, 2 );
 
 // Register columns on admin_init to ensure correct priority order
 // (Term Groups column is registered in tables.php on admin_init priority 999)
-add_action( 'admin_init', function() {
+add_action( 'admin_init', function () {
     $enabled_taxonomies = htax_get_enabled_taxonomies();
 
     foreach ( $enabled_taxonomies as $taxonomy ) {
@@ -68,7 +68,7 @@ add_action( 'admin_init', function() {
         add_filter( "manage_{$taxonomy}_custom_column", 'htax_display_hidden_column', 10, 3 );
 
         // Hide Icon and Visibility columns by default.
-        add_filter( 'default_hidden_columns', function( $hidden, $screen ) use ( $taxonomy ) {
+        add_filter( 'default_hidden_columns', function ( $hidden, $screen ) use ( $taxonomy ) {
             if ( $screen && "edit-{$taxonomy}" === $screen->id ) {
                 $hidden[] = 'htax_icon';
                 $hidden[] = 'htax_hidden';
@@ -139,23 +139,10 @@ add_filter( 'pre_render_block', 'htax_track_search_form_rendering', 10, 2 );
 add_filter( 'render_block_core/search', 'htax_track_search_form_rendering' );
 
 // ==============================================================================
-// ADMIN TERM LINKS WITH STICKY INDICATORS (DYNAMIC REGISTRATION)
+// ADMIN POSTS LIST: STICKY INDICATORS
 // ==============================================================================
 
-// Add sticky indicators to term links in admin for all enabled taxonomies.
-// Deferred to admin_init so custom taxonomies registered on init are included.
-add_action( 'admin_init', function() {
-    $enabled_taxonomies = htax_get_enabled_taxonomies();
-    foreach ( $enabled_taxonomies as $taxonomy ) {
-        add_filter( "term_links-{$taxonomy}", function( $term_links ) use ( $taxonomy ) {
-            global $post;
-            if ( ! $post ) {
-                return $term_links;
-            }
-            return htax_add_sticky_indicators( $term_links, $taxonomy, $post->ID );
-        }, 10, 1 );
-    }
-}, 999 );
+add_filter( 'post_column_taxonomy_links', 'htax_add_sticky_indicators', 10, 3 );
 
 // ==============================================================================
 // ADMIN STYLING
@@ -180,8 +167,8 @@ add_filter( 'render_block_data', 'htax_query_loop_group_context', 10, 1 );
 add_action( 'rest_api_init', 'htax_register_rest_posts_group_filter' );
 
 // Modify WP_Query args for the Latest Posts block when htax_filter_groups is set.
-// Uses a one-shot pre_get_posts action injected in pre_render_block.
-add_filter( 'pre_render_block', 'htax_latest_posts_group_filter', 10, 2 );
+// Uses a one-shot pre_get_posts action added when the block renders.
+add_filter( 'render_block_data', 'htax_latest_posts_group_filter' );
 
 // ==============================================================================
 // FRONTEND STYLES CUSTOMIZATION
@@ -213,7 +200,7 @@ add_action( 'rest_api_init', 'htax_register_tag_suggestions_rest_route' );
 // form for the duration of REST requests only.
 add_action( 'rest_api_init', function () {
     add_filter( 'get_terms_args', function ( $args, $taxonomies ) {
-        if ( isset( $args['search'] ) && is_string( $args['search'] ) && $args['search'] !== '' ) {
+        if ( isset( $args['search'] ) && is_string( $args['search'] ) && '' !== $args['search'] ) {
             $args['search'] = htax_encode_term_search( $args['search'] );
         }
         return $args;
@@ -232,7 +219,7 @@ add_action( 'wp_ajax_ajax-tag-search', function () {
         return array_map( 'wp_specialchars_decode', (array) $results );
     } );
 }, 0 );
-if ( ! empty( htax_get_setting( 'advertise_ht_presence', true ) ) ) {
+if ( ! empty( htax_get_setting( 'advertise_ht_presence' ) ) ) {
     add_filter( 'rest_post_dispatch', 'htax_rest_add_version_header' );
 }
 

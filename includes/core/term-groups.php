@@ -15,6 +15,55 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Resolve a term selection given as include/exclude groups and terms.
+ *
+ * Order: include groups → exclude groups → include terms → exclude terms. Individual
+ * term includes override group exclusions; individual term excludes always win. Groups
+ * stand for their member terms in the taxonomy (descendant groups included). Every list
+ * is comma-separated IDs or slugs (group slugs against the Term Groups taxonomy).
+ *
+ * Shared by the term display shortcodes, post lists, filter panels and search fields.
+ *
+ * @since 1.0.0
+ * @param string $taxonomy       Taxonomy of the terms.
+ * @param string $include_groups Groups whose member terms to include.
+ * @param string $exclude_groups Groups whose member terms to exclude.
+ * @param string $include_terms  Terms to include.
+ * @param string $exclude_terms  Terms to exclude.
+ * @return array {
+ *     @type int[] $include_ids              Terms selected; with no include list given, empty means no limit.
+ *     @type int[] $exclude_ids              Terms excluded.
+ *     @type bool  $include_groups_specified Whether an include group list was given.
+ *     @type bool  $include_terms_specified  Whether an include term list was given.
+ * }
+ */
+function htax_resolve_term_selection( string $taxonomy, string $include_groups, string $exclude_groups, string $include_terms, string $exclude_terms ): array {
+    $include_ids = array();
+    $exclude_ids = array();
+
+    if ( '' !== $include_groups ) {
+        $include_ids = array_keys( htax_get_terms_in_groups( htax_parse_term_ids( $include_groups, HTAX_GROUP_TAXONOMY ), $taxonomy ) );
+    }
+    if ( '' !== $exclude_groups ) {
+        $exclude_ids = array_keys( htax_get_terms_in_groups( htax_parse_term_ids( $exclude_groups, HTAX_GROUP_TAXONOMY ), $taxonomy ) );
+        $include_ids = array_diff( $include_ids, $exclude_ids );
+    }
+    if ( '' !== $include_terms ) {
+        $include_ids = array_merge( $include_ids, htax_parse_term_ids( $include_terms, $taxonomy ) );
+    }
+    if ( '' !== $exclude_terms ) {
+        $exclude_ids = array_merge( $exclude_ids, htax_parse_term_ids( $exclude_terms, $taxonomy ) );
+    }
+
+    return array(
+        'include_ids'              => array_values( array_diff( array_unique( array_map( 'intval', $include_ids ) ), array_map( 'intval', $exclude_ids ) ) ),
+        'exclude_ids'              => array_values( array_unique( array_map( 'intval', $exclude_ids ) ) ),
+        'include_groups_specified' => '' !== $include_groups,
+        'include_terms_specified'  => '' !== $include_terms,
+    );
+}
+
+/**
  * Get all terms from specified groups
  *
  * Mimics how WordPress handles get_terms() with 'child_of' parameter
@@ -82,10 +131,10 @@ function htax_load_terms_in_groups( $group_ids, $taxonomy ) {
         "SELECT source_term_id, target_term_id
          FROM {$table_name}
          WHERE target_term_id IN ($placeholders)
-         AND target_taxonomy = 'group'
+         AND target_taxonomy = %s
          AND source_taxonomy = %s
          AND relationship_type = 'member_of'",
-        array_merge( $uncached_ids, array( $taxonomy ) )
+        array_merge( $uncached_ids, array( HTAX_GROUP_TAXONOMY, $taxonomy ) )
     ) );
 
     // Group term IDs by their source group.
@@ -181,8 +230,7 @@ function htax_get_terms_from_included_groups( $term_id, $taxonomy, bool $include
         return array();
     }
 
-    if ( ! $include_redirect_data && htax_is_redirect( $term_id )
-         && htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
+    if ( ! $include_redirect_data && htax_is_redirect_in_effect( (int) $term_id, $taxonomy ) ) {
         return array();
     }
 

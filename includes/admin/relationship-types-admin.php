@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function htax_ajax_count_ineligible_custom_relationships(): void {
     check_ajax_referer( 'htax_relationship_type_save', 'nonce' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_send_json_error( array( 'message' => __( 'Unauthorized.', 'hypertaxonomy' ) ), 403 );
     }
 
@@ -40,42 +40,17 @@ function htax_ajax_count_ineligible_custom_relationships(): void {
         wp_send_json_success( array( 'count' => 0 ) );
     }
 
-    $new_source         = isset( $_POST['htax_rt_source_taxonomies'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['htax_rt_source_taxonomies'] ) ) : array();
-    $new_target         = isset( $_POST['htax_rt_target_taxonomies'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['htax_rt_target_taxonomies'] ) ) : array();
-    $core_type          = isset( $_POST['htax_rt_core_type'] ) ? sanitize_key( wp_unslash( $_POST['htax_rt_core_type'] ) ) : '';
-    $is_includes_mapped = ( 'includes' === $core_type );
+    $new_source = isset( $_POST['htax_rt_source_taxonomies'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['htax_rt_source_taxonomies'] ) ) : array();
+    $new_target = isset( $_POST['htax_rt_target_taxonomies'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['htax_rt_target_taxonomies'] ) ) : array();
+    $core_type  = isset( $_POST['htax_rt_core_type'] ) ? sanitize_key( wp_unslash( $_POST['htax_rt_core_type'] ) ) : '';
 
-    $table              = $wpdb->prefix . 'htax_term_relationships';
-    $invalid_conditions = array();
+    $table                                = $wpdb->prefix . 'htax_term_relationships';
+    list( $invalid_sql, $invalid_values ) = htax_relationship_type_invalid_rows_sql( $new_source, $new_target, $core_type );
 
-    // Group+group rows are never valid.
-    $invalid_conditions[] = "(source_taxonomy = 'group' AND target_taxonomy = 'group')";
-
-    // Taxonomy constraint violations — exempt when the relevant side is a group.
-    if ( ! empty( $new_source ) ) {
-        $placeholders         = implode( ', ', array_fill( 0, count( $new_source ), '%s' ) );
-        $invalid_conditions[] = $wpdb->prepare(
-            "(source_taxonomy != 'group' AND source_taxonomy NOT IN ($placeholders))",
-            ...$new_source
-        );
-    }
-    if ( ! empty( $new_target ) ) {
-        $placeholders         = implode( ', ', array_fill( 0, count( $new_target ), '%s' ) );
-        $invalid_conditions[] = $wpdb->prepare(
-            "(target_taxonomy != 'group' AND target_taxonomy NOT IN ($placeholders))",
-            ...$new_target
-        );
-    }
-
-    // Includes-mapped: cross-taxonomy rows (both non-group) are invalid.
-    if ( $is_includes_mapped ) {
-        $invalid_conditions[] = "(source_taxonomy != 'group' AND target_taxonomy != 'group' AND source_taxonomy != target_taxonomy)";
-    }
-
-    $type_cond = $wpdb->prepare( 'relationship_type = %s', $slug );
-    $where_sql = $type_cond . ' AND (' . implode( ' OR ', $invalid_conditions ) . ')';
-
-    $count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}` WHERE {$where_sql}" );
+    $count = (int) $wpdb->get_var( $wpdb->prepare(
+        "SELECT COUNT(*) FROM `{$table}` WHERE relationship_type = %s AND {$invalid_sql}",
+        array_merge( array( $slug ), $invalid_values )
+    ) );
 
     $message = $count > 0
         ? sprintf(
@@ -113,7 +88,7 @@ function htax_ajax_count_ineligible_custom_relationships(): void {
 function htax_handle_save_relationship_type(): void {
     check_admin_referer( 'htax_relationship_type_save' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_die( esc_html__( 'You do not have permission to manage relationship types.', 'hypertaxonomy' ) );
     }
 
@@ -181,7 +156,7 @@ add_action( 'admin_post_htax_save_relationship_type', 'htax_handle_save_relation
 function htax_handle_remove_relationship_type(): void {
     check_admin_referer( 'htax_remove_relationship_type' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_die( esc_html__( 'You do not have permission to manage relationship types.', 'hypertaxonomy' ) );
     }
 
@@ -215,7 +190,7 @@ add_action( 'admin_post_htax_remove_relationship_type', 'htax_handle_remove_rela
 function htax_handle_make_relationship_type_local(): void {
     check_admin_referer( 'htax_make_relationship_type_local' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_die( esc_html__( 'You do not have permission to manage relationship types.', 'hypertaxonomy' ) );
     }
 
@@ -240,7 +215,7 @@ add_action( 'admin_post_htax_make_relationship_type_local', 'htax_handle_make_re
 function htax_ajax_save_relationship_type_pane(): void {
     check_ajax_referer( 'htax_relationship_type_save', 'nonce' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_send_json_error( array( 'message' => __( 'Permission denied.', 'hypertaxonomy' ) ), 403 );
     }
 
@@ -297,7 +272,7 @@ add_action( 'wp_ajax_htax_save_relationship_type_pane', 'htax_ajax_save_relation
 function htax_ajax_remove_relationship_type(): void {
     check_ajax_referer( 'htax_remove_relationship_type', 'nonce' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_send_json_error( array( 'message' => __( 'Permission denied.', 'hypertaxonomy' ) ), 403 );
     }
 
@@ -323,7 +298,7 @@ add_action( 'wp_ajax_htax_remove_relationship_type_ajax', 'htax_ajax_remove_rela
 function htax_ajax_sync_remote_relationship_type(): void {
     check_ajax_referer( 'htax_sync_remote_rt', 'nonce' );
 
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_send_json_error( array( 'message' => __( 'Permission denied.', 'hypertaxonomy' ) ), 403 );
     }
 
@@ -333,7 +308,10 @@ function htax_ajax_sync_remote_relationship_type(): void {
         wp_send_json_error( array( 'message' => __( 'No source site specified.', 'hypertaxonomy' ) ) );
     }
 
-    $result = apply_filters( 'htax_sync_remote_relationship_types', array( 'success' => false, 'message' => __( 'No sync handler active — TermConnect may not be installed.', 'hypertaxonomy' ) ), $source_site );
+    $result = apply_filters( 'htax_sync_remote_relationship_types', array(
+        'success' => false,
+        'message' => __( 'No sync handler active — TermConnect may not be installed.', 'hypertaxonomy' ),
+    ), $source_site );
 
     if ( ! empty( $result['success'] ) ) {
         wp_send_json_success( $result );
@@ -355,7 +333,7 @@ add_action( 'wp_ajax_htax_sync_remote_relationship_type', 'htax_ajax_sync_remote
  * @since 1.0.0
  */
 function htax_render_term_relationships_page(): void {
-    if ( ! current_user_can( 'manage_options' ) ) {
+    if ( ! current_user_can( 'manage_hypertaxonomy_settings' ) ) {
         wp_die( esc_html__( 'You do not have permission to access this page.', 'hypertaxonomy' ) );
     }
 
@@ -365,10 +343,10 @@ function htax_render_term_relationships_page(): void {
     $remote_types = array_filter( $custom_types, fn( $t ) => ! empty( $t['source_site'] ) );
     $local_types  = array_filter( $custom_types, fn( $t ) => empty( $t['source_site'] ) );
 
-    // Build slug => label map for taxonomy options, excluding the internal 'group' taxonomy.
+    // Build slug => label map for taxonomy options, excluding the internal Term Groups taxonomy.
     $taxonomy_options = array();
     foreach ( htax_get_enabled_taxonomies() as $tax_slug ) {
-        if ( 'group' === $tax_slug ) {
+        if ( HTAX_GROUP_TAXONOMY === $tax_slug ) {
             continue;
         }
         $tax_obj                       = get_taxonomy( $tax_slug );
@@ -425,9 +403,10 @@ function htax_render_term_relationships_page(): void {
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ( $remote_types as $slug => $type ) :
+                <?php
+                foreach ( $remote_types as $slug => $type ) :
                     $desc = $type['description'] ?? '';
-                ?>
+                    ?>
                 <tr>
                     <td>
                         <code<?php echo $desc ? ' title="' . esc_attr( $desc ) . '"' : ''; ?>>
@@ -447,7 +426,14 @@ function htax_render_term_relationships_page(): void {
                             <?php esc_html_e( 'Sync', 'hypertaxonomy' ); ?>
                         </button>
                         &nbsp;|&nbsp;
-                        <a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'htax_make_relationship_type_local', 'slug' => $slug ), admin_url( 'admin-post.php' ) ), 'htax_make_relationship_type_local' ) ); ?>"
+                        <a href="
+                        <?php
+                        echo esc_url( wp_nonce_url( add_query_arg( array(
+                            'action' => 'htax_make_relationship_type_local',
+                            'slug' => $slug,
+                        ), admin_url( 'admin-post.php' ) ), 'htax_make_relationship_type_local' ) );
+                        ?>
+                                    "
                            onclick="return confirm('<?php echo esc_js( __( 'Make this type local? This cannot be undone. The type definition will become editable and its namespace will change to this site. It will no longer be updated from the source.', 'hypertaxonomy' ) ); ?>')">
                             <?php esc_html_e( 'Make local', 'hypertaxonomy' ); ?>
                         </a>
@@ -481,7 +467,8 @@ function htax_render_term_relationships_page(): void {
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ( $local_types as $slug => $type ) :
+                <?php
+                foreach ( $local_types as $slug => $type ) :
                     $bound_taxes    = array_merge( $type['source_taxonomies'] ?? array(), $type['target_taxonomies'] ?? array() );
                     $inactive_taxes = array_filter( array_unique( $bound_taxes ), fn( $t ) => ! taxonomy_exists( $t ) );
                     $row_title      = $inactive_taxes
@@ -503,8 +490,12 @@ function htax_render_term_relationships_page(): void {
                         'source_taxonomies' => $type['source_taxonomies'] ?? array(),
                         'target_taxonomies' => $type['target_taxonomies'] ?? array(),
                     ) );
-                ?>
-                <tr<?php if ( $inactive_taxes ) : ?> style="opacity:0.6" title="<?php echo esc_attr( $row_title ); ?>"<?php endif; ?>>
+                    ?>
+                <tr
+                    <?php
+                    if ( $inactive_taxes ) :
+                        ?>
+                    style="opacity:0.6" title="<?php echo esc_attr( $row_title ); ?>"<?php endif; ?>>
                     <td><code><?php echo esc_html( $slug ); ?></code></td>
                     <td><?php echo esc_html( $type['label'] ); ?></td>
                     <td><?php echo esc_html( $type['inverse_label'] ?: '—' ); ?></td>
@@ -669,306 +660,29 @@ function htax_render_term_relationships_page(): void {
             </p>
         </div>
 
-        <script>
-        (function($) {
-            var nonces = {
-                save:   '<?php echo esc_js( wp_create_nonce( 'htax_relationship_type_save' ) ); ?>',
-                remove: '<?php echo esc_js( wp_create_nonce( 'htax_remove_relationship_type' ) ); ?>',
-                sync:   '<?php echo esc_js( wp_create_nonce( 'htax_sync_remote_rt' ) ); ?>'
-            };
-
-            // ---- Pane ----
-
-            var paneIsNew = false;
-
-            function updatePaneSymmetric() {
-                var sym = $('#htax-rt-pane-symmetric').is(':checked');
-                $('#htax-rt-pane-inverse-row').toggle( ! sym );
-            }
-
-            function openPane( type ) {
-                paneIsNew = false;
-                var isInclusion = ( 'includes' === type.core_type );
-
-                $( '#htax-rt-pane-title' ).text(
-                    isInclusion
-                        ? '<?php echo esc_js( __( 'Edit Inclusion-based Relationship Type', 'hypertaxonomy' ) ); ?>'
-                        : '<?php echo esc_js( __( 'Edit Custom Relationship Type', 'hypertaxonomy' ) ); ?>'
-                );
-
-                $( '#htax-rt-pane-slug-display-row' ).show();
-                $( '#htax-rt-pane-slug-new-row' ).hide();
-                $( '#htax-rt-pane-slug-display' ).text( type.slug );
-                $( '#htax-rt-pane-slug' ).val( type.slug );
-                $( '#htax-rt-pane-core-type' ).val( type.core_type || '' );
-                $( '#htax-rt-pane-label' ).val( type.label || '' );
-                $( '#htax-rt-pane-inverse-label' ).val( type.inverse_label || '' );
-                $( '#htax-rt-pane-description' ).val( type.description || '' );
-                $( '#htax-rt-pane-symmetric' ).prop( 'checked', !! type.symmetric );
-                $( '#htax-rt-pane-show-in-ui' ).prop( 'checked', !! type.show_in_ui );
-                $( '#htax-rt-pane-is-private' ).prop( 'checked', !! type.is_private );
-                $( '#htax-rt-pane-error' ).hide().text( '' );
-
-                if ( isInclusion ) {
-                    $( '#htax-rt-pane-symmetric-row' ).hide();
-                    $( '#htax-rt-pane-inverse-row' ).show();
-                    $( '#htax-rt-pane-taxonomy-row' ).show();
-                    $( '#htax-rt-pane-source-row, #htax-rt-pane-target-row' ).hide();
-                    var tax = type.source_taxonomies && type.source_taxonomies[0] ? type.source_taxonomies[0] : '';
-                    $( '#htax-rt-pane-taxonomy' ).val( tax );
-                } else {
-                    $( '#htax-rt-pane-symmetric-row' ).show();
-                    $( '#htax-rt-pane-taxonomy-row' ).hide();
-                    $( '#htax-rt-pane-source-row, #htax-rt-pane-target-row' ).show();
-
-                    $( '#htax-rt-pane-source-taxes input[type="checkbox"]' ).prop( 'checked', false );
-                    $( '#htax-rt-pane-target-taxes input[type="checkbox"]' ).prop( 'checked', false );
-
-                    if ( type.source_taxonomies ) {
-                        type.source_taxonomies.forEach( function( t ) {
-                            $( '#htax-rt-pane-source-taxes input[value="' + t + '"]' ).prop( 'checked', true );
-                        } );
-                    }
-                    if ( type.target_taxonomies ) {
-                        type.target_taxonomies.forEach( function( t ) {
-                            $( '#htax-rt-pane-target-taxes input[value="' + t + '"]' ).prop( 'checked', true );
-                        } );
-                    }
-                }
-
-                updatePaneSymmetric();
-
-                $( '#htax-rt-pane-save' ).text( '<?php echo esc_js( __( 'Update Relationship Type', 'hypertaxonomy' ) ); ?>' );
-                $( '#htax-rt-pane-backdrop, #htax-rt-pane' ).show();
-                $( '#htax-rt-pane-label' ).trigger( 'focus' );
-            }
-
-            function openPaneNew( kind ) {
-                paneIsNew = true;
-                var isInclusion = ( 'inclusion' === kind );
-
-                $( '#htax-rt-pane-title' ).text(
-                    isInclusion
-                        ? '<?php echo esc_js( __( 'New Inclusion-based Relationship Type', 'hypertaxonomy' ) ); ?>'
-                        : '<?php echo esc_js( __( 'New Custom Relationship Type', 'hypertaxonomy' ) ); ?>'
-                );
-
-                $( '#htax-rt-pane-slug-display-row' ).hide();
-                $( '#htax-rt-pane-slug-new-row' ).show();
-                $( '#htax-rt-pane-slug-input' ).val( '' );
-                $( '#htax-rt-pane-slug' ).val( '' );
-                $( '#htax-rt-pane-core-type' ).val( isInclusion ? 'includes' : '' );
-                $( '#htax-rt-pane-label' ).val( '' );
-                $( '#htax-rt-pane-inverse-label' ).val( '' );
-                $( '#htax-rt-pane-description' ).val( '' );
-                $( '#htax-rt-pane-symmetric' ).prop( 'checked', false );
-                $( '#htax-rt-pane-show-in-ui' ).prop( 'checked', true );
-                $( '#htax-rt-pane-is-private' ).prop( 'checked', false );
-                $( '#htax-rt-pane-error' ).hide().text( '' );
-
-                if ( isInclusion ) {
-                    $( '#htax-rt-pane-symmetric-row' ).hide();
-                    $( '#htax-rt-pane-inverse-row' ).show();
-                    $( '#htax-rt-pane-taxonomy-row' ).show();
-                    $( '#htax-rt-pane-source-row, #htax-rt-pane-target-row' ).hide();
-                    $( '#htax-rt-pane-taxonomy' ).val( '' );
-                } else {
-                    $( '#htax-rt-pane-symmetric-row' ).show();
-                    $( '#htax-rt-pane-taxonomy-row' ).hide();
-                    $( '#htax-rt-pane-source-row, #htax-rt-pane-target-row' ).show();
-                    $( '#htax-rt-pane-source-taxes input[type="checkbox"]' ).prop( 'checked', false );
-                    $( '#htax-rt-pane-target-taxes input[type="checkbox"]' ).prop( 'checked', false );
-                }
-
-                updatePaneSymmetric();
-
-                $( '#htax-rt-pane-save' ).text( '<?php echo esc_js( __( 'Add Relationship Type', 'hypertaxonomy' ) ); ?>' );
-                $( '#htax-rt-pane-backdrop, #htax-rt-pane' ).show();
-                $( '#htax-rt-pane-label' ).trigger( 'focus' );
-            }
-
-            function closePane() {
-                $( '#htax-rt-pane-backdrop, #htax-rt-pane' ).hide();
-            }
-
-            $( '#htax-rt-pane-symmetric' ).on( 'change', updatePaneSymmetric );
-
-            $( document ).on( 'click', '.htax-rt-edit-btn', function() {
-                try {
-                    openPane( JSON.parse( $( this ).attr( 'data-type' ) ) );
-                } catch ( e ) {
-                    alert( '<?php echo esc_js( __( 'Could not open editor.', 'hypertaxonomy' ) ); ?>' );
-                }
-            } );
-
-            $( document ).on( 'click', '.htax-rt-new-btn', function() {
-                openPaneNew( $( this ).data( 'kind' ) );
-            } );
-
-            $( '#htax-rt-pane-backdrop, #htax-rt-pane-cancel' ).on( 'click', closePane );
-
-            $( document ).on( 'keydown', function( e ) {
-                if ( 27 === e.which && $( '#htax-rt-pane' ).is( ':visible' ) ) {
-                    closePane();
-                }
-            } );
-
-            // ---- Pane save ----
-
-            $( '#htax-rt-pane-save' ).on( 'click', function() {
-                var btn      = $( this );
-                var slug     = paneIsNew
-                    ? $( '#htax-rt-pane-slug-input' ).val().trim()
-                    : $( '#htax-rt-pane-slug' ).val();
-                var coreType = $( '#htax-rt-pane-core-type' ).val();
-                var label    = $( '#htax-rt-pane-label' ).val().trim();
-                var sym      = $( '#htax-rt-pane-symmetric' ).is( ':checked' );
-                var invLabel = sym ? label : $( '#htax-rt-pane-inverse-label' ).val().trim();
-                var sourceTaxes, targetTaxes;
-
-                if ( paneIsNew && ! slug ) {
-                    $( '#htax-rt-pane-error' ).show().text( '<?php echo esc_js( __( 'Slug is required.', 'hypertaxonomy' ) ); ?>' );
-                    return;
-                }
-
-                if ( ! label || ( ! sym && ! invLabel ) ) {
-                    $( '#htax-rt-pane-error' ).show().text( '<?php echo esc_js( __( 'Label and inverse label are required.', 'hypertaxonomy' ) ); ?>' );
-                    return;
-                }
-
-                if ( 'includes' === coreType ) {
-                    var tax = $( '#htax-rt-pane-taxonomy' ).val();
-                    sourceTaxes = tax ? [ tax ] : [];
-                    targetTaxes = sourceTaxes;
-                } else {
-                    sourceTaxes = $( '#htax-rt-pane-source-taxes input:checked' ).map( function() { return this.value; } ).get();
-                    targetTaxes = $( '#htax-rt-pane-target-taxes input:checked' ).map( function() { return this.value; } ).get();
-                }
-
-                btn.prop( 'disabled', true );
-
-                function doSave() {
-                    var fd = new FormData();
-                    fd.append( 'action', 'htax_save_relationship_type_pane' );
-                    fd.append( 'nonce', nonces.save );
-                    fd.append( 'htax_rt_slug', slug );
-                    fd.append( 'htax_rt_core_type', coreType );
-                    fd.append( 'htax_rt_label', label );
-                    fd.append( 'htax_rt_inverse_label', invLabel );
-                    fd.append( 'htax_rt_description', $( '#htax-rt-pane-description' ).val() );
-                    fd.append( 'htax_rt_show_in_ui', $( '#htax-rt-pane-show-in-ui' ).is( ':checked' ) ? '1' : '' );
-                    fd.append( 'htax_rt_is_private', $( '#htax-rt-pane-is-private' ).is( ':checked' ) ? '1' : '' );
-                    if ( sym ) { fd.append( 'htax_rt_symmetric', '1' ); }
-                    if ( paneIsNew ) { fd.append( 'htax_rt_is_new', '1' ); }
-                    if ( 'includes' === coreType ) {
-                        fd.append( 'htax_rt_taxonomy', sourceTaxes[0] || '' );
-                    } else {
-                        sourceTaxes.forEach( function( t ) { fd.append( 'htax_rt_source_taxonomies[]', t ); } );
-                        targetTaxes.forEach( function( t ) { fd.append( 'htax_rt_target_taxonomies[]', t ); } );
-                    }
-
-                    fetch( ajaxurl, { method: 'POST', body: fd, credentials: 'same-origin' } )
-                        .then( function( r ) { return r.json(); } )
-                        .then( function( json ) {
-                            btn.prop( 'disabled', false );
-                            if ( json.success ) {
-                                closePane();
-                                location.reload();
-                            } else {
-                                $( '#htax-rt-pane-error' ).show().text(
-                                    json.data && json.data.message
-                                        ? json.data.message
-                                        : '<?php echo esc_js( __( 'Save failed.', 'hypertaxonomy' ) ); ?>'
-                                );
-                            }
-                        } )
-                        .catch( function() {
-                            btn.prop( 'disabled', false );
-                            $( '#htax-rt-pane-error' ).show().text( '<?php echo esc_js( __( 'Request failed.', 'hypertaxonomy' ) ); ?>' );
-                        } );
-                }
-
-                // New types have no existing rows — skip the ineligible-rows check.
-                if ( paneIsNew ) {
-                    doSave();
-                    return;
-                }
-
-                // Check for ineligible rows before saving.
-                var countFd = new FormData();
-                countFd.append( 'action', 'htax_count_ineligible_custom_relationships' );
-                countFd.append( 'nonce', nonces.save );
-                countFd.append( 'htax_rt_slug', slug );
-                countFd.append( 'htax_rt_core_type', coreType );
-                sourceTaxes.forEach( function( t ) { countFd.append( 'htax_rt_source_taxonomies[]', t ); } );
-                targetTaxes.forEach( function( t ) { countFd.append( 'htax_rt_target_taxonomies[]', t ); } );
-
-                fetch( ajaxurl, { method: 'POST', body: countFd, credentials: 'same-origin' } )
-                    .then( function( r ) { return r.json(); } )
-                    .then( function( json ) {
-                        if ( json.success && json.data.count > 0 ) {
-                            var msg = json.data.message;
-                            if ( ! window.confirm( msg ) ) {
-                                btn.prop( 'disabled', false );
-                                return;
-                            }
-                        }
-                        doSave();
-                    } )
-                    .catch( function() { doSave(); } );
-            } );
-
-            // ---- Sync button ----
-
-            $( document ).on( 'click', '.htax-rt-sync-btn', function() {
-                var btn        = $( this );
-                var sourceSite = btn.data( 'source-site' );
-                btn.prop( 'disabled', true ).text( '<?php echo esc_js( __( 'Syncing…', 'hypertaxonomy' ) ); ?>' );
-                $.post( ajaxurl, {
-                    action:      'htax_sync_remote_relationship_type',
-                    nonce:       nonces.sync,
-                    source_site: sourceSite
-                } ).done( function( r ) {
-                    if ( r.success ) {
-                        location.reload();
-                    } else {
-                        alert( r.data && r.data.message ? r.data.message : '<?php echo esc_js( __( 'Sync failed.', 'hypertaxonomy' ) ); ?>' );
-                        btn.prop( 'disabled', false ).text( '<?php echo esc_js( __( 'Sync', 'hypertaxonomy' ) ); ?>' );
-                    }
-                } ).fail( function() {
-                    alert( '<?php echo esc_js( __( 'Request failed.', 'hypertaxonomy' ) ); ?>' );
-                    btn.prop( 'disabled', false ).text( '<?php echo esc_js( __( 'Sync', 'hypertaxonomy' ) ); ?>' );
-                } );
-            } );
-
-            // ---- Delete button ----
-
-            $( document ).on( 'click', '.htax-rt-delete-btn', function() {
-                var btn  = $( this );
-                var slug = btn.data( 'slug' );
-                if ( ! window.confirm( '<?php echo esc_js( __( 'Delete this relationship type? All existing relationship rows using this type will also be deleted.', 'hypertaxonomy' ) ); ?>' ) ) {
-                    return;
-                }
-                btn.prop( 'disabled', true );
-                $.post( ajaxurl, {
-                    action: 'htax_remove_relationship_type_ajax',
-                    nonce:  nonces.remove,
-                    slug:   slug
-                } ).done( function( r ) {
-                    if ( r.success ) {
-                        btn.closest( 'tr' ).fadeOut( 200, function() { $( this ).remove(); } );
-                    } else {
-                        alert( r.data && r.data.message ? r.data.message : '<?php echo esc_js( __( 'Delete failed.', 'hypertaxonomy' ) ); ?>' );
-                        btn.prop( 'disabled', false );
-                    }
-                } ).fail( function() {
-                    alert( '<?php echo esc_js( __( 'Request failed.', 'hypertaxonomy' ) ); ?>' );
-                    btn.prop( 'disabled', false );
-                } );
-            } );
-
-        })(jQuery);
-        </script>
+        <?php
+        htax_enqueue_page_script( 'relationship-types', 'htaxRelationshipTypes', array(
+            'nonceSave' => wp_create_nonce( 'htax_relationship_type_save' ),
+            'nonceRemove' => wp_create_nonce( 'htax_remove_relationship_type' ),
+            'nonceSync' => wp_create_nonce( 'htax_sync_remote_rt' ),
+            'editInclusionBasedRelationshipType' => __( 'Edit Inclusion-based Relationship Type', 'hypertaxonomy' ),
+            'editCustomRelationshipType' => __( 'Edit Custom Relationship Type', 'hypertaxonomy' ),
+            'updateRelationshipType' => __( 'Update Relationship Type', 'hypertaxonomy' ),
+            'newInclusionBasedRelationshipType' => __( 'New Inclusion-based Relationship Type', 'hypertaxonomy' ),
+            'newCustomRelationshipType' => __( 'New Custom Relationship Type', 'hypertaxonomy' ),
+            'addRelationshipType' => __( 'Add Relationship Type', 'hypertaxonomy' ),
+            'couldNotOpenEditor' => __( 'Could not open editor.', 'hypertaxonomy' ),
+            'slugIsRequired' => __( 'Slug is required.', 'hypertaxonomy' ),
+            'labelAndInverseLabelAre' => __( 'Label and inverse label are required.', 'hypertaxonomy' ),
+            'saveFailed' => __( 'Save failed.', 'hypertaxonomy' ),
+            'requestFailed' => __( 'Request failed.', 'hypertaxonomy' ),
+            'syncing' => __( 'Syncing…', 'hypertaxonomy' ),
+            'syncFailed' => __( 'Sync failed.', 'hypertaxonomy' ),
+            'sync' => __( 'Sync', 'hypertaxonomy' ),
+            'deleteThisRelationshipTypeAll' => __( 'Delete this relationship type? All existing relationship rows using this type will also be deleted.', 'hypertaxonomy' ),
+            'deleteFailed' => __( 'Delete failed.', 'hypertaxonomy' ),
+        ) );
+        ?>
 
     </div>
     <?php

@@ -12,14 +12,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Check if a term is marked as hidden
+ * Check whether a term is marked as hidden, even where that has no effect.
+ *
+ * The mark is kept, but ignored, while Visibility is off for the term's taxonomy. Use this to
+ * read or copy the mark; use htax_is_term_hidden() to decide what to show.
+ *
+ * @since 1.0.0
+ * @param int $term_id Term ID.
+ * @return bool
+ */
+function htax_is_term_marked_hidden( $term_id ): bool {
+    return (bool) get_term_meta( $term_id, '_htax_is_hidden', true );
+}
+
+/**
+ * Check if a term is hidden: marked as hidden, in a taxonomy where Visibility is on
  *
  * @since 1.0.0
  * @param int $term_id Term ID to check.
  * @return bool True if term is hidden, false otherwise.
  */
 function htax_is_term_hidden( $term_id ) {
-    return (bool) get_term_meta( $term_id, '_htax_is_hidden', true );
+    return htax_is_term_marked_hidden( $term_id )
+        && in_array( (int) $term_id, array_map( 'intval', htax_get_all_hidden_term_ids() ), true );
 }
 
 /**
@@ -77,6 +92,21 @@ function htax_is_admin_request() {
 }
 
 /**
+ * Check whether the request is someone working in wp-admin, where post terms are never hidden.
+ *
+ * Checking is_admin() alone isn't enough: it's also true for AJAX requests that visitors send from the
+ * front end, such as a theme's "load more". Those without a referring page count as admin
+ * requests, so an AJAX request also needs a user who can edit posts.
+ *
+ * @since 1.0.0
+ *
+ * @return bool True for wp-admin screens, and for AJAX requests sent from them by an editor of posts.
+ */
+function htax_is_admin_screen_request(): bool {
+    return is_admin() && ( ! wp_doing_ajax() || ( htax_is_admin_request() && current_user_can( 'edit_posts' ) ) );
+}
+
+/**
  * Check if current user can see hidden terms
  *
  * On the front end, the site-wide hidden_terms_visibility setting alone decides, so "Hidden
@@ -95,7 +125,7 @@ function htax_can_see_hidden_terms( $taxonomy = '' ) {
         return true;
     }
 
-    $visibility = htax_get_setting( 'hidden_terms_visibility', 'post_editors' );
+    $visibility = htax_get_setting( 'hidden_terms_visibility' );
 
     switch ( $visibility ) {
         case 'all':
@@ -290,9 +320,13 @@ function htax_remove_terms_hidden_from_caller( array $terms ): array {
  * @return array Clauses.
  */
 function htax_hide_terms_in_term_queries( $clauses ) {
-    $hidden = htax_get_term_ids_hidden_from_caller();
+    global $wpdb;
+    $hidden = array_map( 'intval', htax_get_term_ids_hidden_from_caller() );
     if ( $hidden ) {
-        $clauses['where'] .= ' AND t.term_id NOT IN (' . implode( ',', array_map( 'intval', $hidden ) ) . ')';
+        $clauses['where'] .= $wpdb->prepare(
+            ' AND t.term_id NOT IN (' . implode( ',', array_fill( 0, count( $hidden ), '%d' ) ) . ')',
+            $hidden
+        );
     }
     return $clauses;
 }
@@ -329,7 +363,7 @@ function htax_keep_hidden_terms_on_save( $object_id, $terms, $tt_ids, $taxonomy,
         "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE term_taxonomy_id IN ($placeholders)",
         $removed
     ) ) );
-    $keep = array_values( array_intersect( $term_ids, array_map( 'intval', htax_get_all_hidden_term_ids() ) ) );
+    $keep         = array_values( array_intersect( $term_ids, array_map( 'intval', htax_get_all_hidden_term_ids() ) ) );
     if ( $keep ) {
         wp_add_object_terms( $object_id, $keep, $taxonomy );
     }
@@ -338,9 +372,9 @@ function htax_keep_hidden_terms_on_save( $object_id, $terms, $tt_ids, $taxonomy,
 /**
  * Get all hidden term IDs from the database
  *
- * Returns every term that has been marked as hidden, regardless of the current
- * user. Use htax_get_visible_term_ids() when you need to apply permission
- * checks per user.
+ * Returns every term that is marked as hidden in a taxonomy where Visibility is on,
+ * regardless of the current user. Use htax_get_visible_term_ids() when you need to
+ * apply permission checks per user.
  *
  * @since 1.0.0
  * @return int[] Array of term IDs, empty array on error or when none exist.
@@ -351,12 +385,20 @@ function htax_get_all_hidden_term_ids() {
         return $cached;
     }
 
+    $taxonomies = htax_get_taxonomies_with_feature( 'visibility' );
+    if ( ! $taxonomies ) {
+        return array();
+    }
+
     global $wpdb;
-    $ids = $wpdb->get_col(
-        "SELECT term_id FROM {$wpdb->termmeta}
-         WHERE meta_key = '_htax_is_hidden'
-         AND meta_value = '1'"
-    );
+    $ids = $wpdb->get_col( $wpdb->prepare(
+        "SELECT DISTINCT tm.term_id FROM {$wpdb->termmeta} tm
+         INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = tm.term_id
+         WHERE tm.meta_key = '_htax_is_hidden'
+         AND tm.meta_value = '1'
+         AND tt.taxonomy IN (" . htax_sql_placeholders( count( $taxonomies ), 's' ) . ')',
+        ...$taxonomies
+    ) );
 
     if ( htax_handle_db_error( 'get_all_hidden_term_ids', array() ) !== false ) {
         return array();
@@ -372,7 +414,7 @@ function htax_get_all_hidden_term_ids() {
  *
  * For authorized users, returns all descendants (identical to get_term_children).
  * For others, returns only descendants that are not marked hidden. Because hidden
- * is propagated to descendants at write time (htax_propagate_hidden_to_descendants),
+ * is propagated to descendants at write time (htax_hide_term),
  * a simple flat exclude is sufficient — no ancestor-chain traversal needed.
  *
  * @since 1.0.0
@@ -400,47 +442,238 @@ function htax_get_visible_wp_descendants( int $term_id, string $taxonomy ): arra
 }
 
 /**
- * Propagate a visibility change to all WP descendants of a term.
+ * Mark a term and all its WP descendants as hidden.
  *
- * When $hide is true, marks every non-hidden descendant as hidden and fires
- * htax_term_visibility_changed for each. This keeps the hidden state explicit
- * at the term level so that htax_get_all_hidden_term_ids() is always a complete set.
+ * Fires htax_term_visibility_changed for each newly marked term, which also hides the terms
+ * that redirect to it (htax_cascade_hidden_to_redirects()). Marking every term keeps the
+ * hidden state explicit, so that htax_get_all_hidden_term_ids() is always a complete set.
  *
- * When $hide is false, unmarks every hidden descendant. Descendants remain hidden
- * after an ancestor is made visible unless this function is called explicitly —
- * the cascade does not reverse automatically.
+ * Doesn't require Visibility to be on for the taxonomy: where it's off, the mark has no
+ * effect until it's turned on.
  *
  * @since 1.0.0
- * @param int    $term_id  The term whose descendants should be updated.
+ * @param int    $term_id  Term ID.
  * @param string $taxonomy Taxonomy slug.
- * @param bool   $hide     True to mark descendants hidden; false to make them visible.
- * @return int Number of descendants whose visibility was changed.
+ * @return void
  */
-function htax_set_descendant_visibility( int $term_id, string $taxonomy, bool $hide ): int {
-    if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
-        return 0;
+function htax_hide_term( int $term_id, string $taxonomy ): void {
+    $term_ids = array( $term_id );
+    if ( is_taxonomy_hierarchical( $taxonomy ) ) {
+        $descendants = get_term_children( $term_id, $taxonomy );
+        $term_ids    = is_wp_error( $descendants ) ? $term_ids : array_merge( $term_ids, array_map( 'intval', $descendants ) );
     }
 
-    $descendants = get_term_children( $term_id, $taxonomy );
-    if ( is_wp_error( $descendants ) || empty( $descendants ) ) {
-        return 0;
-    }
-
-    $count = 0;
-    foreach ( $descendants as $descendant_id ) {
-        $is_hidden = '1' === get_term_meta( $descendant_id, '_htax_is_hidden', true );
-        if ( $hide && ! $is_hidden ) {
-            update_term_meta( $descendant_id, '_htax_is_hidden', '1' );
-            do_action( 'htax_term_visibility_changed', $descendant_id, $taxonomy );
-            ++$count;
-        } elseif ( ! $hide && $is_hidden ) {
-            delete_term_meta( $descendant_id, '_htax_is_hidden' );
-            do_action( 'htax_term_visibility_changed', $descendant_id, $taxonomy );
-            ++$count;
+    $marked = array();
+    foreach ( $term_ids as $id ) {
+        if ( ! htax_is_term_marked_hidden( $id ) && update_term_meta( $id, '_htax_is_hidden', '1' ) ) {
+            $marked[] = $id;
         }
     }
 
-    return $count;
+    // Recorded for htax_get_terms_hidden_in_request().
+    $hidden_in_request  = &htax_request_cache( 'hidden_in_request' );
+    $hidden_in_request += array_fill_keys( $marked, true );
+
+    foreach ( $marked as $id ) {
+        do_action( 'htax_term_visibility_changed', $id, $taxonomy );
+    }
+}
+
+/**
+ * Get the terms marked as hidden so far in this request, including by a cascade.
+ *
+ * @since 1.0.0
+ * @return int[] Term IDs.
+ */
+function htax_get_terms_hidden_in_request(): array {
+    return array_keys( htax_request_cache( 'hidden_in_request' ) );
+}
+
+/**
+ * Hide a redirecting term if its target is hidden, along with its descendants.
+ *
+ * A redirect would otherwise reveal the hidden term's address, and usually its name. Applies
+ * where Redirects is on for the redirecting term's taxonomy; Visibility may be off there.
+ *
+ * Hooked to htax_redirect_changed before the search index handler, which reads the result.
+ *
+ * @since 1.0.0
+ * @param int    $term_id   Redirecting term ID.
+ * @param string $taxonomy  Its taxonomy.
+ * @param int    $target_id Redirect target ID.
+ * @return void
+ */
+function htax_hide_redirect_to_hidden_term( $term_id, $taxonomy, $target_id ): void {
+    if ( htax_is_term_hidden( $target_id ) && in_array( $taxonomy, htax_get_taxonomies_with_feature( 'redirects' ), true ) ) {
+        htax_hide_term( (int) $term_id, $taxonomy );
+    }
+}
+
+/**
+ * When a term is hidden, hide the terms that redirect to it.
+ *
+ * Hooked to htax_term_visibility_changed, so it covers every way of hiding a term and repeats
+ * for each term it hides. Does nothing when a term is made visible.
+ *
+ * @since 1.0.0
+ * @param int $term_id Term ID.
+ * @return void
+ */
+function htax_cascade_hidden_to_redirects( $term_id ): void {
+    if ( ! htax_is_term_hidden( $term_id ) ) {
+        return;
+    }
+    foreach ( htax_get_ids_of_redirects_to( (int) $term_id ) as $source_id ) {
+        $source = htax_get_valid_term( $source_id );
+        if ( $source ) {
+            htax_hide_redirect_to_hidden_term( $source_id, $source->taxonomy, $term_id );
+        }
+    }
+}
+
+/**
+ * Find out why a term can't be made visible.
+ *
+ * A term stays hidden while a term above it, or the term it redirects to, is hidden.
+ *
+ * @since 1.0.0
+ * @param int   $term_id          Term ID.
+ * @param int[] $becoming_visible Optional. Hidden terms about to be made visible, which don't count.
+ * @return string 'parent', 'redirect', or '' when the term can be made visible.
+ */
+function htax_get_unhide_blocker( int $term_id, array $becoming_visible = array() ): string {
+    $term = htax_get_valid_term( $term_id );
+    if ( ! $term ) {
+        return '';
+    }
+
+    if ( $term->parent && is_taxonomy_hierarchical( $term->taxonomy ) ) {
+        foreach ( get_ancestors( $term_id, $term->taxonomy, 'taxonomy' ) as $ancestor_id ) {
+            if ( htax_is_term_marked_hidden( $ancestor_id ) && ! in_array( (int) $ancestor_id, $becoming_visible, true ) ) {
+                return 'parent';
+            }
+        }
+    }
+
+    if ( in_array( $term->taxonomy, htax_get_taxonomies_with_feature( 'redirects' ), true ) ) {
+        $target = htax_get_redirect_target( $term_id );
+        if ( $target && ! in_array( (int) $target->term_id, $becoming_visible, true ) && htax_is_term_hidden( $target->term_id ) ) {
+            return 'redirect';
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Get the message explaining why a term can't be made visible.
+ *
+ * @since 1.0.0
+ * @param string $blocker Result of htax_get_unhide_blocker().
+ * @return string Message, or '' when nothing prevents it.
+ */
+function htax_get_unhide_blocker_message( string $blocker ): string {
+    switch ( $blocker ) {
+        case 'parent':
+            return __( 'Cannot make visible: a parent term is hidden. Make the parent term visible first.', 'hypertaxonomy' );
+        case 'redirect':
+            return __( 'Cannot make visible: the term it redirects to is hidden. Make that term visible or remove the redirect first.', 'hypertaxonomy' );
+        default:
+            return '';
+    }
+}
+
+/**
+ * Get the hidden terms that would be made visible together with the given ones.
+ *
+ * Leaves out terms that have to stay hidden (see htax_get_unhide_blocker()). With
+ * $with_dependents, adds the hidden descendants of the given terms and the hidden terms that
+ * redirect to them, repeated for each term added.
+ *
+ * @since 1.0.0
+ * @param int[] $term_ids        Terms to make visible; those not marked as hidden are ignored.
+ * @param bool  $with_dependents Whether to include dependent terms.
+ * @return int[] Term IDs.
+ */
+function htax_get_terms_to_make_visible( array $term_ids, bool $with_dependents ): array {
+    $set   = array();
+    $queue = array_map( 'intval', $term_ids );
+
+    while ( $queue ) {
+        $term_id = array_shift( $queue );
+        $term    = isset( $set[ $term_id ] ) || ! htax_is_term_marked_hidden( $term_id ) ? false : htax_get_valid_term( $term_id );
+        if ( ! $term ) {
+            continue;
+        }
+        $set[ $term_id ] = $term_id;
+
+        if ( $with_dependents ) {
+            $descendants = is_taxonomy_hierarchical( $term->taxonomy ) ? get_term_children( $term_id, $term->taxonomy ) : array();
+            $redirects   = htax_get_ids_of_redirects_to( $term_id, htax_get_taxonomies_with_feature( 'redirects' ) );
+            $queue       = array_merge( $queue, is_wp_error( $descendants ) ? array() : array_map( 'intval', $descendants ), $redirects );
+        }
+    }
+
+    // Taking out a term that stays hidden can leave others blocked by it, so repeat until none are.
+    do {
+        $blocked = array_filter( $set, static function ( $term_id ) use ( $set ) {
+            return '' !== htax_get_unhide_blocker( $term_id, $set );
+        } );
+        $set     = array_diff_key( $set, $blocked );
+    } while ( $blocked );
+
+    return array_values( $set );
+}
+
+/**
+ * Tell the user how many terms were hidden in this request besides the ones they chose to hide.
+ *
+ * @since 1.0.0
+ * @param int[] $exclude Terms the user knows about: the one being hidden, and any hidden earlier in the request.
+ * @return void
+ */
+function htax_add_also_hidden_notice( array $exclude ): void {
+    $count = count( array_diff( htax_get_terms_hidden_in_request(), array_map( 'intval', $exclude ) ) );
+    if ( $count ) {
+        htax_add_admin_notice( htax_get_also_hidden_message( $count ), 'info' );
+    }
+}
+
+/**
+ * Get the message saying how many child terms and redirects were hidden along with a term.
+ *
+ * @since 1.0.0
+ * @param int $count Number of terms.
+ * @return string
+ */
+function htax_get_also_hidden_message( int $count ): string {
+    return sprintf(
+        /* translators: %d: number of terms */
+        _n( '%d child term or redirect was also marked as hidden.', '%d child terms and redirects were also marked as hidden.', $count, 'hypertaxonomy' ),
+        $count
+    );
+}
+
+/**
+ * Make hidden terms visible, optionally with the terms that were hidden because of them.
+ *
+ * Hiding a term hides its descendants and redirects, but making it visible doesn't reverse
+ * that unless $with_dependents is set.
+ *
+ * @since 1.0.0
+ * @param int[] $term_ids        Term IDs.
+ * @param bool  $with_dependents Whether to include hidden descendants and redirects.
+ * @return int[] IDs of the terms made visible.
+ */
+function htax_make_terms_visible( array $term_ids, bool $with_dependents = false ): array {
+    $term_ids = htax_get_terms_to_make_visible( $term_ids, $with_dependents );
+    foreach ( $term_ids as $term_id ) {
+        delete_term_meta( $term_id, '_htax_is_hidden' );
+    }
+    foreach ( $term_ids as $term_id ) {
+        do_action( 'htax_term_visibility_changed', $term_id, htax_get_valid_term( $term_id )->taxonomy );
+    }
+    return $term_ids;
 }
 
 /**
@@ -477,18 +710,9 @@ function htax_cascade_hidden_on_reparent( int $term_id, int $tt_id, string $taxo
         return;
     }
 
-    if ( ! htax_is_term_hidden( $new_parent ) ) {
-        return;
+    if ( htax_is_term_marked_hidden( $new_parent ) ) {
+        htax_hide_term( $term_id, $taxonomy );
     }
-
-    // Mark the term itself hidden if not already.
-    if ( '1' !== get_term_meta( $term_id, '_htax_is_hidden', true ) ) {
-        update_term_meta( $term_id, '_htax_is_hidden', '1' );
-        do_action( 'htax_term_visibility_changed', $term_id, $taxonomy );
-    }
-
-    // Cascade to all descendants.
-    htax_set_descendant_visibility( $term_id, $taxonomy, true );
 }
 
 /**
@@ -515,57 +739,66 @@ function htax_cascade_hidden_on_create( int $term_id, int $tt_id, string $taxono
         return;
     }
 
-    if ( ! htax_is_term_hidden( $term->parent ) ) {
-        return;
+    if ( htax_is_term_marked_hidden( $term->parent ) ) {
+        htax_hide_term( $term_id, $taxonomy );
     }
-
-    update_term_meta( $term_id, '_htax_is_hidden', '1' );
-    do_action( 'htax_term_visibility_changed', $term_id, $taxonomy );
 }
 
 /**
- * Scan all hierarchical HT-enabled taxonomies and cascade hidden status to any
- * descendants of hidden terms that are not themselves marked hidden.
+ * Hide every descendant of a hidden term, and every term redirecting to one, that isn't hidden yet.
  *
  * Called on plugin activation to repair visibility state that may have drifted
  * while HT was inactive (e.g. hierarchy restructured via WP admin, WP-CLI, or
- * a third-party importer that does not fire HT's term hooks).
+ * a third-party importer that does not fire HT's term hooks), and when Visibility
+ * or Redirects is turned on or off.
  *
- * Safe to call multiple times — it is idempotent: terms already marked hidden
- * are skipped, and the update only fires for terms whose state actually changes.
+ * Safe to call multiple times: terms already marked as hidden are skipped.
  *
  * @since 1.0.0
- * @return int Total number of terms whose hidden status was corrected.
+ * @return void
  */
-function htax_repair_visibility_cascade(): int {
-    $enabled = htax_get_enabled_taxonomies();
-    $total   = 0;
+function htax_repair_visibility_cascade(): void {
+    $hidden_ids = htax_get_all_hidden_term_ids();
+    htax_prime_redirects_to( $hidden_ids );
 
-    foreach ( $enabled as $taxonomy ) {
-        if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
-            continue;
-        }
-
-        $hidden_ids = htax_get_all_hidden_term_ids();
-        if ( empty( $hidden_ids ) ) {
-            continue;
-        }
-
-        foreach ( $hidden_ids as $hidden_id ) {
-            $term = get_term( $hidden_id, $taxonomy );
-            if ( ! $term || is_wp_error( $term ) ) {
-                continue;
-            }
-            $total += htax_set_descendant_visibility( $hidden_id, $taxonomy, true );
+    foreach ( $hidden_ids as $term_id ) {
+        $term = htax_get_valid_term( $term_id );
+        if ( $term ) {
+            htax_hide_term( $term_id, $term->taxonomy );
+            htax_cascade_hidden_to_redirects( $term_id );
         }
     }
+}
 
-    // Bust the hidden-terms transient so the next read reflects any changes.
-    if ( $total > 0 ) {
-        htax_delete_transient( 'htax_hidden_terms' );
+/**
+ * Bring hidden terms up to date when Visibility or Redirects is turned on or off for a taxonomy.
+ *
+ * A hidden mark has no effect while Visibility is off. Turning it on can therefore hide terms
+ * whose children or redirects aren't marked yet, and either way the index has to follow.
+ * Runs after the settings handlers that clear caches and queue reindexing.
+ *
+ * @since 1.0.0
+ * @param mixed $old_value Previous htax_settings value.
+ * @param mixed $new_value New htax_settings value.
+ * @return void
+ */
+function htax_update_hidden_terms_on_feature_change( $old_value, $new_value ): void {
+    $old_value = is_array( $old_value ) ? $old_value : array();
+    $new_value = is_array( $new_value ) ? $new_value : array();
+
+    $changed = static function ( string $feature ) use ( $old_value, $new_value ): bool {
+        $old = htax_get_taxonomies_with_feature( $feature, $old_value );
+        $new = htax_get_taxonomies_with_feature( $feature, $new_value );
+        return array_diff( $old, $new ) || array_diff( $new, $old );
+    };
+
+    $visibility_changed = $changed( 'visibility' );
+    if ( $visibility_changed || $changed( 'redirects' ) ) {
+        htax_repair_visibility_cascade();
     }
-
-    return $total;
+    if ( $visibility_changed ) {
+        htax_get_search_index()->refresh_hidden_flags();
+    }
 }
 
 /**
@@ -590,7 +823,7 @@ function htax_repair_visibility_cascade(): int {
  * @return void
  */
 function htax_hide_terms_in_tax_query( WP_Query $query ): void {
-    if ( is_admin() || htax_can_see_hidden_terms() ) {
+    if ( htax_is_admin_screen_request() || htax_can_see_hidden_terms() ) {
         return;
     }
     if ( ! ( $query->tax_query instanceof WP_Tax_Query ) || empty( $query->tax_query->queries ) ) {

@@ -63,7 +63,7 @@ function htax_tag_groups_live_sync_on_group_saved(): void {
  *                       rather than acting on this one ID in isolation).
  */
 function htax_tag_groups_live_sync_on_group_deleted( $group_id ): void {
-    htax_orphan_deleted_tag_groups( get_option( 'term_groups', array() ) );
+    htax_orphan_deleted_tag_groups( (array) get_option( 'term_groups', array() ) );
 }
 
 /**

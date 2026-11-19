@@ -23,7 +23,7 @@
  * Posts endpoint (/wp-json/wp/v2/posts):
  *   htax_score              number  Scored responses only. Normalized 0–1 relevance.
  *   htax_matched_term_slugs array   Scored responses only. Slugs of matched terms.
- *   htax_term_peers         object  Registered by TermConnect. Scored responses only.
+ *   tconn_term_peers        object  Registered by TermConnect. Scored responses only.
  *                                   Keyed by term ID; each value: { peers: [{origin, slug}] }.
  *   htax_term_strengths     object  Opt-in via _fields. Map of the post's directly-
  *                                   assigned term IDs => association strength (0–1).
@@ -72,10 +72,9 @@ function htax_rest_field_requested( ?WP_REST_Request $request, string $field ): 
     // Some fields are globally disabled by admin settings regardless of _fields.
     static $globally_disabled = null;
     if ( null === $globally_disabled ) {
-        $htax_opts         = get_option( 'htax_settings', array() );
         $globally_disabled = array();
-        $rel_data_off      = isset( $htax_opts['rest_include_relationship_data'] ) && empty( $htax_opts['rest_include_relationship_data'] );
-        $peer_sync_off     = isset( $htax_opts['rest_peer_sync_enabled'] ) && empty( $htax_opts['rest_peer_sync_enabled'] );
+        $rel_data_off      = empty( htax_get_setting( 'rest_include_relationship_data' ) );
+        $peer_sync_off     = empty( htax_get_setting( 'rest_peer_sync_enabled' ) );
         if ( $rel_data_off ) {
             $globally_disabled[] = 'htax_includes';
             $globally_disabled[] = 'htax_synonyms';
@@ -106,6 +105,8 @@ function htax_rest_field_requested( ?WP_REST_Request $request, string $field ): 
  *
  * Contains only the fields needed to render a link without a follow-up request.
  *
+ * @since 1.0.0
+ *
  * @param WP_Term $term Term object.
  * @return array { id, name, slug, taxonomy, link }
  */
@@ -127,79 +128,28 @@ function htax_rest_term_stub( WP_Term $term ): array {
  * 'url', 'width', and 'height'. Returns null when no icon is set or the icons
  * feature is not enabled for the taxonomy.
  *
+ * @since 1.0.0
+ *
  * @param WP_Term $term Term object.
  * @return array|null Icon data or null.
  */
 function htax_rest_build_icon_data( WP_Term $term ): ?array {
-    if ( ! htax_is_taxonomy_enabled( $term->taxonomy ) || ! htax_taxonomy_has_feature( $term->taxonomy, 'icons' ) ) {
+    $icon = htax_get_term_icon( $term );
+    if ( ! $icon ) {
         return null;
     }
-
-    $taxonomy      = $term->taxonomy;
-    $attachment_id = (int) get_term_meta( $term->term_id, '_htax_icon_id', true );
-    if ( ! $attachment_id ) {
-        return null;
-    }
-
-    // Verify the attachment is still an image.
-    if ( ! wp_attachment_is_image( $attachment_id ) ) {
-        return null;
-    }
-
-    // Size names follow the pattern used when sizes are registered: htax-icon-{type}-{taxonomy}.
-    $small_url = wp_get_attachment_image_url( $attachment_id, "htax-icon-small-{$taxonomy}" );
-    if ( ! $small_url ) {
-        return null;
-    }
-
-    // Read configured dimensions once per taxonomy per request.
-    static $dims_cache = array();
-    if ( ! isset( $dims_cache[ $taxonomy ] ) ) {
-        $icon_settings = htax_get_setting( 'icon_settings', array() )[ $taxonomy ] ?? array();
-        $dims_cache[ $taxonomy ] = array(
-            'base_width'  => isset( $icon_settings['width'] )      ? (int) $icon_settings['width']      : 0,
-            'base_height' => isset( $icon_settings['height'] )     ? (int) $icon_settings['height']     : 0,
-            'medium_pct'  => isset( $icon_settings['medium_pct'] ) ? (int) $icon_settings['medium_pct'] : 50,
-            'small_pct'   => isset( $icon_settings['small_pct'] )  ? (int) $icon_settings['small_pct']  : 25,
-        );
-    }
-    $base_width  = $dims_cache[ $taxonomy ]['base_width'];
-    $base_height = $dims_cache[ $taxonomy ]['base_height'];
-    $medium_pct  = $dims_cache[ $taxonomy ]['medium_pct'];
-    $small_pct   = $dims_cache[ $taxonomy ]['small_pct'];
-
-    $icon = array();
-    foreach ( array( 'small', 'medium', 'large' ) as $size_type ) {
-        $size_name = "htax-icon-{$size_type}-{$taxonomy}";
-        $url       = wp_get_attachment_image_url( $attachment_id, $size_name );
-        if ( ! $url ) {
-            $url = $small_url; // fallback to small
-        }
-        switch ( $size_type ) {
-            case 'large':
-                $w = $base_width;
-                $h = $base_height;
-                break;
-            case 'medium':
-                $w = (int) round( $base_width * $medium_pct / 100 );
-                $h = (int) round( $base_height * $medium_pct / 100 );
-                break;
-            default: // small
-                $w = (int) round( $base_width * $small_pct / 100 );
-                $h = (int) round( $base_height * $small_pct / 100 );
-                break;
-        }
-        $icon[ $size_type ] = array(
-            'url'    => $url,
-            'width'  => $w,
-            'height' => $h,
-        );
-    }
-
+    unset( $icon['attachment_id'] );
     return $icon;
 }
 
 
+/**
+ * The term a term redirects to, as a REST term stub, for the htax_redirect field.
+ *
+ * @since 1.0.0
+ * @param WP_Term $term Term.
+ * @return array|null Target term stub, or null when the term doesn't redirect to a visible term.
+ */
 function htax_rest_build_redirect_data( WP_Term $term ): ?array {
     if ( ! htax_is_taxonomy_enabled( $term->taxonomy ) ) {
         return null;
@@ -230,24 +180,26 @@ function htax_rest_build_redirect_data( WP_Term $term ): ?array {
  * consumers can weight each included term as HyperTaxonomy's own index does.
  * Mutual inclusions also carry `synonym: true`.
  *
+ * @since 1.0.0
+ *
  * @param WP_Term $term Term object.
  * @return array Array of extended term stubs.
  */
 function htax_rest_build_includes_data( WP_Term $term ): array {
-    $taxonomy       = $term->taxonomy;
-    $term_id        = $term->term_id;
-    $items          = array();
+    $taxonomy = $term->taxonomy;
+    $term_id  = $term->term_id;
+    $items    = array();
 
     // Explicit relationship weights for this taxonomy, exposed per entry as the
     // strength by which each included term relates (the same weights baked into the
-    // search index). Falls back to the documented defaults.
-    $weights     = function_exists( 'htax_get_relevance_weights' ) ? htax_get_relevance_weights( $taxonomy ) : array();
-    $w_hierarchy = isset( $weights['hierarchy']['explicit'] ) ? round( (float) $weights['hierarchy']['explicit'], 4 ) : 0.7;
-    $w_container = isset( $weights['container']['explicit'] ) ? round( (float) $weights['container']['explicit'], 4 ) : 0.75;
+    // search index).
+    $weights     = htax_get_relevance_weights( $taxonomy );
+    $w_container = round( (float) $weights['container']['explicit'], 4 );
 
     // All WP descendants for hierarchical taxonomies.
     if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-        $children = get_term_children( $term_id, $taxonomy );
+        $w_hierarchy = round( (float) $weights['hierarchy']['explicit'], 4 );
+        $children    = get_term_children( $term_id, $taxonomy );
         if ( ! is_wp_error( $children ) && ! empty( $children ) ) {
             foreach ( htax_remove_hidden_term_ids( $children ) as $child_id ) {
                 $child = get_term( $child_id );
@@ -331,25 +283,27 @@ function htax_rest_build_synonyms_data( WP_Term $term ): ?array {
 
 
 /**
- * Build the htax_relationships array for a term: effective outbound relationships
- * for all storage-only custom types (core_type = null, non-private).
+ * A term's effective outbound custom relationships, for the htax_relationships field and
+ * the htax/v1/term/{id}/relationships route.
  *
- * Inclusion-based custom types (core_type = 'includes') are excluded — they are
- * delivered via htax_includes as plain term stubs. Hidden related terms are left out
- * for every viewer.
+ * Covers non-private custom types with group targets expanded to member terms. Built-in
+ * types are left out, and so are inclusion-based custom types (core_type = 'includes'),
+ * which travel via htax_includes, unless $include_inclusion_based. Hidden related terms and
+ * terms of taxonomies that are not publicly viewable are left out for every viewer.
  *
  * @since 1.0.0
- * @param WP_Term $term Source term.
- * @return array[] Each entry: { relationship_type, target_slug, target_taxonomy }
+ * @param WP_Term $term                    Source term.
+ * @param bool    $include_inclusion_based Whether to include inclusion-based custom types.
+ * @return array[] Each entry: { relationship_type, target_term_id, target_slug, target_taxonomy }
  */
-function htax_rest_build_relationships_data( WP_Term $term ): array {
+function htax_rest_build_relationships_data( WP_Term $term, bool $include_inclusion_based = false ): array {
     $result = array();
 
     foreach ( htax_get_registered_relationship_types( true ) as $slug => $def ) {
         if ( ! empty( $def['is_core'] ) ) {
             continue;
         }
-        if ( null !== ( $def['core_type'] ?? null ) ) {
+        if ( ! $include_inclusion_based && null !== ( $def['core_type'] ?? null ) ) {
             continue; // Inclusion-based — travels via htax_includes.
         }
         $related = array();
@@ -358,8 +312,12 @@ function htax_rest_build_relationships_data( WP_Term $term ): array {
         }
         foreach ( htax_remove_hidden_term_ids( array_keys( $related ) ) as $related_id ) {
             $related_term = $related[ $related_id ];
-            $result[]     = array(
+            if ( ! is_taxonomy_viewable( $related_term->taxonomy ) ) {
+                continue;
+            }
+            $result[] = array(
                 'relationship_type' => $slug,
+                'target_term_id'    => (int) $related_term->term_id,
                 'target_slug'       => $related_term->slug,
                 'target_taxonomy'   => $related_term->taxonomy,
             );
@@ -439,7 +397,7 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
     // Memoize capability check per taxonomy for the lifetime of this request: the
     // result never changes mid-request, and the filter fires once per term in a collection.
     static $can_see_cache = array();
-    $taxonomy = $term->taxonomy;
+    $taxonomy             = $term->taxonomy;
     if ( ! isset( $can_see_cache[ $taxonomy ] ) ) {
         $can_see_cache[ $taxonomy ] = htax_can_see_hidden_terms( $taxonomy );
     }
@@ -463,7 +421,7 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
     }
 
     // No HT fields on the internal term groups taxonomy.
-    if ( 'group' === $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return $response;
     }
 
@@ -485,62 +443,6 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
 
     if ( $is_collection && ! $is_peer ) {
         htax_trace( "PREPARE_TERM tid={$term->term_id} tax={$taxonomy} COLLECTION " . round( ( microtime( true ) - $t0 ) * 1000 ) . 'ms' );
-        return $response;
-    }
-
-    if ( $is_peer ) {
-        $data = $response->get_data();
-
-        if ( htax_rest_field_requested( $request, 'htax_redirect' ) ) {
-            $redirect_data = htax_rest_build_redirect_data( $term );
-            if ( null !== $redirect_data ) {
-                $data['htax_redirect'] = $redirect_data;
-            }
-        }
-
-        if ( htax_rest_field_requested( $request, 'htax_includes' ) ) {
-            $includes_data = htax_rest_build_includes_data( $term );
-            if ( ! empty( $includes_data ) ) {
-                $data['htax_includes'] = $includes_data;
-            }
-        }
-
-        if ( htax_rest_field_requested( $request, 'htax_relationships' ) ) {
-            $relationships = htax_rest_build_relationships_data( $term );
-            if ( ! empty( $relationships ) ) {
-                $data['htax_relationships'] = $relationships;
-            }
-        }
-
-        if ( $is_hidden && htax_rest_field_requested( $request, 'htax_is_hidden' ) ) {
-            $data['htax_is_hidden'] = true;
-        }
-
-        if ( htax_rest_field_requested( $request, 'htax_icon' ) ) {
-            $icon_data = htax_rest_build_icon_data( $term );
-            if ( null !== $icon_data ) {
-                $data['htax_icon'] = $icon_data;
-            }
-        }
-
-        if ( htax_rest_field_requested( $request, 'htax_synonyms' ) ) {
-            $synonyms_data = htax_rest_build_synonyms_data( $term );
-            if ( null !== $synonyms_data ) {
-                $data['htax_synonyms'] = $synonyms_data;
-            }
-        }
-
-        if ( htax_rest_field_requested( $request, 'htax_locations' )
-             && htax_taxonomy_has_feature( $taxonomy, 'share_locations' )
-             && method_exists( 'ATCF_REST_API', 'format_term_locations' ) ) {
-            $formatted = ATCF_REST_API::format_term_locations( (int) $term->term_id );
-            if ( null !== $formatted ) {
-                $data['htax_locations'] = $formatted;
-            }
-        }
-
-        $response->set_data( $data );
-        htax_trace( "PREPARE_TERM tid={$term->term_id} tax={$taxonomy} PEER_COLLECTION " . round( ( microtime( true ) - $t0 ) * 1000 ) . 'ms' );
         return $response;
     }
 
@@ -595,7 +497,7 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
     }
 
     $response->set_data( $data );
-    htax_trace( "PREPARE_TERM tid={$term->term_id} tax={$taxonomy} INDIVIDUAL " . round( ( microtime( true ) - $t0 ) * 1000 ) . 'ms' );
+    htax_trace( "PREPARE_TERM tid={$term->term_id} tax={$taxonomy} " . ( $is_peer ? 'PEER_COLLECTION ' : 'INDIVIDUAL ' ) . round( ( microtime( true ) - $t0 ) * 1000 ) . 'ms' );
     return $response;
 }
 
@@ -605,13 +507,16 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
  * @since 1.0.0
  */
 function htax_register_rest_term_filters() {
-    $taxonomies = get_taxonomies( array( 'public' => true, 'show_in_rest' => true ), 'names' );
+    $taxonomies = get_taxonomies( array(
+        'public' => true,
+        'show_in_rest' => true,
+    ), 'names' );
 
     foreach ( $taxonomies as $taxonomy ) {
-        add_filter( "rest_{$taxonomy}_query",   'htax_filter_rest_terms_query',  10, 2 );
+        add_filter( "rest_{$taxonomy}_query", 'htax_filter_rest_terms_query', 10, 2 );
         add_filter( "rest_prepare_{$taxonomy}", 'htax_filter_rest_prepare_term', 10, 3 );
     }
-    // Term Groups ('group') is public and in REST, so the loop above already covers it.
+    // Term Groups ('htax_group') is public and in REST, so the loop above already covers it.
 }
 
 // ==============================================================================
@@ -619,7 +524,7 @@ function htax_register_rest_term_filters() {
 // ==============================================================================
 
 // Request-scoped scoring state. Populated by htax_rest_apply_htax_post_query(),
-// consumed by the htax_score / htax_matched_term_slugs / htax_term_peers field callbacks.
+// consumed by the htax_score / htax_matched_term_slugs / tconn_term_peers field callbacks.
 $htax_rest_post_scores    = array();
 $htax_rest_matched_slugs  = array();
 $htax_rest_post_term_map  = array(); // post_id => int[] of all term IDs on that post
@@ -751,7 +656,6 @@ function htax_rest_register_post_extensions(): void {
             ),
         )
     );
-
 }
 
 /**
@@ -769,12 +673,12 @@ function htax_rest_register_post_htax_params( array $params, $post_type ): array
         return $params;
     }
 
-    $params['htax_includes'] = array(
+    $params['htax_includes']     = array(
         'description' => 'Term structure: { primary_term_id: "include_id1,include_id2" }. Keys are primary term IDs; values are CSV of semantically included term IDs. Defines which terms count and the AND groups; weights come from htax_term_weights.',
         'type'        => 'object',
         'default'     => array(),
     );
-    $params['htax_match']    = array(
+    $params['htax_match']        = array(
         'description' => 'Match mode: any (OR) or all (AND) — each primary term in htax_includes must have at least one match.',
         'type'        => 'string',
         'enum'        => array( 'any', 'all' ),
@@ -785,7 +689,7 @@ function htax_rest_register_post_htax_params( array $params, $post_type ): array
         'type'        => 'object',
         'default'     => array(),
     );
-    $params['htax_expand'] = array(
+    $params['htax_expand']       = array(
         'description' => 'When true, also match each primary term via this site\'s own relationship graph (not just direct assignments), with non-direct matches discounted. Off by default.',
         'type'        => 'boolean',
         'default'     => false,
@@ -832,8 +736,8 @@ function htax_rest_apply_htax_post_query( array $args, WP_REST_Request $request 
         return $args;
     }
 
-    $raw_match    = $request->get_param( 'htax_match' );
-    $htax_match   = $raw_match ? $raw_match : 'any';
+    $raw_match  = $request->get_param( 'htax_match' );
+    $htax_match = $raw_match ? $raw_match : 'any';
     // Per-term weight map supplied by the requester (it has already applied its
     // own relationship weighting). This is the sole weight source; any requested
     // term not listed here defaults to 1.0.
@@ -873,7 +777,10 @@ function htax_rest_apply_htax_post_query( array $args, WP_REST_Request $request 
         }
         $term_weight_map[ $primary_id ] = $weight_of( $primary_id );
         $primary_ids[ $primary_id ]     = true;
-        $raw_groups[]                   = array( 'primary_id' => $primary_id, 'csv' => (string) $includes_csv );
+        $raw_groups[]                   = array(
+            'primary_id' => $primary_id,
+            'csv' => (string) $includes_csv,
+        );
     }
 
     // Pass 2: included term IDs not already registered as primaries.
@@ -1025,7 +932,7 @@ function htax_rest_apply_htax_post_query( array $args, WP_REST_Request $request 
     $htax_rest_matched_slugs  = $post_matched_slugs;
     $htax_rest_scoring_active = true;
 
-    // Pre-load all term IDs for scored posts so htax_term_peers callbacks
+    // Pre-load all term IDs for scored posts so tconn_term_peers callbacks
     // are served from the WordPress meta cache rather than making per-post queries.
     // Two queries total for the collection: one to get post→term relationships,
     // one batch meta load for all unique term IDs found.
@@ -1133,11 +1040,11 @@ function htax_filter_sitemap_terms_query( $args, $taxonomy ) {
     // no posts and leave out groups whose members are all in subgroups.
     // Checking every group runs one query per group, and sitemaps are public, so the
     // result is kept for 15 minutes.
-    if ( 'group' === $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
         $empty = htax_get_transient( 'htax_sitemap_empty_groups' );
         if ( ! is_array( $empty ) ) {
             $all   = get_terms( array(
-                'taxonomy'   => 'group',
+                'taxonomy'   => HTAX_GROUP_TAXONOMY,
                 'hide_empty' => false,
                 'fields'     => 'ids',
             ) );
@@ -1156,7 +1063,7 @@ function htax_filter_sitemap_terms_query( $args, $taxonomy ) {
         }
     }
 
-    $visibility = htax_get_setting( 'hidden_terms_visibility', 'post_editors' );
+    $visibility = htax_get_setting( 'hidden_terms_visibility' );
 
     if ( 'all' === $visibility ) {
         return $args;
@@ -1171,5 +1078,3 @@ function htax_filter_sitemap_terms_query( $args, $taxonomy ) {
 
     return $args;
 }
-
-

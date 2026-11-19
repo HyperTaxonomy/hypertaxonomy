@@ -12,11 +12,11 @@
 /* Restore normal style on injected badge groups and ↪ so only the term name
    text is italic, not the arrows or redirect indicator. */
 .tagchecklist li[data-htax-redirect="1"] .htax-badge-group,
-.tagchecklist li[data-htax-redirect="1"] .redirect-indicator,
+.tagchecklist li[data-htax-redirect="1"] .htax-redirect-arrow,
 .categorychecklist li[data-htax-redirect="1"] .htax-badge-group,
-.categorychecklist li[data-htax-redirect="1"] .redirect-indicator,
+.categorychecklist li[data-htax-redirect="1"] .htax-redirect-arrow,
 .components-form-token-field__token[data-htax-redirect="1"] .htax-badge-group,
-.components-form-token-field__token[data-htax-redirect="1"] .redirect-indicator {
+.components-form-token-field__token[data-htax-redirect="1"] .htax-redirect-arrow {
     font-style: normal !important;
 }
 
@@ -42,8 +42,8 @@
     opacity: 0.45 !important;
 }
 
-/* ── Redirect-elsewhere indicator (↪) — matches .redirect-indicator in term edit ─ */
-.redirect-indicator {
+/* ── Redirect-elsewhere indicator (↪) — matches .htax-redirect-arrow in term edit ─ */
+.htax-redirect-arrow {
     margin-left: 1px;
     margin-right: 3px;
     font-size: 0.85em;
@@ -56,13 +56,13 @@
 }
 
 /* Gutenberg category HStack: ↪ sits lower than in tag pills. */
-.components-flex .redirect-indicator {
+.components-flex .htax-redirect-arrow {
     transform: translateY(3px);
 }
 
 /* Tag pills: must come after the .components-flex rule (equal specificity,
    later wins) because the token list sits inside a flex wrapper. */
-.components-form-token-field__token .redirect-indicator {
+.components-form-token-field__token .htax-redirect-arrow {
     transform: translateY(0px);
 }
 
@@ -177,7 +177,7 @@
 }
 
 /* In category HStack (adjacent badges). */
-.components-flex .htax-sticky-pin:not(.pin-in-checkbox) {
+.components-flex .htax-sticky-pin:not(.htax-pin-in-checkbox) {
     margin: 0 2px 0 0;
     align-self: center;
 }
@@ -185,7 +185,7 @@
 /* In checkbox input-container: covers the checkmark when sticky.
    Matches Gutenberg's native checked-state appearance — same blue box,
    same border-radius, same size — but shows a pin instead of a tick. */
-.htax-sticky-pin.pin-in-checkbox {
+.htax-sticky-pin.htax-pin-in-checkbox {
     position: absolute;
     inset: 0;
     display: flex;

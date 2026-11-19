@@ -30,7 +30,7 @@ function htax_get_term_groups( $term_id ): array {
     _prime_term_caches( $group_ids, false );
     $groups = array();
     foreach ( $group_ids as $group_id ) {
-        $group = get_term( (int) $group_id, 'group' );
+        $group = get_term( (int) $group_id, HTAX_GROUP_TAXONOMY );
         if ( $group instanceof WP_Term ) {
             $groups[] = $group;
         }
@@ -62,7 +62,7 @@ function htax_get_term_group_ids( int $term_id ): array {
     }
 
     // Check cache first
-    $cache_key = 'htax_groups_' . $term_id;
+    $cache_key        = 'htax_groups_' . $term_id;
     $cached_group_ids = htax_get_transient( $cache_key );
 
     if ( false !== $cached_group_ids && ! is_array( $cached_group_ids ) ) {
@@ -73,12 +73,13 @@ function htax_get_term_group_ids( int $term_id ): array {
     if ( false === $cached_group_ids ) {
         // Get group IDs from wp_htax_term_relationships table using member_of relationships
         $table_name = $wpdb->prefix . 'htax_term_relationships';
-        $group_ids = $wpdb->get_col( $wpdb->prepare(
+        $group_ids  = $wpdb->get_col( $wpdb->prepare(
             "SELECT target_term_id FROM {$table_name}
             WHERE source_term_id = %d
-            AND target_taxonomy = 'group'
+            AND target_taxonomy = %s
             AND relationship_type = 'member_of'",
-            $term_id
+            $term_id,
+            HTAX_GROUP_TAXONOMY
         ) );
 
         // Cache result (eager caching - no TTL)
@@ -118,7 +119,7 @@ function htax_get_group_hierarchy( $group_ids ) {
 
     // _get_term_hierarchy() returns [parent_id => [child_id, ...]] from WP's object cache
     // (populated on first access via get_terms() internally — no extra DB query after that).
-    $hierarchy = _get_term_hierarchy( 'group' );
+    $hierarchy = _get_term_hierarchy( HTAX_GROUP_TAXONOMY );
 
     if ( empty( $hierarchy ) ) {
         $result_cache[ $cache_key ] = $group_ids;
@@ -158,8 +159,8 @@ function htax_get_group_hierarchy( $group_ids ) {
  *
  * @since 1.0
  *
- * @param int    $term_id   Term ID.
- * @param int[]  $group_ids Array of group term IDs.
+ * @param int   $term_id   Term ID.
+ * @param int[] $group_ids Array of group term IDs.
  * @return bool|WP_Error True on success, WP_Error on failure.
  */
 function htax_set_term_groups( $term_id, $group_ids ) {
@@ -171,7 +172,7 @@ function htax_set_term_groups( $term_id, $group_ids ) {
     $taxonomy = $term->taxonomy;
 
     // Term Groups use native WordPress parent-child hierarchy, not member_of relationships.
-    if ( 'group' === $taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return new WP_Error(
             'group_self_assignment',
             __( 'Term Groups cannot be assigned to other Term Groups via group membership. Use the native WordPress parent field instead.', 'hypertaxonomy' )
@@ -194,7 +195,7 @@ function htax_set_term_groups( $term_id, $group_ids ) {
     // Validate that all IDs are actual group terms — drop phantom or wrong-taxonomy IDs.
     if ( ! empty( $group_ids ) ) {
         $valid_ids = get_terms( array(
-            'taxonomy'   => 'group',
+            'taxonomy'   => HTAX_GROUP_TAXONOMY,
             'include'    => $group_ids,
             'fields'     => 'ids',
             'hide_empty' => false,
@@ -226,7 +227,7 @@ function htax_set_term_groups( $term_id, $group_ids ) {
         array(
             'source_term_id'    => $term_id,
             'relationship_type' => 'member_of',
-            'target_taxonomy'   => 'group',
+            'target_taxonomy'   => HTAX_GROUP_TAXONOMY,
         ),
         array( '%d', '%s', '%s' )
     );
@@ -240,18 +241,14 @@ function htax_set_term_groups( $term_id, $group_ids ) {
     if ( ! empty( $group_ids ) ) {
         $values = array();
         foreach ( $group_ids as $group_id ) {
-            $values[] = $wpdb->prepare(
-                '(%d, %d, %s, %s, %s)',
-                $term_id,
-                $group_id,
-                'member_of',
-                $taxonomy,
-                'group'
-            );
+            array_push( $values, $term_id, $group_id, 'member_of', $taxonomy, HTAX_GROUP_TAXONOMY );
         }
-        $wpdb->query( "INSERT IGNORE INTO {$table_name}
+        $wpdb->query( $wpdb->prepare(
+            "INSERT IGNORE INTO {$table_name}
             (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
-            VALUES " . implode( ',', $values ) );
+            VALUES " . implode( ',', array_fill( 0, count( $group_ids ), '(%d, %d, %s, %s, %s)' ) ),
+            $values
+        ) );
 
         if ( $wpdb->last_error ) {
             $wpdb->query( 'ROLLBACK' );
@@ -269,7 +266,7 @@ function htax_set_term_groups( $term_id, $group_ids ) {
     // Clear caches
     clean_term_cache( $term_id, $taxonomy );
     foreach ( $all_affected_groups as $group_id ) {
-        clean_term_cache( $group_id, 'group' );
+        clean_term_cache( $group_id, HTAX_GROUP_TAXONOMY );
     }
 
     return true;
@@ -289,13 +286,13 @@ function htax_set_term_groups( $term_id, $group_ids ) {
  *
  * @since 1.0.0
  *
- * @param int[]  $group_ids Array of group term IDs to filter by.
- * @param string $post_type Optional. When non-empty, limits taxonomies to those
- *                          registered for this post type. Pass empty string for
- *                          archive contexts where all enabled taxonomies apply.
+ * @param int[]           $group_ids Array of group term IDs to filter by.
+ * @param string|string[] $post_type Optional. When non-empty, limits taxonomies to those
+ *                                   registered for these post types. Pass empty string for
+ *                                   archive contexts where all enabled taxonomies apply.
  * @return array tax_query array with relation key and zero or more clauses.
  */
-function htax_build_group_tax_query( array $group_ids, string $post_type = '' ): array {
+function htax_build_group_tax_query( array $group_ids, $post_type = '' ): array {
     $tax_query = array( 'relation' => 'OR' );
 
     if ( empty( $group_ids ) ) {
@@ -303,10 +300,14 @@ function htax_build_group_tax_query( array $group_ids, string $post_type = '' ):
     }
 
     $enabled    = htax_get_enabled_taxonomies();
-    $taxonomies = array_diff( $enabled, array( 'group' ) );
+    $taxonomies = array_diff( $enabled, array( HTAX_GROUP_TAXONOMY ) );
 
     if ( $post_type ) {
-        $taxonomies = array_intersect( $taxonomies, (array) get_object_taxonomies( $post_type ) );
+        $post_taxonomies = array();
+        foreach ( (array) $post_type as $type ) {
+            $post_taxonomies = array_merge( $post_taxonomies, get_object_taxonomies( (string) $type ) );
+        }
+        $taxonomies = array_intersect( $taxonomies, $post_taxonomies );
     }
 
     if ( empty( $taxonomies ) ) {
@@ -354,7 +355,7 @@ function htax_build_group_tax_query( array $group_ids, string $post_type = '' ):
 function htax_get_all_term_groups() {
     $groups = get_terms(
         array(
-            'taxonomy'   => 'group',
+            'taxonomy'   => HTAX_GROUP_TAXONOMY,
             'hide_empty' => false,
             'orderby'    => 'name',
             'order'      => 'ASC',
@@ -388,13 +389,13 @@ function htax_get_all_term_groups() {
 function htax_update_group_counts( array $group_ids ): void {
     $tt_ids = array();
     foreach ( array_unique( array_map( 'intval', $group_ids ) ) as $group_id ) {
-        $group = get_term( $group_id, 'group' );
+        $group = get_term( $group_id, HTAX_GROUP_TAXONOMY );
         if ( $group instanceof WP_Term ) {
             $tt_ids[] = (int) $group->term_taxonomy_id;
         }
     }
     if ( $tt_ids ) {
-        wp_update_term_count( $tt_ids, 'group' );
+        wp_update_term_count( $tt_ids, HTAX_GROUP_TAXONOMY );
     }
 }
 
@@ -423,12 +424,12 @@ function htax_update_group_counts_on_membership_change( $term_id, $taxonomy, $ne
  */
 function htax_repair_group_counts(): void {
     $tt_ids = get_terms( array(
-        'taxonomy'   => 'group',
+        'taxonomy'   => HTAX_GROUP_TAXONOMY,
         'hide_empty' => false,
         'fields'     => 'tt_ids',
     ) );
     if ( ! is_wp_error( $tt_ids ) && $tt_ids ) {
-        wp_update_term_count_now( array_map( 'intval', $tt_ids ), 'group' );
+        wp_update_term_count_now( array_map( 'intval', $tt_ids ), HTAX_GROUP_TAXONOMY );
     }
 }
 

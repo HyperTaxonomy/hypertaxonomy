@@ -23,13 +23,32 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
     private $groups_by_parent = null;
 
 
-    private $processed_terms = array();
+    private $processed_terms   = array();
     private $group_terms_cache = array();
 
+    /**
+     * Every term the tree can show, from one get_terms() call, in display order and keyed by
+     * term ID. Each group's list is taken from it.
+     *
+     * @var WP_Term[]
+     */
+    private $tree_terms = array();
+
+    /**
+     * Register the [htax_term_groups] shortcode.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_term_groups', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_term_groups', array( $this, 'shortcode_handler' ) );
     }
 
+    /**
+     * Default shortcode attributes, with the taxonomies and groups to show.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         return array_merge( parent::get_default_atts(), array(
             // Display parameters
@@ -48,15 +67,16 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             // Display options
             'show_group_count' => 'true', // Show term count for each group
             'show_term_count' => 'true', // Show post count for each term
-            'group_icon' => '📁', // Icon for groups (can be emoji or HTML)
-            'term_icon' => '📄', // Icon for terms — emoji or HTML; used as fallback when show_term_icons='auto'
-            'show_term_icons' => 'never', // 'never' = always use term_icon text; 'auto' = use uploaded HT icon, fall back to term_icon
+            'show_group_icons' => 'emoji', // Marker before each group's name; same values as show_icons (the group taxonomy's settings apply). Default 📁
 
         ) );
     }
 
     /**
      * Main shortcode handler
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         $transient_batch = new HyperTaxonomy_Transient_Batch();
@@ -64,14 +84,16 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         // One instance serves every use of this shortcode on a page, and each starts fresh.
         $this->processed_terms   = array();
         $this->group_terms_cache = array();
+        $this->groups_by_parent  = null; // Depends on this use's exclude_groups.
+        $this->tree_terms        = array();
 
         // Enqueue styles
         $this->enqueue_styles();
 
         // Check if Term Groups taxonomy is registered
-        if ( ! taxonomy_exists( 'group' ) ) {
+        if ( ! taxonomy_exists( HTAX_GROUP_TAXONOMY ) ) {
             return '<div class="htax-error">' .
-                   __( 'The Term Groups taxonomy is not registered.', 'hypertaxonomy' ) .
+                   esc_html__( 'The Term Groups taxonomy is not registered.', 'hypertaxonomy' ) .
                    '</div>';
         }
 
@@ -84,7 +106,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
         if ( empty( $taxonomies ) ) {
             return '<div class="htax-error">' .
-                   __( 'No valid taxonomies specified.', 'hypertaxonomy' ) .
+                   esc_html__( 'No valid taxonomies specified.', 'hypertaxonomy' ) .
                    '</div>';
         }
 
@@ -100,16 +122,77 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             return '';
         }
 
+        $this->load_tree_terms( $root_groups, $taxonomies );
+
         // Render the tree
         return $this->render_tree( $root_groups, $taxonomies );
     }
 
     /**
+     * Load the terms of every group in the tree at once: their member lists, term objects and
+     * meta, then one get_terms() call for all of them (which also primes their expanded counts),
+     * instead of one round of queries per group.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Term[] $root_groups Root groups.
+     * @param string[]  $taxonomies  Taxonomies to show.
+     */
+    private function load_tree_terms( array $root_groups, array $taxonomies ): void {
+        $group_ids = array();
+        $pending   = $root_groups;
+        while ( $pending ) {
+            $group = array_shift( $pending );
+            if ( isset( $group_ids[ $group->term_id ] ) ) {
+                continue;
+            }
+            $group_ids[ $group->term_id ] = true;
+            $pending                      = array_merge( $pending, $this->get_child_groups( $group->term_id ) );
+        }
+
+        $term_ids = array();
+        foreach ( $taxonomies as $taxonomy ) {
+            $term_ids += htax_get_terms_in_groups( array_keys( $group_ids ), $taxonomy );
+        }
+        if ( empty( $term_ids ) ) {
+            return;
+        }
+
+        $terms = get_terms( array(
+            'taxonomy'   => $taxonomies,
+            'include'    => array_keys( $term_ids ),
+            'hide_empty' => '1' === $this->htax_atts['hide_empty'],
+            'orderby'    => 'name',
+            'order'      => 'ASC',
+        ) );
+        if ( is_wp_error( $terms ) ) {
+            return;
+        }
+        foreach ( $terms as $term ) {
+            $this->tree_terms[ $term->term_id ] = $term;
+        }
+        $this->prime_term_icons( $terms, (string) $this->htax_atts['show_icons'] );
+    }
+
+    /**
+     * The marker before a group's name, as show_group_icons sets it.
+     *
+     * @since 1.0.0
+     * @param WP_Term $group Group term object.
+     * @return string HTML, or ''.
+     */
+    private function group_marker_html( $group ) {
+        return htax_get_term_marker_html( $group, (string) $this->htax_atts['show_group_icons'] );
+    }
+
+    /**
      * Get root-level groups to display
+     *
+     * @since 1.0.0
      */
     private function get_root_groups() {
         $args = array(
-            'taxonomy' => 'group',
+            'taxonomy' => HTAX_GROUP_TAXONOMY,
             'hide_empty' => false,
             'orderby' => 'name',
             'order' => 'ASC',
@@ -117,7 +200,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
         // Handle include_groups parameter
         if ( ! empty( $this->htax_atts['include_groups'] ) ) {
-            $include_ids = htax_parse_term_ids( $this->htax_atts['include_groups'], 'group' );
+            $include_ids     = htax_parse_term_ids( $this->htax_atts['include_groups'], HTAX_GROUP_TAXONOMY );
             $args['include'] = $include_ids;
         } else {
             // Get only root-level groups (parent = 0)
@@ -126,7 +209,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
         // Handle exclude_groups parameter
         if ( ! empty( $this->htax_atts['exclude_groups'] ) ) {
-            $exclude_ids = htax_parse_term_ids( $this->htax_atts['exclude_groups'], 'group' );
+            $exclude_ids     = htax_parse_term_ids( $this->htax_atts['exclude_groups'], HTAX_GROUP_TAXONOMY );
             $args['exclude'] = $exclude_ids;
         }
 
@@ -137,16 +220,38 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             return array();
         }
 
+        $groups = $this->remove_hidden_groups( $groups );
+
+        $this->prime_term_icons( $groups, (string) $this->htax_atts['show_group_icons'] );
+
         return $groups;
     }
 
     /**
+     * Leave out hidden groups, for every viewer, like hidden terms in all term lists.
+     *
+     * Visible terms of a hidden child group are then listed directly in its parent.
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $groups Groups.
+     * @return WP_Term[] Groups that aren't hidden.
+     */
+    private function remove_hidden_groups( array $groups ): array {
+        return array_values( array_filter( $groups, static function ( $group ) {
+            return ! htax_is_term_hidden( $group->term_id );
+        } ) );
+    }
+
+    /**
      * Get child groups for a parent group
+     *
+     * @since 1.0.0
+     * @param int $parent_id Parent term ID.
      */
     private function get_child_groups( $parent_id ) {
         if ( null === $this->groups_by_parent ) {
             $args = array(
-                'taxonomy' => 'group',
+                'taxonomy' => HTAX_GROUP_TAXONOMY,
                 'hide_empty' => false,
                 'orderby' => 'name',
                 'order' => 'ASC',
@@ -154,7 +259,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
             // Handle exclude_groups parameter
             if ( ! empty( $this->htax_atts['exclude_groups'] ) ) {
-                $exclude_ids = htax_parse_term_ids( $this->htax_atts['exclude_groups'], 'group' );
+                $exclude_ids     = htax_parse_term_ids( $this->htax_atts['exclude_groups'], HTAX_GROUP_TAXONOMY );
                 $args['exclude'] = $exclude_ids;
             }
 
@@ -162,6 +267,8 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
             $this->groups_by_parent = array();
             if ( ! is_wp_error( $groups ) ) {
+                $groups = $this->remove_hidden_groups( $groups );
+                $this->prime_term_icons( $groups, (string) $this->htax_atts['show_group_icons'] );
                 foreach ( $groups as $group ) {
                     $this->groups_by_parent[ (int) $group->parent ][] = $group;
                 }
@@ -173,6 +280,10 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
     /**
      * Get terms for a specific group across specified taxonomies
+     *
+     * @since 1.0.0
+     * @param int      $group_id   Group term ID.
+     * @param string[] $taxonomies Taxonomy slugs.
      */
     private function get_group_terms( $group_id, $taxonomies ) {
         // Check cache
@@ -199,21 +310,8 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             return array();
         }
 
-        // Get term objects for these IDs, filtered by taxonomies (always alphabetical)
-        $args = array(
-            'taxonomy' => $taxonomies,
-            'include' => $all_term_ids,
-            'hide_empty' => $this->htax_atts['hide_empty'] === '1',
-            'orderby' => 'name',
-            'order' => 'ASC',
-        );
-
-        $terms = get_terms( $args );
-
-        if ( is_wp_error( $terms ) ) {
-            $this->group_terms_cache[ $cache_key ] = array();
-            return array();
-        }
+        // This group's terms from the tree's (always alphabetical), already loaded at once.
+        $terms = array_values( array_intersect_key( $this->tree_terms, array_flip( $all_term_ids ) ) );
 
         // Filter terms
         $terms = $this->filter_terms( $terms );
@@ -224,13 +322,17 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
     /**
      * Render the complete tree
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $root_groups Top-level group terms.
+     * @param string[]  $taxonomies  Taxonomy slugs.
      */
     private function render_tree( $root_groups, $taxonomies ) {
         // Build container classes
         $classes = $this->build_container_classes( 'htax-term-groups', false );
 
         // Add auto-collapse class if enabled
-        if ( $this->htax_atts['auto_collapse'] === 'true' ) {
+        if ( 'true' === $this->htax_atts['auto_collapse'] ) {
             $classes[] = 'htax-auto-collapse';
         }
 
@@ -238,7 +340,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         $output = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $this->build_container_id_attr() . '>';
 
         // Determine initial state for root groups
-        $is_root_open = ( $this->htax_atts['collapsible'] === 'true' );
+        $is_root_open = ( 'true' === $this->htax_atts['collapsible'] );
 
         foreach ( $root_groups as $group ) {
             $output .= $this->render_group( $group, $taxonomies, 0, $is_root_open );
@@ -247,7 +349,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         $output .= '</div>';
 
         // Enqueue JavaScript if auto_collapse is enabled
-        if ( $this->htax_atts['auto_collapse'] === 'true' && $this->htax_atts['collapsible'] === 'true' ) {
+        if ( 'true' === $this->htax_atts['auto_collapse'] && 'true' === $this->htax_atts['collapsible'] ) {
             $this->enqueue_auto_collapse_script();
         }
 
@@ -256,6 +358,12 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
     /**
      * Render a single group with its terms and child groups
+     *
+     * @since 1.0.0
+     * @param WP_Term  $group      Group term object.
+     * @param string[] $taxonomies Taxonomy slugs.
+     * @param int      $depth      Nesting depth, 0 at the top level.
+     * @param bool     $is_open    Whether the section starts expanded.
      */
     private function render_group( $group, $taxonomies, $depth, $is_open = false ) {
         // Get terms for this group
@@ -270,7 +378,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             return '';
         }
 
-        $output = '';
+        $output         = '';
         $is_collapsible = in_array( $this->htax_atts['collapsible'], array( 'true', 'collapsed' ), true );
 
         if ( $is_collapsible ) {
@@ -283,14 +391,12 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
             // Summary (group header)
             $output .= '<summary class="htax-group-header">';
-            if ( ! empty( $this->htax_atts['group_icon'] ) ) {
-                $output .= '<span class="htax-group-icon">' . wp_kses_post( $this->htax_atts['group_icon'] ) . '</span> ';
-            }
+            $output .= $this->group_marker_html( $group );
             $output .= '<span class="htax-group-name">' . esc_html( $group->name ) . '</span>';
 
-            if ( $this->htax_atts['show_group_count'] === 'true' ) {
+            if ( 'true' === $this->htax_atts['show_group_count'] ) {
                 $term_count = count( $terms );
-                $output .= ' <span class="htax-group-count">(' . $term_count . ')</span>';
+                $output    .= ' <span class="htax-group-count">(' . $term_count . ')</span>';
             }
 
             $output .= '</summary>';
@@ -301,14 +407,12 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             // Non-collapsible display
             $output .= '<div class="htax-group htax-group-depth-' . $depth . '">';
             $output .= '<div class="htax-group-header">';
-            if ( ! empty( $this->htax_atts['group_icon'] ) ) {
-                $output .= '<span class="htax-group-icon">' . wp_kses_post( $this->htax_atts['group_icon'] ) . '</span> ';
-            }
+            $output .= $this->group_marker_html( $group );
             $output .= '<span class="htax-group-name">' . esc_html( $group->name ) . '</span>';
 
-            if ( $this->htax_atts['show_group_count'] === 'true' ) {
+            if ( 'true' === $this->htax_atts['show_group_count'] ) {
                 $term_count = count( $terms );
-                $output .= ' <span class="htax-group-count">(' . $term_count . ')</span>';
+                $output    .= ' <span class="htax-group-count">(' . $term_count . ')</span>';
             }
 
             $output .= '</div>';
@@ -338,7 +442,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         foreach ( $terms as $term ) {
             if ( ! isset( $shown_in_subtree[ $term->term_id ] ) ) {
                 $shown_in_subtree[ $term->term_id ] = true;
-                $terms_output .= $this->render_term( $term, $depth );
+                $terms_output                      .= $this->render_term( $term, $depth );
             }
         }
         $this->processed_terms = $shown_in_subtree;
@@ -360,6 +464,10 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
     /**
      * Render a single term
+     *
+     * @since 1.0.0
+     * @param WP_Term $term  Term object.
+     * @param int     $depth Nesting depth, 0 at the top level.
      */
     private function render_term( $term, $depth ) {
         $classes    = $this->build_term_item_classes( $term, 'htax-term-item' );
@@ -368,15 +476,15 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
 
         // Determine link behavior for redirects
         $link_attrs_result = $this->build_redirect_link_attributes( $term, $classes );
-        $link_tag = $link_attrs_result['link_tag'];
-        $link_href = $link_attrs_result['link_href'];
-        $link_attrs = $link_attrs_result['link_attrs'];
+        $link_tag          = $link_attrs_result['link_tag'];
+        $link_href         = $link_attrs_result['link_href'];
+        $link_attrs        = $link_attrs_result['link_attrs'];
 
         // Process prepend/append content
         $prepend_content = ! empty( $this->htax_atts['prepend'] )
             ? $this->process_placeholders( $this->htax_atts['prepend'], $term, $depth )
             : '';
-        $append_content = ! empty( $this->htax_atts['append'] )
+        $append_content  = ! empty( $this->htax_atts['append'] )
             ? $this->process_placeholders( $this->htax_atts['append'], $term, $depth )
             : '';
 
@@ -392,18 +500,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
             $output .= $prepend_content;
         }
 
-        // Add term icon: when show_term_icons='auto', the uploaded HT icon takes priority;
-        // if no HT icon is set for the term, fall back to the term_icon text (emoji/HTML).
-        if ( 'auto' === $this->htax_atts['show_term_icons'] ) {
-            $ht_icon_html = htax_get_term_icon_html( $term );
-            if ( $ht_icon_html ) {
-                $output .= $ht_icon_html . ' ';
-            } elseif ( ! empty( $this->htax_atts['term_icon'] ) ) {
-                $output .= '<span class="htax-term-icon">' . wp_kses_post( $this->htax_atts['term_icon'] ) . '</span> ';
-            }
-        } elseif ( ! empty( $this->htax_atts['term_icon'] ) ) {
-            $output .= '<span class="htax-term-icon">' . wp_kses_post( $this->htax_atts['term_icon'] ) . '</span> ';
-        }
+        $output .= $this->term_marker_html( $term );
 
         // Add the term link or span
         $output .= '<' . $link_tag;
@@ -419,7 +516,7 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         $output .= ' class="htax-term-link">';
         $output .= $this->build_term_name_html( $term );
 
-        if ( $this->htax_atts['show_term_count'] === 'true' ) {
+        if ( 'true' === $this->htax_atts['show_term_count'] ) {
             $output .= $this->no_italic( $term, ' <span class="htax-term-count">(' . $term->count . ')</span>' );
         }
 
@@ -438,6 +535,8 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
      *
      * Adds inline script to handle auto-collapsing of sibling groups when one is expanded.
      * Only siblings at the same depth level are collapsed.
+     *
+     * @since 1.0.0
      */
     private function enqueue_auto_collapse_script() {
         static $enqueued = false;
@@ -493,7 +592,6 @@ class HyperTaxonomy_Term_Groups extends HyperTaxonomy_Shortcode_Base {
         wp_add_inline_script( 'htax-term-groups-collapse', $script );
         $enqueued = true;
     }
-
 }
 
 // Initialize class

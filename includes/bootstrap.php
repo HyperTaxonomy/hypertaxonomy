@@ -16,10 +16,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ============================================================================
 
 require_once HTAX_PLUGIN_DIR . 'includes/core/functions.php';
+require_once HTAX_PLUGIN_DIR . 'includes/core/settings-store.php';
 require_once HTAX_PLUGIN_DIR . 'includes/core/helpers.php';
 require_once HTAX_PLUGIN_DIR . 'includes/core/relationship-types.php';      // Registry — must load before term-relationships.php
 require_once HTAX_PLUGIN_DIR . 'includes/core/relationship-types-rest.php'; // REST: htax/v1/relationship-types, htax/v1/term/{id}/relationships
-require_once HTAX_PLUGIN_DIR . 'includes/core/post-editor-rest.php';        // REST: htax/v1/suggested-tags, htax/v1/term-meta (editor-only, require edit_posts)
+require_once HTAX_PLUGIN_DIR . 'includes/core/post-editor-rest.php';        // REST: htax/v1/suggested-tags, htax/v1/term-meta (editor-only: edit_post and the taxonomy's assign_terms)
 require_once HTAX_PLUGIN_DIR . 'includes/core/term-visibility.php';
 require_once HTAX_PLUGIN_DIR . 'includes/core/cache.php';
 require_once HTAX_PLUGIN_DIR . 'includes/core/search.php';
@@ -40,6 +41,9 @@ require_once HTAX_PLUGIN_DIR . 'includes/core/term-conversion.php';
 
 // Term merge
 require_once HTAX_PLUGIN_DIR . 'includes/core/term-merge.php';
+
+// Options of merges and conversions shared by other plugins
+require_once HTAX_PLUGIN_DIR . 'includes/core/term-operations.php';
 
 // ============================================================================
 // INFRASTRUCTURE CLASSES (Load Early)
@@ -104,6 +108,10 @@ require_once HTAX_PLUGIN_DIR . 'includes/admin/post-edit.php';
 // Term icon class: provides HyperTaxonomy_Term_Icons on frontend (icon retrieval,
 // placeholder colors) and admin (upload UI, crop, image size registration).
 require_once HTAX_PLUGIN_DIR . 'includes/admin/term-icons.php';
+// Tag Groups mapping helpers and the lock on mapped group names, and continuous Tag
+// Groups sync: groups and memberships change through REST and WP-CLI too.
+require_once HTAX_PLUGIN_DIR . 'includes/admin/import-tag-groups-handler.php';
+require_once HTAX_PLUGIN_DIR . 'includes/admin/tag-groups-live-sync.php';
 
 // ============================================================================
 // ADMIN FUNCTIONALITY (Only Load in Admin or AJAX)
@@ -114,13 +122,12 @@ if ( is_admin() ) {
     require_once HTAX_PLUGIN_DIR . 'includes/admin/relationship-types-admin.php';   // Term Relationships page + form handlers
     require_once HTAX_PLUGIN_DIR . 'includes/admin/term-edit-lock.php';             // Heartbeat-based edit locking for terms and relationship types
     require_once HTAX_PLUGIN_DIR . 'includes/admin/settings.php';      // Settings page UI (Export / Import tab includes its subtab files on demand)
-    require_once HTAX_PLUGIN_DIR . 'includes/admin/import-tag-groups-handler.php'; // Tag Groups mapping helpers + re-run-overwrite guards (needed on every term/group save, not just the importer's own AJAX requests)
-    require_once HTAX_PLUGIN_DIR . 'includes/admin/tag-groups-live-sync.php'; // Continuous Tag Groups → HT sync, active only when enabled on the Sync subtab
     require_once HTAX_PLUGIN_DIR . 'includes/admin/term-edit.php';     // Term edit screen: assets, form fields, save handlers
     require_once HTAX_PLUGIN_DIR . 'includes/admin/tables.php';        // List tables: assets, columns, filter configs, row classes
     require_once HTAX_PLUGIN_DIR . 'includes/admin/term-filters.php';  // Backend filtering logic for admin tables
     require_once HTAX_PLUGIN_DIR . 'includes/admin/bulk-actions.php';  // Bulk actions for term list tables
     require_once HTAX_PLUGIN_DIR . 'includes/admin/group-admin.php';   // Term Groups admin UI
+    require_once HTAX_PLUGIN_DIR . 'includes/admin/operation-check.php'; // Check step of the Merge and Convert Terms pages
     require_once HTAX_PLUGIN_DIR . 'includes/admin/merge-terms.php';   // Merge Terms admin page
     require_once HTAX_PLUGIN_DIR . 'includes/admin/convert-terms.php'; // Convert Terms admin page
     require_once HTAX_PLUGIN_DIR . 'includes/admin/synonyms.php';      // Synonyms admin page
@@ -147,15 +154,15 @@ require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-term-cloud.php';
 require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-term-groups.php';
 require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-term-index.php';
 
-// Sort order picker component: [ht_sort_order_options] shortcode + htax_render_sort_order_picker()
+// Sort order picker component: [htax_sort_order_options] shortcode + htax_render_sort_order_picker()
 require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-sort-order.php';
 
-// Filter options shortcodes: [ht_filter_options] and children; also registers
+// Filter options shortcodes: [htax_filter_options] and children; also registers
 // htax_apply_archive_filter() on pre_get_posts and provides htax_build_filter_sql().
 // Must load before class-post-list.php so htax_build_filter_sql() is available.
 require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-filter-options.php';
 
-// Post list shortcodes: [ht_post_list] and [ht_related_posts]
+// Post list shortcodes: [htax_post_list] and [htax_related_posts]
 require_once HTAX_PLUGIN_DIR . 'includes/shortcodes/class-post-list.php';
 
 // Gutenberg block registration — must load after shortcodes (render callbacks depend on them).

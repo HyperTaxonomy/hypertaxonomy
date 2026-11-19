@@ -25,17 +25,9 @@ class HyperTaxonomy_Capabilities {
     );
 
     /**
-     * Initialize capability management
-     */
-    public static function init() {
-        // Hook to plugin activation
-        register_activation_hook( HTAX_PLUGIN_BASENAME, array( __CLASS__, 'add_capabilities' ) );
-        register_deactivation_hook( HTAX_PLUGIN_BASENAME, array( __CLASS__, 'remove_capabilities' ) );
-
-    }
-
-    /**
      * Add capabilities to roles on activation
+     *
+     * @since 1.0.0
      */
     public static function add_capabilities() {
         // Add to administrator (all capabilities)
@@ -59,6 +51,8 @@ class HyperTaxonomy_Capabilities {
 
     /**
      * Remove capabilities on deactivation
+     *
+     * @since 1.0.0
      */
     public static function remove_capabilities() {
         $roles = array( 'administrator', 'editor' );
@@ -73,6 +67,3 @@ class HyperTaxonomy_Capabilities {
         }
     }
 }
-
-// Initialize
-HyperTaxonomy_Capabilities::init();

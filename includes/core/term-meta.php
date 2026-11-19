@@ -190,9 +190,8 @@ function htax_compute_term_meta( WP_Term $term, string $key ) {
 
         default:
             // Icon keys. htax_icon_url is the large size, the taxonomy's configured icon size.
-            $icon = htax_rest_build_icon_data( $term );
-            $size = 'htax_icon_url' === $key ? 'large' : substr( $key, strlen( 'htax_icon_url_' ) );
-            return isset( $icon[ $size ]['url'] ) ? (string) $icon[ $size ]['url'] : '';
+            $url = htax_get_term_icon_url( $term, 'htax_icon_url' === $key ? 'large' : substr( $key, strlen( 'htax_icon_url_' ) ) );
+            return $url ? $url : '';
     }
 }
 
@@ -216,7 +215,7 @@ function htax_filter_computed_term_meta( $value, $term_id, $meta_key, $single ) 
     }
 
     $term = get_term( (int) $term_id );
-    if ( ! $term instanceof WP_Term || 'group' === $term->taxonomy || ! htax_is_taxonomy_enabled( $term->taxonomy ) ) {
+    if ( ! $term instanceof WP_Term || HTAX_GROUP_TAXONOMY === $term->taxonomy || ! htax_is_taxonomy_enabled( $term->taxonomy ) ) {
         return $value;
     }
 
@@ -313,13 +312,20 @@ function htax_computed_term_meta_rest_schema( string $key ): array {
             );
 
         case 'htax_redirect':
-            return array( 'type' => 'integer', 'default' => 0 );
+            return array(
+                'type' => 'integer',
+                'default' => 0,
+            );
 
         default:
             $keys = htax_computed_term_meta_keys();
             return ( $keys[ $key ] ?? false )
                 ? array( 'type' => 'integer' )                 // Term or post IDs.
-                : array( 'type' => 'string', 'format' => 'uri', 'default' => '' ); // Icon URLs.
+                : array(
+                    'type' => 'string',
+                    'format' => 'uri',
+                    'default' => '',
+                ); // Icon URLs.
     }
 }
 
@@ -337,7 +343,7 @@ function htax_computed_term_meta_rest_schema( string $key ): array {
  */
 function htax_register_computed_term_meta(): void {
     $in_rest      = htax_computed_term_meta_in_rest();
-    $rel_data_off = empty( htax_get_setting( 'rest_include_relationship_data', true ) );
+    $rel_data_off = empty( htax_get_setting( 'rest_include_relationship_data' ) );
     $rel_keys     = htax_computed_term_meta_relationship_keys();
 
     $descriptions = array(
@@ -357,7 +363,7 @@ function htax_register_computed_term_meta(): void {
     );
 
     foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             continue;
         }
         foreach ( htax_computed_term_meta_keys() as $key => $is_list ) {

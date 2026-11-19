@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Add custom bulk actions to term list tables
+ *
+ * @since 1.0.0
+ * @param array $bulk_actions Bulk actions, keyed by action name.
  */
 function htax_add_bulk_actions( $bulk_actions ) {
     $taxonomy = htax_get_current_taxonomy();
@@ -48,10 +51,15 @@ function htax_add_bulk_actions( $bulk_actions ) {
 
 /**
  * Handle custom bulk actions
+ *
+ * @since 1.0.0
+ * @param string $redirect_to URL to redirect to after the action.
+ * @param string $action      Action name.
+ * @param int[]  $term_ids    Term IDs.
  */
 function htax_handle_bulk_actions( $redirect_to, $action, $term_ids ) {
     // Only process our custom actions
-    if ( ! in_array( $action, array( 'htax_make_visible', 'htax_make_hidden', 'htax_remove_icon', 'htax_assign_to_groups' ) ) ) {
+    if ( ! in_array( $action, array( 'htax_make_visible', 'htax_make_hidden', 'htax_remove_icon', 'htax_assign_to_groups' ), true ) ) {
         return $redirect_to;
     }
 
@@ -71,88 +79,41 @@ function htax_handle_bulk_actions( $redirect_to, $action, $term_ids ) {
         return $redirect_to;
     }
 
-    $processed = 0;
+    $processed   = 0;
+    $also_hidden = 0;
+
+    if ( in_array( $action, array( 'htax_make_visible', 'htax_make_hidden' ), true )
+        && htax_taxonomy_has_feature( $taxonomy, 'visibility' ) && current_user_can( 'manage_term_visibility' ) ) {
+        // Only terms of this taxonomy, whatever the request says.
+        $selected = array_values( array_filter( array_map( 'intval', (array) $term_ids ), static function ( $term_id ) use ( $taxonomy ) {
+            return get_term( $term_id, $taxonomy ) instanceof WP_Term;
+        } ) );
+
+        if ( 'htax_make_hidden' === $action ) {
+            foreach ( $selected as $term_id ) {
+                htax_hide_term( $term_id, $taxonomy );
+            }
+            $hidden      = htax_get_terms_hidden_in_request();
+            $processed   = count( array_intersect( $hidden, $selected ) );
+            $also_hidden = count( array_diff( $hidden, $selected ) );
+        } else {
+            // Children and redirects are made visible too only if the user chose that. Terms with
+            // a hidden parent or redirect target that isn't becoming visible as well are skipped.
+            $with_dependents = isset( $_POST['htax_cascade_visible'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['htax_cascade_visible'] ) );
+            $processed       = count( htax_make_terms_visible( $selected, $with_dependents ) );
+        }
+    }
 
     foreach ( $term_ids as $term_id ) {
         switch ( $action ) {
-            case 'htax_make_visible':
-            case 'htax_make_hidden':
-                // Check manage_term_visibility capability
-                if ( htax_taxonomy_has_feature( $taxonomy, 'visibility' ) &&
-                     current_user_can( 'manage_term_visibility' ) ) {
-                    $is_hidden = '1' === get_term_meta( $term_id, '_htax_is_hidden', true );
-                    if ( 'htax_make_visible' === $action && $is_hidden ) {
-                        // Skip silently if any ancestor is still hidden at processing time.
-                        // (When parent and child are both selected, WP processes them in list
-                        //  order so a parent above its child will be made visible first,
-                        //  letting the child pass this check on its own turn.)
-                        if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-                            static $bulk_hidden_set = null;
-                            if ( null === $bulk_hidden_set ) {
-                                $bulk_hidden_set = array_flip( htax_get_all_hidden_term_ids() );
-                            }
-                            $term_obj = get_term( $term_id );
-                            $ancestor = ( $term_obj && ! is_wp_error( $term_obj ) ) ? (int) $term_obj->parent : 0;
-                            $has_hidden_ancestor = false;
-                            while ( $ancestor ) {
-                                if ( isset( $bulk_hidden_set[ $ancestor ] ) ) {
-                                    $has_hidden_ancestor = true;
-                                    break;
-                                }
-                                $anc_obj  = get_term( $ancestor );
-                                $ancestor = ( $anc_obj && ! is_wp_error( $anc_obj ) ) ? (int) $anc_obj->parent : 0;
-                            }
-                            if ( $has_hidden_ancestor ) {
-                                break; // skip this term, continue foreach
-                            }
-                            // Remove from the set so a child processed later sees this term as visible.
-                            unset( $bulk_hidden_set[ $term_id ] );
-                        }
-                        delete_term_meta( $term_id, '_htax_is_hidden' );
-                        do_action( 'htax_term_visibility_changed', $term_id, $taxonomy );
-                        if ( isset( $_POST['htax_cascade_visible'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['htax_cascade_visible'] ) ) ) {
-                            htax_set_descendant_visibility( $term_id, $taxonomy, false );
-                        }
-                        $processed++;
-                    } elseif ( 'htax_make_hidden' === $action && ! $is_hidden ) {
-                        update_term_meta( $term_id, '_htax_is_hidden', '1' );
-                        do_action( 'htax_term_visibility_changed', $term_id, $taxonomy );
-                        htax_set_descendant_visibility( $term_id, $taxonomy, true );
-                        $processed++;
-                    }
-                }
-                break;
-
             case 'htax_remove_icon':
-                // Check manage_term_icons capability
-                if ( htax_taxonomy_has_feature( $taxonomy, 'icons' ) &&
-                     current_user_can( 'manage_term_icons' ) ) {
-                    $icon_id = get_term_meta( $term_id, '_htax_icon_id', true );
-                    if ( $icon_id ) {
-                        $other_users = get_terms( array(
-                            'meta_key'   => '_htax_icon_id',
-                            'meta_value' => (string) $icon_id,
-                            'fields'     => 'ids',
-                            'hide_empty' => false,
-                            'exclude'    => array( $term_id ),
-                            'number'     => 1,
-                        ) );
-                        if ( empty( $other_users ) || is_wp_error( $other_users ) ) {
-                            wp_delete_attachment( $icon_id, true );
-                        }
-                        // Remove the meta
-                        delete_term_meta( $term_id, '_htax_icon_id' );
-                        // Clear icon cache
-                        $icon_handler = HyperTaxonomy_Term_Icons::get_instance();
-                        if ( method_exists( $icon_handler, 'clear_icon_cache' ) ) {
-                            $icon_handler->clear_icon_cache( $term_id );
-                        }
-                        $processed++;
-                    }
+                if ( htax_taxonomy_has_feature( $taxonomy, 'icons' ) && current_user_can( 'manage_term_icons' )
+                    && HyperTaxonomy_Term_Icons::remove_icon( (int) $term_id ) ) {
+                    ++$processed;
                 }
                 break;
 
-            }
+        }
     }
 
     // Add query arg to show admin notice
@@ -160,6 +121,7 @@ function htax_handle_bulk_actions( $redirect_to, $action, $term_ids ) {
         $redirect_to = add_query_arg( array(
             'htax_bulk_action' => $action,
             'htax_processed'   => $processed,
+            'htax_also_hidden' => $also_hidden,
             'htax_nonce'       => wp_create_nonce( 'htax_bulk_notice' ),
         ), $redirect_to );
     }
@@ -169,6 +131,8 @@ function htax_handle_bulk_actions( $redirect_to, $action, $term_ids ) {
 
 /**
  * Display admin notice after bulk action
+ *
+ * @since 1.0.0
  */
 function htax_bulk_action_admin_notice() {
     // Check for success messages
@@ -180,7 +144,7 @@ function htax_bulk_action_admin_notice() {
         return;
     }
 
-    $action = sanitize_key( wp_unslash( $_GET['htax_bulk_action'] ) );
+    $action    = sanitize_key( wp_unslash( $_GET['htax_bulk_action'] ) );
     $processed = intval( $_GET['htax_processed'] );
 
     if ( 0 === $processed ) {
@@ -204,6 +168,9 @@ function htax_bulk_action_admin_notice() {
                 _n( '%d term hidden from public.', '%d terms hidden from public.', $processed, 'hypertaxonomy' ),
                 $processed
             );
+            if ( ! empty( $_GET['htax_also_hidden'] ) ) {
+                $message .= ' ' . htax_get_also_hidden_message( absint( $_GET['htax_also_hidden'] ) );
+            }
             break;
 
         case 'htax_remove_icon':
@@ -237,6 +204,8 @@ function htax_bulk_action_admin_notice() {
  * Handle AJAX request to update term group memberships.
  * add_groups are added to each term's existing groups; remove_groups are removed.
  * Groups not mentioned are left untouched.
+ *
+ * @since 1.0.0
  */
 function htax_ajax_bulk_assign_groups() {
     // Verify nonce
@@ -246,10 +215,10 @@ function htax_ajax_bulk_assign_groups() {
     }
 
     // Get parameters
-    $term_ids      = isset( $_POST['term_ids'] )      ? array_map( 'intval', wp_unslash( (array) $_POST['term_ids'] ) )      : array();
-    $add_groups    = isset( $_POST['add_groups'] )    ? array_map( 'intval', wp_unslash( (array) $_POST['add_groups'] ) )    : array();
+    $term_ids      = isset( $_POST['term_ids'] ) ? array_map( 'intval', wp_unslash( (array) $_POST['term_ids'] ) ) : array();
+    $add_groups    = isset( $_POST['add_groups'] ) ? array_map( 'intval', wp_unslash( (array) $_POST['add_groups'] ) ) : array();
     $remove_groups = isset( $_POST['remove_groups'] ) ? array_map( 'intval', wp_unslash( (array) $_POST['remove_groups'] ) ) : array();
-    $taxonomy      = isset( $_POST['taxonomy'] )      ? sanitize_key( wp_unslash( $_POST['taxonomy'] ) )       : '';
+    $taxonomy      = isset( $_POST['taxonomy'] ) ? sanitize_key( wp_unslash( $_POST['taxonomy'] ) ) : '';
 
     // Validate
     if ( empty( $term_ids ) || empty( $taxonomy ) ) {
@@ -288,9 +257,9 @@ function htax_ajax_bulk_assign_groups() {
             array_diff( $existing, $remove_groups ),
             $add_groups
         ) ) );
-        $result = htax_set_term_groups( $term_id, $new_groups );
+        $result     = htax_set_term_groups( $term_id, $new_groups );
         if ( ! is_wp_error( $result ) ) {
-            $processed++;
+            ++$processed;
         }
     }
 
@@ -300,7 +269,7 @@ function htax_ajax_bulk_assign_groups() {
             /* translators: %d: number of terms */
             _n( '%d term updated.', '%d terms updated.', $processed, 'hypertaxonomy' ),
             $processed
-        )
+        ),
     ) );
 }
 add_action( 'wp_ajax_htax_bulk_assign_groups', 'htax_ajax_bulk_assign_groups' );

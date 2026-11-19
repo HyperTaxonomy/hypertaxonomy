@@ -26,11 +26,11 @@ The `_htax_is_hidden` metadata remains on terms, but HyperTaxonomy's filtering h
 
 **Term Groups**
 
-The `group` custom taxonomy is registered by HyperTaxonomy. When deactivated, the taxonomy is no longer registered: group archive URLs (`/group/my-group/`) will 404 and groups will not appear in the admin. Group terms remain in the database and all group memberships are preserved — they are immediately restored on reactivation.
+The `htax_group` custom taxonomy is registered by HyperTaxonomy. When deactivated, the taxonomy is no longer registered: group archive URLs (`/group/my-group/`) will 404 and groups will not appear in the admin. Group terms remain in the database and all group memberships are preserved — they are immediately restored on reactivation.
 
 **Blocks and shortcodes**
 
-HyperTaxonomy's Gutenberg blocks will not render on the frontend (they output nothing). Shortcodes such as `[ht_post_list]`, `[ht_term_list]`, and `[ht_power_search]` are not registered and will display as raw shortcode text in page content. The group filter attribute is stored in blocks but has no effect — Query Loop and Latest Posts blocks fall back to their native behavior.
+HyperTaxonomy's Gutenberg blocks will not render on the frontend (they output nothing). Shortcodes such as `[htax_post_list]`, `[htax_term_list]`, and `[htax_power_search]` are not registered and will display as raw shortcode text in page content. The group filter attribute is stored in blocks but has no effect — Query Loop and Latest Posts blocks fall back to their native behavior.
 
 **Sticky posts**
 
@@ -53,8 +53,8 @@ The `wp_htax_search_terms` and `wp_htax_post_text` tables remain in place. Nativ
 On reactivation, HyperTaxonomy:
 
 - Adds the capabilities back to the Administrator and Editor roles
-- Re-registers the `group` taxonomy and flushes rewrite rules (restoring group archive URLs)
-- Scans all hidden terms and re-propagates hidden status to any descendants that may have drifted (e.g. if terms were reparented while the plugin was deactivated)
+- Re-registers the `htax_group` taxonomy and flushes rewrite rules (restoring group archive URLs)
+- Scans all hidden terms and re-propagates hidden status to any descendants and redirects that may have drifted (e.g. if terms were reparented while the plugin was deactivated)
 - Removes any orphaned relationship rows and sticky post assignments for terms that were deleted while the plugin was inactive, and clears any stale redirect metadata left behind by those deletions
 - Re-resolves hierarchy conflicts (e.g. a term that now includes its own parent or child because terms were moved while the plugin was inactive)
 - Rebuilds the search index in the background
@@ -63,23 +63,23 @@ All previously configured relationships, redirects, group memberships, and setti
 
 ## Uninstall
 
-Uninstalling HyperTaxonomy (Plugins screen → Delete) always removes:
+Uninstalling HyperTaxonomy (Plugins screen&nbsp;→ Delete) always removes:
 
 - All HyperTaxonomy settings and internal state (`htax_settings`, the reindex queue, Tag Groups import/sync state)
 - Scheduled background tasks and cached data (transients, including stored search-results links)
 - Per-user state: dismissed admin notices, HyperTaxonomy's post-editor display preferences and sidebar panel positions, and the term edit screen's choice to hide indirect relationships
 - HyperTaxonomy's [capabilities](roles-permissions.html), from every role, including any you granted to roles other than Administrator and Editor
 
-When **Delete all HyperTaxonomy data when the plugin is deleted** ([Settings > HyperTaxonomy > Advanced](plugin-settings.html#advanced-tab)) is checked, it also removes:
+When **Delete all HyperTaxonomy data when the plugin is deleted** ([Settings&nbsp;→ HyperTaxonomy&nbsp;→ Advanced](plugin-settings.html#advanced-tab)) is checked, it also removes:
 
 - The `wp_htax_term_relationships` table (relationships, group memberships, redirects)
-- Custom relationship types created under **Terms → Term Relationship Types**
+- Custom relationship types created under **Terms&nbsp;→ Term Relationship Types**
 - The `wp_htax_search_terms` table (search index)
 - The `wp_htax_post_text` table (HTML-stripped post text for FULLTEXT search)
 - All HyperTaxonomy term meta on every taxonomy (`_htax_is_hidden`, `_htax_icon_id`, archive settings, etc.)
 - Sticky-post assignments (post meta `_htax_sticky_*`)
-- All group terms and term taxonomy rows in the `group` taxonomy
-- Custom indexes added to `wp_posts`, `wp_terms`, `wp_term_taxonomy` and `wp_termmeta` by HyperTaxonomy
+- All group terms and term taxonomy rows in the `htax_group` taxonomy
+- The FULLTEXT indexes HyperTaxonomy adds to `wp_terms` (term names) and `wp_term_taxonomy` (term descriptions)
 
 When the setting is off, tables and term data survive a reinstall intact. On multisite, every site is cleaned according to its own setting.
 

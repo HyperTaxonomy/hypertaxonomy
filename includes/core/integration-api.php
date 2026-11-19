@@ -47,19 +47,7 @@ function htax_get_expanded_term_ids( int $term_id, bool $include_redirect_source
     }
     $taxonomy = $term->taxonomy;
 
-    // Start with the term itself and its own WP descendants (visible only).
-    // These must always be added explicitly — htax_get_included_term_ids only
-    // pre-expands descendants of *included* terms, not of the primary term.
-    $ids = array( $term_id );
-    if ( is_taxonomy_hierarchical( $taxonomy ) ) {
-        $ids = array_merge( $ids, htax_get_visible_wp_descendants( $term_id, $taxonomy ) );
-    }
-
-    // Add HT-contributed terms (inclusions + their WP descendants) when present.
-    $expanded_tax_query = htax_build_expanded_tax_query( $term_id, $taxonomy, $term );
-    if ( null !== $expanded_tax_query ) {
-        $ids = array_merge( $ids, (array) $expanded_tax_query[1]['terms'] );
-    }
+    $ids = htax_collect_expanded_term_ids( $term, htax_build_expanded_tax_query( $term_id, $taxonomy, $term ) );
 
     // Redirect sources: terms that redirect to this one. Their posts belong to this
     // term for discovery (the weakest indexed relationship), matching the search
@@ -91,6 +79,31 @@ function htax_get_expanded_term_ids( int $term_id, bool $include_redirect_source
 }
 
 /**
+ * The term IDs whose posts a term's expanded archive shows: the term, its descendants the
+ * viewer can see, and the terms from its expanded tax query (inclusions and their
+ * descendants), as htax_build_expanded_tax_query() returns it.
+ *
+ * Shared by htax_get_expanded_term_ids() and the expansion-aware term counts.
+ *
+ * @since 1.0.0
+ * @param WP_Term    $term               Term.
+ * @param array|null $expanded_tax_query Its expanded tax query, or null without inclusions.
+ * @return int[] Unique term IDs.
+ */
+function htax_collect_expanded_term_ids( WP_Term $term, ?array $expanded_tax_query ): array {
+    // The term's own descendants are added here: the expanded query's second clause
+    // pre-expands descendants of included terms only.
+    $ids = array( (int) $term->term_id );
+    if ( is_taxonomy_hierarchical( $term->taxonomy ) ) {
+        $ids = array_merge( $ids, htax_get_visible_wp_descendants( (int) $term->term_id, $term->taxonomy ) );
+    }
+    if ( null !== $expanded_tax_query ) {
+        $ids = array_merge( $ids, (array) $expanded_tax_query[1]['terms'] );
+    }
+    return array_values( array_unique( array_map( 'intval', $ids ) ) );
+}
+
+/**
  * pre_get_posts handler for secondary/third-party query expansion.
  *
  * Expands single-term tax_query clauses for HT-enabled taxonomies with the
@@ -102,7 +115,8 @@ function htax_get_expanded_term_ids( int $term_id, bool $include_redirect_source
  * variable to false, or forced on by setting it to true (bypassing the global
  * setting check).
  *
- * Only single-term clauses are expanded (count($terms) === 1). Multi-term clauses
+ * Only single-term IN clauses are expanded (count($terms) === 1), with the term found by
+ * the clause's field (term_id, slug, name or term_taxonomy_id). Multi-term clauses
  * represent facet filters where expansion is not appropriate.
  *
  * @since 1.0.0
@@ -152,23 +166,28 @@ function htax_expand_secondary_query( WP_Query $query ): void {
 
         $clause_taxonomy = $clause['taxonomy'];
 
-        if ( ! htax_is_taxonomy_enabled( $clause_taxonomy ) ) {
-            continue;
-        }
-
         if ( ! htax_taxonomy_has_feature( $clause_taxonomy, 'term_relationships' ) ) {
             continue;
         }
 
-        // Only expand single-term clauses; multi-term clauses are facet filters.
+        // Only expand single-term clauses; multi-term clauses are facet filters. And only
+        // IN clauses: NOT IN, AND, EXISTS and NOT EXISTS don't ask for a term's posts.
         $terms = isset( $clause['terms'] ) ? (array) $clause['terms'] : array();
-        if ( count( $terms ) !== 1 ) {
+        if ( count( $terms ) !== 1 || 'IN' !== strtoupper( (string) ( $clause['operator'] ?? 'IN' ) ) ) {
             continue;
         }
 
-        $single_term_id = (int) reset( $terms );
+        // The term as WP_Tax_Query finds it: by the clause's field, in its taxonomy.
+        $field = (string) ( $clause['field'] ?? 'term_id' );
+        $value = reset( $terms );
+        $term  = in_array( $field, array( 'term_id', 'id', 'ID' ), true )
+            ? get_term( (int) $value, $clause_taxonomy )
+            : get_term_by( $field, $value, $clause_taxonomy );
+        if ( ! $term instanceof WP_Term ) {
+            continue;
+        }
 
-        $expanded = htax_build_expanded_tax_query( $single_term_id, $clause_taxonomy );
+        $expanded = htax_build_expanded_tax_query( (int) $term->term_id, $clause_taxonomy, $term );
         if ( null === $expanded ) {
             continue;
         }
@@ -260,10 +279,6 @@ function htax_adjust_term_counts( array $terms, ?array $taxonomies, array $args 
             continue;
         }
 
-        if ( ! htax_is_taxonomy_enabled( $term->taxonomy ) ) {
-            continue;
-        }
-
         if ( ! htax_taxonomy_has_feature( $term->taxonomy, 'term_relationships' ) ) {
             continue;
         }
@@ -275,22 +290,7 @@ function htax_adjust_term_counts( array $terms, ?array $taxonomies, array $args 
             continue;
         }
 
-        // Build the expanded ID set from the already-computed tax query result,
-        // mirroring htax_get_expanded_term_ids() without a second call to htax_build_expanded_tax_query.
-        $expanded_ids = array( $term->term_id );
-
-        if ( is_taxonomy_hierarchical( $term->taxonomy ) ) {
-            $children = get_term_children( $term->term_id, $term->taxonomy );
-            if ( ! is_wp_error( $children ) && ! empty( $children ) ) {
-                $expanded_ids = array_merge( $expanded_ids, $children );
-            }
-        }
-
-        if ( isset( $expanded_tax_query[1]['terms'] ) ) {
-            $expanded_ids = array_merge( $expanded_ids, (array) $expanded_tax_query[1]['terms'] );
-        }
-
-        $expanded_ids = array_values( array_unique( array_map( 'intval', $expanded_ids ) ) );
+        $expanded_ids = htax_collect_expanded_term_ids( $term, $expanded_tax_query );
 
         /** This filter is documented in htax_get_expanded_term_ids(). */
         $expanded_ids = apply_filters( 'htax_expanded_term_ids', $expanded_ids, $term->term_id, $term->taxonomy );
@@ -362,13 +362,15 @@ function htax_count_expanded_term_posts( string $taxonomy, array $entries ): arr
 
     // Like WordPress's own term counts: published posts of the post types the taxonomy is
     // registered for, not drafts or other statuses.
-    $tax_object    = get_taxonomy( $taxonomy );
-    $post_types    = $tax_object ? array_values( (array) $tax_object->object_type ) : array();
+    $tax_object = get_taxonomy( $taxonomy );
+    $post_types = $tax_object ? array_values( (array) $tax_object->object_type ) : array();
     if ( ! $post_types ) {
         return array_fill_keys( array_keys( $entries ), 0 );
     }
-    $post_type_sql = implode( ',', array_map( static fn( $type ) => "'" . esc_sql( $type ) . "'", $post_types ) );
-    $published_sql = "INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_status = 'publish' AND p.post_type IN ({$post_type_sql})";
+    $published_sql = $wpdb->prepare(
+        "INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_status = %s AND p.post_type IN (" . implode( ',', array_fill( 0, count( $post_types ), '%s' ) ) . ')',
+        array_merge( array( 'publish' ), $post_types )
+    );
 
     $run_batch = static function ( array $batch ) use ( $wpdb, $taxonomy, $published_sql, &$counts ) {
         $union_rows       = array();
@@ -417,8 +419,8 @@ function htax_count_expanded_term_posts( string $taxonomy, array $entries ): arr
                      FROM {$wpdb->term_taxonomy} tt
                      INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
                      {$published_sql}
-                     WHERE tt.taxonomy = %s AND tt.term_id IN (" . implode( ',', $ids ) . ')',
-                    $taxonomy
+                     WHERE tt.taxonomy = %s AND tt.term_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                    array_merge( array( $taxonomy ), $ids )
                 )
             );
             if ( '' === $wpdb->last_error ) {
@@ -454,7 +456,7 @@ function htax_get_term_uris( int $term_id ): array {
     return apply_filters( 'htax_term_uris', array(), $term_id );
 }
 
-add_action( 'tc_term_uris_changed', 'htax_relay_term_uris_changed' );
+add_action( 'tconn_term_uris_changed', 'htax_relay_term_uris_changed' );
 
 /**
  * Re-fire TermConnect's URI change under HyperTaxonomy's namespace, so that plugins
@@ -515,7 +517,7 @@ function htax_get_term_locations( int $term_id ): array {
  *   - 'per_page'   int              Hint for how many posts to fetch.
  *
  * Each post is a normalized array (the shape produced by TermConnect's
- * tc_external_normalize_post(): keys include url, title, excerpt, date_gmt,
+ * tconn_external_normalize_post(): keys include url, title, excerpt, date_gmt,
  * modified_gmt, thumbnail_url, origin, score, …).
  *
  * @since 1.0.0
@@ -600,8 +602,11 @@ function htax_get_local_post_scores( array $term_ids, array $args = array() ): a
     $hidden_clause = htax_get_hidden_term_filter_clause( 'st.is_hidden' );
     $model_clause  = htax_strength_model_sql( 'st', 'related' );
 
-    $exclude = array_values( array_filter( array_map( 'intval', (array) ( $args['exclude'] ?? array() ) ) ) );
-    $exclude_clause = ! empty( $exclude ) ? ' AND st.post_id NOT IN (' . implode( ',', $exclude ) . ')' : '';
+    $exclude        = array_values( array_filter( array_map( 'intval', (array) ( $args['exclude'] ?? array() ) ) ) );
+    $exclude_clause = empty( $exclude ) ? '' : $wpdb->prepare(
+        ' AND st.post_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')',
+        $exclude
+    );
 
     // Optional per-term query weights (e.g. source-post centrality): each term's
     // aggregated strength is multiplied by its weight. Built as a CASE on term_id
@@ -722,14 +727,18 @@ function htax_get_post_term_strengths( int $post_id, array $term_ids = array() )
     }
 
     $st    = $wpdb->prefix . 'htax_search_terms';
-    $where = $wpdb->prepare( 'post_id = %d', $post_id ) . " AND relationship_type = 'direct'" . htax_strength_model_sql( '', 'related' );
-
     $ids = array_values( array_filter( array_map( 'intval', $term_ids ) ) );
-    if ( ! empty( $ids ) ) {
-        $where .= ' AND term_id IN (' . implode( ',', $ids ) . ')';
-    }
-
-    $rows = $wpdb->get_results( "SELECT term_id, strength FROM {$st} WHERE {$where}" );
+    // No IDs: every term of the post.
+    $id_placeholders = empty( $ids ) ? '%d' : implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+    $rows            = $wpdb->get_results( $wpdb->prepare(
+        "SELECT term_id, strength FROM {$st}
+         WHERE post_id = %d AND relationship_type = %s AND model = %s
+           AND ( %d = 0 OR term_id IN ({$id_placeholders}) )",
+        array_merge(
+            array( $post_id, 'direct', htax_get_strength_model( 'related' ), count( $ids ) ),
+            empty( $ids ) ? array( 0 ) : $ids
+        )
+    ) );
     if ( htax_handle_db_error( 'htax_get_post_term_strengths', array() ) !== false ) {
         return array();
     }

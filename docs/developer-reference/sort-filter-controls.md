@@ -41,7 +41,7 @@ echo htax_render_sort_order_picker( array(
 | `fields` | Fields to offer. Valid: `date`, `modified`, `title`, `author`, `comment_count`, `last_comment`, `last_activity`, `relevance`, `ID`. |
 | `state` | Initial visible state. |
 | `action` | `navigate` — appends `?htax_orderby=…` and navigates. `submit` — submits the ancestor `<form>`. Empty — fires `htax:sort-change` event only (use for AJAX contexts). |
-| `default_value` | Initial value, e.g. `date:desc,title:asc`. The `[ht_sort_order_options]` shortcode reads it from `$_GET['htax_orderby']` in navigate mode when empty; when calling this function yourself, pass that value. |
+| `default_value` | Initial value, e.g. `date:desc,title:asc`. The `[htax_sort_order_options]` shortcode reads it from `$_GET['htax_orderby']` in navigate mode when empty; when calling this function yourself, pass that value. |
 | `input_name` | The hidden `<input>` name forwarded on form submit. |
 | `class` | Extra CSS class on the root element. |
 

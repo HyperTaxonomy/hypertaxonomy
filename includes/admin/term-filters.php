@@ -22,8 +22,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Append a meta_query clause to a get_terms() args array.
  *
- * @param array $args       get_terms() args array (passed by reference)
- * @param array $meta_query Single meta_query clause to add
+ * @since 1.0.0
+ *
+ * @param array $args       get_terms() args array (passed by reference).
+ * @param array $meta_query Single meta_query clause to add.
  */
 function htax_push_meta_query_clause( &$args, $meta_query ) {
     if ( isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ) {
@@ -34,30 +36,32 @@ function htax_push_meta_query_clause( &$args, $meta_query ) {
 }
 
 /**
- * Check if the current request is from the term list page
+ * Whether a term query is one of the admin term list table's own: on a taxonomy's term
+ * list screen (edit-tags.php), its rows query (the list table passes a 'page' argument)
+ * or the count query for its pagination. The term list filters and sorting use this to
+ * leave the screen's other term queries, such as the Parent dropdown, alone.
  *
- * Determines if the current request originates from the edit-tags.php page
- * (term list table) or from an AJAX request made by that page. This is used
- * by filters to ensure they only apply to term list queries and not to other
- * queries that happen during admin page loads.
+ * The screen comes from WordPress (get_current_screen()), not from the request URL, so
+ * plugin pages and AJAX requests never qualify.
  *
  * @since 1.0.0
  *
- * @return bool True if request is from term list page or its AJAX calls, false otherwise
+ * @param array $args get_terms() arguments of the query.
+ * @return bool
  *
  * @example
- * // In a get_terms filter callback
- * if ( ! htax_is_term_list_request() ) {
+ * // In a get_terms_args filter callback
+ * if ( ! htax_is_term_list_request( $args ) ) {
  *     return $args; // Don't apply filter
  * }
  */
-function htax_is_term_list_request() {
-    // Check if we're on the edit-tags.php page (not a custom page)
-    if ( ! isset( $_GET['page'] ) && isset( $_SERVER['REQUEST_URI'] ) && strpos( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ), 'edit-tags.php' ) !== false ) {
-        return true;
+function htax_is_term_list_request( array $args ): bool {
+    $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+    if ( ! $screen || 'edit-tags' !== $screen->base ) {
+        return false;
     }
 
-    return false;
+    return isset( $args['page'] ) || 'count' === ( $args['fields'] ?? '' );
 }
 
 /**
@@ -69,8 +73,8 @@ function htax_is_term_list_request() {
  *
  * @since 1.0.0
  *
- * @param array $args       get_terms() arguments array (passed by reference)
- * @param int[] $exclude_ids Array of term IDs to exclude
+ * @param array $args        get_terms() arguments array (passed by reference).
+ * @param int[] $exclude_ids Array of term IDs to exclude.
  * @return void Modifies $args by reference
  *
  * @example
@@ -91,7 +95,7 @@ function htax_merge_term_ids_to_exclude( &$args, $exclude_ids ) {
         if ( is_array( $args['exclude'] ) ) {
             $args['exclude'] = array_unique( array_merge( $args['exclude'], $exclude_ids ) );
         } elseif ( is_string( $args['exclude'] ) ) {
-            $existing = array_map( 'intval', explode( ',', $args['exclude'] ) );
+            $existing        = array_map( 'intval', explode( ',', $args['exclude'] ) );
             $args['exclude'] = array_unique( array_merge( $existing, $exclude_ids ) );
         }
     } else {
@@ -108,8 +112,8 @@ function htax_merge_term_ids_to_exclude( &$args, $exclude_ids ) {
  *
  * @since 1.0.0
  *
- * @param array $args       get_terms() arguments array (passed by reference)
- * @param int[] $include_ids Array of term IDs to include
+ * @param array $args        get_terms() arguments array (passed by reference).
+ * @param int[] $include_ids Array of term IDs to include.
  * @return void Modifies $args by reference
  *
  * @example
@@ -127,7 +131,7 @@ function htax_intersect_term_ids_to_include( &$args, $include_ids ) {
         if ( is_array( $args['include'] ) ) {
             $args['include'] = array_intersect( $args['include'], $include_ids );
         } elseif ( is_string( $args['include'] ) ) {
-            $existing = array_map( 'intval', explode( ',', $args['include'] ) );
+            $existing        = array_map( 'intval', explode( ',', $args['include'] ) );
             $args['include'] = array_intersect( $existing, $include_ids );
         }
     } else {
@@ -143,8 +147,10 @@ function htax_intersect_term_ids_to_include( &$args, $include_ids ) {
 /**
  * Filter terms by icon presence in admin
  *
- * @param array $args       Array of get_terms() arguments
- * @param array $taxonomies Array of taxonomy names
+ * @since 1.0.0
+ *
+ * @param array $args       Array of get_terms() arguments.
+ * @param array $taxonomies Array of taxonomy names.
  * @return array Modified arguments
  */
 function htax_filter_terms_by_icon( $args, $taxonomies ) {
@@ -158,7 +164,7 @@ function htax_filter_terms_by_icon( $args, $taxonomies ) {
     }
 
     // Make sure this is for the term list, not some other query
-    if ( ! htax_is_term_list_request() ) {
+    if ( ! htax_is_term_list_request( $args ) ) {
         return $args;
     }
 
@@ -178,8 +184,10 @@ function htax_filter_terms_by_icon( $args, $taxonomies ) {
 /**
  * Filter terms by visibility status in admin
  *
- * @param array $args       Array of get_terms() arguments
- * @param array $taxonomies Array of taxonomy names
+ * @since 1.0.0
+ *
+ * @param array $args       Array of get_terms() arguments.
+ * @param array $taxonomies Array of taxonomy names.
  * @return array Modified arguments
  */
 function htax_filter_terms_by_visibility( $args, $taxonomies ) {
@@ -193,7 +201,7 @@ function htax_filter_terms_by_visibility( $args, $taxonomies ) {
     }
 
     // Make sure this is for the term list, not some other query
-    if ( ! htax_is_term_list_request() ) {
+    if ( ! htax_is_term_list_request( $args ) ) {
         return $args;
     }
 
@@ -214,8 +222,10 @@ function htax_filter_terms_by_visibility( $args, $taxonomies ) {
 /**
  * Filter terms by redirect status in admin
  *
- * @param array $args       Array of get_terms() arguments
- * @param array $taxonomies Array of taxonomy names
+ * @since 1.0.0
+ *
+ * @param array $args       Array of get_terms() arguments.
+ * @param array $taxonomies Array of taxonomy names.
  * @return array Modified arguments
  */
 function htax_filter_terms_by_redirect( $args, $taxonomies ) {
@@ -234,11 +244,11 @@ function htax_filter_terms_by_redirect( $args, $taxonomies ) {
     }
 
     // Make sure this is for the term list, not some other query
-    if ( ! htax_is_term_list_request() ) {
+    if ( ! htax_is_term_list_request( $args ) ) {
         return $args;
     }
 
-    $filter = sanitize_text_field( wp_unslash( $_GET['htax_redirect_filter'] ) );
+    $filter   = sanitize_text_field( wp_unslash( $_GET['htax_redirect_filter'] ) );
     $taxonomy = sanitize_key( wp_unslash( $_GET['taxonomy'] ) );
 
     global $wpdb;
@@ -294,7 +304,7 @@ function htax_filter_terms_by_redirect( $args, $taxonomies ) {
 
             if ( ! empty( $redirect_ids ) ) {
                 // Now get only those that have the auto_redirect meta flag
-                $placeholders = htax_sql_placeholders( count( $redirect_ids ) );
+                $placeholders      = htax_sql_placeholders( count( $redirect_ids ) );
                 $auto_redirect_ids = $wpdb->get_col( $wpdb->prepare(
                     "SELECT DISTINCT term_id
                      FROM {$wpdb->termmeta}
@@ -362,8 +372,10 @@ function htax_filter_terms_by_redirect( $args, $taxonomies ) {
 /**
  * Filter terms by term group
  *
- * @param array $args       Array of get_terms() arguments
- * @param array $taxonomies Array of taxonomy names
+ * @since 1.0.0
+ *
+ * @param array $args       Array of get_terms() arguments.
+ * @param array $taxonomies Array of taxonomy names.
  * @return array Modified arguments
  */
 function htax_filter_terms_by_group( $args, $taxonomies ) {
@@ -371,8 +383,8 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
         return $args;
     }
 
-    // Never filter the 'group' taxonomy itself
-    if ( in_array( 'group', (array) $taxonomies, true ) ) {
+    // Never filter the Term Groups taxonomy itself
+    if ( in_array( HTAX_GROUP_TAXONOMY, (array) $taxonomies, true ) ) {
         return $args;
     }
 
@@ -382,13 +394,13 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
     }
 
     // Make sure this is for the term list, not some other query
-    if ( ! htax_is_term_list_request() ) {
+    if ( ! htax_is_term_list_request( $args ) ) {
         return $args;
     }
 
     // Get current taxonomy
     $taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_key( wp_unslash( $_GET['taxonomy'] ) ) : '';
-    if ( empty( $taxonomy ) || 'group' === $taxonomy ) {
+    if ( empty( $taxonomy ) || HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return $args;
     }
 
@@ -410,17 +422,18 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
 
     // Parse multiple group IDs (comma-separated)
     $selected_groups = array_map( 'trim', explode( ',', $group_filter ) );
-    $selected_groups = array_filter( $selected_groups, function( $id ) {
+    $selected_groups = array_filter( $selected_groups, function ( $id ) {
         return '' !== $id;
     } );
 
     // Special case: "Ungrouped" (-1)
     if ( in_array( '-1', $selected_groups, true ) ) {
         // Get all term IDs that ARE in groups using member_of relationships
-        $grouped_term_ids = $wpdb->get_col(
+        $grouped_term_ids = $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT source_term_id FROM {$relationships_table}
-            WHERE target_taxonomy = 'group' AND relationship_type = 'member_of'"
-        );
+            WHERE target_taxonomy = %s AND relationship_type = 'member_of'",
+            HTAX_GROUP_TAXONOMY
+        ) );
 
         if ( htax_handle_db_error( 'filter_terms_by_group', array() ) !== false ) {
             return $args;
@@ -450,12 +463,12 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
         if ( ! empty( $all_group_ids ) ) {
             // Get all term IDs that belong to ANY of these groups using member_of relationships
             $placeholders = htax_sql_placeholders( count( $all_group_ids ) );
-            $term_ids = $wpdb->get_col( $wpdb->prepare(
+            $term_ids     = $wpdb->get_col( $wpdb->prepare(
                 "SELECT DISTINCT source_term_id FROM {$relationships_table}
                 WHERE target_term_id IN ({$placeholders})
-                AND target_taxonomy = 'group'
+                AND target_taxonomy = %s
                 AND relationship_type = 'member_of'",
-                ...$all_group_ids
+                ...array_merge( $all_group_ids, array( HTAX_GROUP_TAXONOMY ) )
             ) );
 
             if ( htax_handle_db_error( 'filter_terms_by_group', array() ) !== false ) {
@@ -472,7 +485,7 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
                     if ( is_array( $args['include'] ) ) {
                         $args['include'] = array_intersect( $args['include'], $term_ids );
                     } elseif ( is_string( $args['include'] ) ) {
-                        $existing = array_map( 'intval', explode( ',', $args['include'] ) );
+                        $existing        = array_map( 'intval', explode( ',', $args['include'] ) );
                         $args['include'] = array_intersect( $existing, $term_ids );
                     }
                 } else {
@@ -491,4 +504,3 @@ function htax_filter_terms_by_group( $args, $taxonomies ) {
 
     return $args;
 }
-

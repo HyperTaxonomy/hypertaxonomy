@@ -89,10 +89,11 @@ function htax_get_synonym_candidate_ids( string $taxonomy ): array {
     ) );
 
     $container_groups = $wpdb->get_col( $wpdb->prepare(
-        "SELECT DISTINCT source_term_id FROM {$table} WHERE {$includes_in} AND source_taxonomy = 'group' AND target_taxonomy = %s",
+        "SELECT DISTINCT source_term_id FROM {$table} WHERE {$includes_in} AND source_taxonomy = %s AND target_taxonomy = %s",
+        HTAX_GROUP_TAXONOMY,
         $taxonomy
     ) );
-    $members = array();
+    $members          = array();
     if ( $container_groups && htax_taxonomy_has_feature( $taxonomy, 'group_assignment' ) ) {
         htax_prime_all_group_terms();
         $groups       = array_map( 'intval', htax_get_group_ancestors( array_map( 'intval', $container_groups ) ) );
@@ -114,15 +115,16 @@ function htax_get_synonym_candidate_ids( string $taxonomy ): array {
     // A synonym is also included by something: the target of a term-to-term row, a target of
     // a container group, or a member of an included group or its subgroups. Only terms on
     // both sides need their caches loaded.
-    $targets = $wpdb->get_col( $wpdb->prepare(
+    $targets          = $wpdb->get_col( $wpdb->prepare(
         "SELECT DISTINCT target_term_id FROM {$table} WHERE {$includes_in} AND target_taxonomy = %s",
         $taxonomy
     ) );
     $included_members = array();
     if ( htax_taxonomy_has_feature( $taxonomy, 'group_assignment' ) ) {
         $included_groups = $wpdb->get_col( $wpdb->prepare(
-            "SELECT DISTINCT target_term_id FROM {$table} WHERE {$includes_in} AND source_taxonomy = %s AND target_taxonomy = 'group'",
-            $taxonomy
+            "SELECT DISTINCT target_term_id FROM {$table} WHERE {$includes_in} AND source_taxonomy = %s AND target_taxonomy = %s",
+            $taxonomy,
+            HTAX_GROUP_TAXONOMY
         ) );
         if ( $included_groups ) {
             $groups           = array_map( 'intval', htax_get_group_hierarchy( array_map( 'intval', $included_groups ) ) );
@@ -156,7 +158,7 @@ function htax_get_synonym_candidate_ids( string $taxonomy ): array {
 function htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array {
     $paths    = array();
     $taxonomy = $term->taxonomy;
-    $groups   = 'group' !== $taxonomy
+    $groups   = HTAX_GROUP_TAXONOMY !== $taxonomy
         && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' )
         && htax_taxonomy_has_feature( $taxonomy, 'group_assignment' );
 
@@ -173,7 +175,10 @@ function htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array {
     foreach ( htax_get_relationship_type_slugs( 'includes' ) as $slug ) {
         // Term → term row.
         if ( in_array( (int) $included->term_id, htax_get_direct_rel_term_ids( (int) $term->term_id, $slug ), true ) ) {
-            $paths[] = array( 'kind' => 'direct', 'slug' => $slug );
+            $paths[] = array(
+                'kind' => 'direct',
+                'slug' => $slug,
+            );
         }
         if ( ! $groups ) {
             continue;
@@ -187,7 +192,12 @@ function htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array {
             foreach ( htax_get_term_group_ids( (int) $included->term_id ) as $member_group ) {
                 $up = htax_group_chain_up( (int) $member_group, (int) $group_id );
                 if ( $up ) {
-                    $paths[] = array( 'kind' => 'group', 'slug' => $slug, 'group' => get_term( (int) $group_id, 'group' ), 'chain' => array_reverse( $up ) );
+                    $paths[] = array(
+                        'kind' => 'group',
+                        'slug' => $slug,
+                        'group' => get_term( (int) $group_id, HTAX_GROUP_TAXONOMY ),
+                        'chain' => array_reverse( $up ),
+                    );
                 }
             }
         }
@@ -198,7 +208,12 @@ function htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array {
             foreach ( $term_groups as $member_group ) {
                 $up = htax_group_chain_up( (int) $group_id, (int) $member_group );
                 if ( $up ) {
-                    $paths[] = array( 'kind' => 'container_group', 'slug' => $slug, 'group' => get_term( (int) $group_id, 'group' ), 'chain' => $up );
+                    $paths[] = array(
+                        'kind' => 'container_group',
+                        'slug' => $slug,
+                        'group' => get_term( (int) $group_id, HTAX_GROUP_TAXONOMY ),
+                        'chain' => $up,
+                    );
                 }
             }
         }
@@ -217,9 +232,9 @@ function htax_get_inclusion_paths( WP_Term $term, WP_Term $included ): array {
  */
 function htax_group_chain_up( int $from, int $to ): array {
     $chain = array();
-    $ids   = array_merge( array( $from ), array_map( 'intval', get_ancestors( $from, 'group', 'taxonomy' ) ) );
+    $ids   = array_merge( array( $from ), array_map( 'intval', get_ancestors( $from, HTAX_GROUP_TAXONOMY, 'taxonomy' ) ) );
     foreach ( $ids as $id ) {
-        $group = get_term( $id, 'group' );
+        $group = get_term( $id, HTAX_GROUP_TAXONOMY );
         if ( ! $group instanceof WP_Term ) {
             return array();
         }
@@ -244,7 +259,7 @@ function htax_prime_all_group_terms(): void {
     }
     $done = true;
     get_terms( array(
-        'taxonomy'               => 'group',
+        'taxonomy'               => HTAX_GROUP_TAXONOMY,
         'hide_empty'             => false,
         'update_term_meta_cache' => false,
     ) );
@@ -264,7 +279,7 @@ function htax_prime_all_group_terms(): void {
 function htax_get_synonym_rows(): array {
     $rows = array();
     foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
-        if ( 'group' === $taxonomy || ! htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy || ! htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
             continue;
         }
         $candidates = htax_get_synonym_candidate_ids( $taxonomy );
@@ -331,12 +346,12 @@ function htax_add_synonym_paths( array $rows ): array {
         htax_prime_transients( $keys );
     }
     foreach ( $rows as &$row ) {
-        $forward  = $row['term']->term_id . '>' . $row['synonym']->term_id;
-        $backward = $row['synonym']->term_id . '>' . $row['term']->term_id;
+        $forward              = $row['term']->term_id . '>' . $row['synonym']->term_id;
+        $backward             = $row['synonym']->term_id . '>' . $row['term']->term_id;
         $paths[ $forward ]  ??= htax_get_inclusion_paths( $row['term'], $row['synonym'] );
         $paths[ $backward ] ??= htax_get_inclusion_paths( $row['synonym'], $row['term'] );
-        $row['forward']  = $paths[ $forward ];
-        $row['backward'] = $paths[ $backward ];
+        $row['forward']       = $paths[ $forward ];
+        $row['backward']      = $paths[ $backward ];
     }
     unset( $row );
     return $rows;
@@ -368,7 +383,7 @@ function htax_render_inclusion_path_compact( array $path ): string {
 
     $links = array();
     foreach ( $path['chain'] ?? array( $path['group'] ) as $chain_group ) {
-        $link    = get_edit_term_link( $chain_group->term_id, 'group' );
+        $link    = get_edit_term_link( $chain_group->term_id, HTAX_GROUP_TAXONOMY );
         $links[] = $link
             ? '<a href="' . esc_url( $link ) . '">' . esc_html( $chain_group->name ) . '</a>'
             : esc_html( $chain_group->name );
@@ -395,7 +410,7 @@ function htax_describe_inclusion_path( array $path ): string {
         // container group (C ‹ B); each group links to its edit screen.
         $links = array();
         foreach ( $path['chain'] ?? array( $path['group'] ) as $chain_group ) {
-            $link    = get_edit_term_link( $chain_group->term_id, 'group' );
+            $link    = get_edit_term_link( $chain_group->term_id, HTAX_GROUP_TAXONOMY );
             $links[] = $link
                 ? '<a href="' . esc_url( $link ) . '">' . esc_html( $chain_group->name ) . '</a>'
                 : esc_html( $chain_group->name );
@@ -442,6 +457,11 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
     /** @var string[] Relationship type filter options: inclusion-based type slug => label. */
     private array $type_options;
 
+    /**
+     * Set up the list table and its filter options.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
         parent::__construct( array(
             'singular' => 'synonym',
@@ -462,6 +482,12 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         }
     }
 
+    /**
+     * Columns of the list table.
+     *
+     * @since 1.0.0
+     * @return string[] Column labels, keyed by column ID.
+     */
     public function get_columns() {
         return array(
             'term'     => __( 'Term', 'hypertaxonomy' ),
@@ -472,18 +498,32 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         );
     }
 
+    /**
+     * Columns the table can be sorted by.
+     *
+     * @since 1.0.0
+     * @return array Sortable columns, keyed by column ID.
+     */
     protected function get_sortable_columns() {
         // Every pair appears twice (A/B and B/A), so sorting by the Synonym column would only
         // show the same rows from the other side; the Taxonomy column has its own filter.
         return array( 'term' => array( 'term', false ) );
     }
 
+    /**
+     * The column that holds the row actions.
+     *
+     * @since 1.0.0
+     * @return string Column ID.
+     */
     protected function get_primary_column_name() {
         return 'term';
     }
 
     /**
      * Read the current filters from the request.
+     *
+     * @since 1.0.0
      *
      * @return array{taxonomy:string,kind:string,search:string}
      */
@@ -504,6 +544,11 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         return $filters;
     }
 
+    /**
+     * Load the synonym pairs that match the current filters, sorted and paginated.
+     *
+     * @since 1.0.0
+     */
     public function prepare_items() {
         $this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns(), $this->get_primary_column_name() );
 
@@ -581,6 +626,8 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
     /**
      * A term's name, linked to its edit screen, with its post count and hidden state.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term.
      * @return string HTML.
      */
@@ -593,20 +640,29 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         $html .= ' <span class="count">' . esc_html( sprintf( __( '(%s)', 'hypertaxonomy' ), number_format_i18n( (int) $term->count ) ) ) . '</span>';
         // The cached list of hidden IDs, rather than each term's meta, one query per term.
         static $hidden = null;
-        $hidden ??= array_flip( array_map( 'intval', htax_get_all_hidden_term_ids() ) );
+        $hidden      ??= array_flip( array_map( 'intval', htax_get_all_hidden_term_ids() ) );
         if ( isset( $hidden[ (int) $term->term_id ] ) ) {
             $html .= ' — <span class="post-state">' . esc_html_x( 'Hidden', 'term state', 'hypertaxonomy' ) . '</span>';
         }
         return $html;
     }
 
+    /**
+     * Term column: the row's term, linked to its edit screen.
+     *
+     * @since 1.0.0
+     * @param array $item Row: a synonym pair.
+     * @return string Cell HTML.
+     */
     protected function column_term( $item ) {
         return $this->term_cell( $item['term'] );
     }
 
     /**
      * Merge link: opens Merge Terms with this row's term as the source and its synonym as the
-     * target. The column exists only for users who can merge (manage_options).
+     * target. The column exists only for users who can merge.
+     *
+     * @since 1.0.0
      *
      * @param array $item Row.
      * @return string HTML.
@@ -621,8 +677,8 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         $synonym = $item['synonym'];
         $entries = array();
 
-        if ( current_user_can( 'manage_options' ) ) {
-            $url = add_query_arg( array(
+        if ( htax_user_can_restructure_taxonomy( $item['taxonomy'] ) && htax_user_can_change_terms( array( $term->term_id ), array( $synonym->term_id ) ) ) {
+            $url       = add_query_arg( array(
                 'page'     => 'htax-merge-terms',
                 'taxonomy' => $item['taxonomy'],
                 'source'   => $term->term_id,
@@ -685,6 +741,8 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
     /**
      * Anchor ID of the row for a term and its synonym.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term    Term.
      * @param WP_Term $synonym Synonym.
      * @return string
@@ -696,6 +754,8 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
     /**
      * Render a row with an ID, for the reverse-row links.
      *
+     * @since 1.0.0
+     *
      * @param array $item Row.
      */
     public function single_row( $item ) {
@@ -704,15 +764,36 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         echo '</tr>';
     }
 
+    /**
+     * Synonym column: the term's synonym, linked to its edit screen.
+     *
+     * @since 1.0.0
+     * @param array $item Row: a synonym pair.
+     * @return string Cell HTML.
+     */
     protected function column_synonym( $item ) {
         return $this->term_cell( $item['synonym'] );
     }
 
+    /**
+     * Taxonomy column: the name of the pair's taxonomy.
+     *
+     * @since 1.0.0
+     * @param array $item Row: a synonym pair.
+     * @return string Cell HTML.
+     */
     protected function column_taxonomy( $item ) {
         $tax = get_taxonomy( $item['taxonomy'] );
         return esc_html( $tax ? $tax->labels->name : $item['taxonomy'] );
     }
 
+    /**
+     * Inclusion paths column: each path by which the two terms include each other, one per line.
+     *
+     * @since 1.0.0
+     * @param array $item Row: a synonym pair.
+     * @return string Cell HTML.
+     */
     protected function column_how( $item ) {
         // One line per path, the row's term and synonym being in their own columns: → direct,
         // ⇢ custom type, ⇒ group inclusion (Group › Subgroup), ⇐ container group (Subgroup ‹
@@ -728,7 +809,7 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
 
         // The other direction is the reverse row's own line: link to it.
         if ( ! empty( $item['reverse_page'] ) ) {
-            $url   = add_query_arg( 'paged', $item['reverse_page'] ) . '#' . self::row_id( $item['synonym'], $item['term'] );
+            $url = add_query_arg( 'paged', $item['reverse_page'] ) . '#' . self::row_id( $item['synonym'], $item['term'] );
             /* translators: 1: synonym, 2: term */
             $label = sprintf( __( 'How %1$s includes %2$s', 'hypertaxonomy' ), $item['synonym']->name, $item['term']->name );
             $html .= '<p class="htax-synonym-path"><a class="htax-synonym-reverse" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '">'
@@ -762,6 +843,12 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         return $html;
     }
 
+    /**
+     * Render the filter controls above the table.
+     *
+     * @since 1.0.0
+     * @param string $which Which table navigation: 'top' or 'bottom'.
+     */
     protected function extra_tablenav( $which ) {
         if ( 'top' !== $which ) {
             return;
@@ -769,7 +856,7 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         $filters    = $this->filters();
         $taxonomies = array();
         foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
-            if ( 'group' !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+            if ( HTAX_GROUP_TAXONOMY !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
                 $obj                     = get_taxonomy( $taxonomy );
                 $taxonomies[ $taxonomy ] = $obj ? $obj->labels->name : $taxonomy;
             }
@@ -809,6 +896,11 @@ class HyperTaxonomy_Synonyms_Table extends WP_List_Table {
         <?php
     }
 
+    /**
+     * Message shown when the table has no rows.
+     *
+     * @since 1.0.0
+     */
     public function no_items() {
         $filters = $this->filters();
         if ( '' !== $filters['taxonomy'] || '' !== $filters['kind'] || '' !== $filters['type'] || $filters['differ'] || '' !== $filters['search'] ) {
@@ -831,8 +923,8 @@ function htax_render_synonyms_page(): void {
 
     $table = new HyperTaxonomy_Synonyms_Table();
     $table->prepare_items();
+    ob_start();
     ?>
-    <style>
         .wp-list-table.synonyms .column-term,
         .wp-list-table.synonyms .column-synonym { width: 18%; }
         .wp-list-table.synonyms .column-taxonomy { width: 8%; }
@@ -843,7 +935,9 @@ function htax_render_synonyms_page(): void {
         .wp-list-table.synonyms tr:target th { background: #fcf9e8; }
         .wp-list-table.synonyms .htax-synonym-reverse { text-decoration: none; }
         .wp-list-table.synonyms .htax-synonym-path { margin: 0 0 .4em; }
-    </style>
+    <?php
+    htax_print_inline_style( 'htax-synonyms', ob_get_clean() );
+    ?>
     <div class="wrap">
         <h1 class="wp-heading-inline"><?php esc_html_e( 'Synonyms', 'hypertaxonomy' ); ?></h1>
         <hr class="wp-header-end">

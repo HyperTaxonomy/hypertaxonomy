@@ -70,7 +70,7 @@ class HyperTaxonomy_TaxoPress_Integration {
      * @since 1.0.0
      */
     public static function maybe_show_merge_notice(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'htax_restructure_terms' ) ) {
             return;
         }
         if ( ! isset( $_GET['page'] ) || 'st_manage' !== $_GET['page'] ) {
@@ -105,14 +105,14 @@ class HyperTaxonomy_TaxoPress_Integration {
                 ?>
             </p>
         </div>
-        <script>
+        <?php ob_start(); ?>
         jQuery( document ).on( 'click', '.htax-taxopress-merge-notice .notice-dismiss', function() {
             jQuery.post( ajaxurl, {
                 action: 'htax_dismiss_taxopress_merge_notice',
                 nonce: jQuery( '.htax-taxopress-merge-notice' ).data( 'nonce' )
             } );
         } );
-        </script>
+        <?php htax_add_inline_script( 'taxopress-notice', ob_get_clean() ); ?>
         <?php
     }
 
@@ -125,7 +125,7 @@ class HyperTaxonomy_TaxoPress_Integration {
         if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), self::NONCE_ACTION ) ) {
             wp_send_json_error( __( 'Security check failed.', 'hypertaxonomy' ) );
         }
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'htax_restructure_terms' ) ) {
             wp_send_json_error( __( 'Permission denied.', 'hypertaxonomy' ) );
         }
 

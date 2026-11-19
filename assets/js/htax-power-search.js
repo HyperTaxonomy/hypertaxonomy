@@ -202,13 +202,6 @@
             });
         }
 
-        /**
-         * HTML for the server's search notices (e.g. near:me without a known location).
-         */
-        noticesHtml(notices) {
-            return (notices || []).map(n => '<p class="htax-search-notice" role="status">' + this.escapeHtml(n) + '</p>').join('');
-        }
-
         renderResults(data) {
             const showThumbnail = [true, 'true'].includes(this.$results.data('show-thumbnail'));
             const showExcerpt = [true, 'true'].includes(this.$results.data('show-excerpt'));
@@ -218,12 +211,12 @@
             const prependTpl = this.$results.data('prepend') || '';
             const appendTpl  = this.$results.data('append')  || '';
 
-            const notices = this.noticesHtml(data.notices);
+            const notices = htaxSearchResults.noticesHtml(data.notices);
 
             if (data.posts.length === 0) {
                 const message = data.message || this.$results.data('no-results-message') || HTAX_PowerSearch.i18n.no_results;
                 this.$resultsContainer.html(
-                    notices + '<div class="htax-no-results">' + message + '</div>'
+                    notices + '<div class="htax-no-results">' + this.escapeHtml(message) + '</div>'
                 );
                 this.renderPaginationNav(0, 0);
                 return;
@@ -232,15 +225,7 @@
             let html = notices + '<div class="htax-results-count">' + this.escapeHtml(data.results_label || String(data.found_posts)) + '</div>';
 
             if (format === 'ul' || format === 'ol') {
-                html += '<' + format + ' class="htax-result-list">';
-                data.posts.forEach(post => {
-                    html += '<li class="htax-result-item">';
-                    if (prependTpl) html += this.processPostPlaceholders(prependTpl, post);
-                    html += '<a href="' + post.permalink + '">' + this.escapeHtml(post.title) + '</a>';
-                    if (appendTpl)  html += this.processPostPlaceholders(appendTpl,  post);
-                    html += '</li>';
-                });
-                html += '</' + format + '>';
+                html += htaxSearchResults.renderList(data.posts, format, prependTpl, appendTpl);
             } else {
                 data.posts.forEach(post => {
                     html += this.renderPost(post, template, showThumbnail, showExcerpt, showMeta, prependTpl, appendTpl);
@@ -276,15 +261,7 @@
         }
 
         processPostPlaceholders(tpl, post) {
-            return tpl
-                .replace(/\{id\}/g,            post.id            || '')
-                .replace(/\{title\}/g,          this.escapeHtml(post.title   || ''))
-                .replace(/\{url\}/g,            post.permalink     || '')
-                .replace(/\{date\}/g,           this.escapeHtml(post.date    || ''))
-                .replace(/\{modified\}/g,       this.escapeHtml(post.modified || ''))
-                .replace(/\{author\}/g,         this.escapeHtml(post.author  || ''))
-                .replace(/\{excerpt\}/g,        this.escapeHtml(post.excerpt  || ''))
-                .replace(/\{comment_count\}/g,  post.comment_count != null ? post.comment_count : '');
+            return htaxSearchResults.fillPostTemplate(tpl, post);
         }
 
         renderPost(post, template, showThumbnail, showExcerpt, showMeta, prependTpl, appendTpl) {
@@ -294,8 +271,8 @@
 
             if (showThumbnail && post.thumbnail) {
                 html += '<div class="htax-result-thumbnail">';
-                html += '<a href="' + post.permalink + '">';
-                html += '<img src="' + post.thumbnail + '" alt="' + this.escapeHtml(post.title) + '">';
+                html += '<a href="' + this.escapeHtml(post.permalink) + '">';
+                html += '<img src="' + this.escapeHtml(post.thumbnail) + '" alt="' + this.escapeHtml(post.title) + '">';
                 html += '</a>';
                 html += '</div>';
             }
@@ -303,7 +280,7 @@
             html += '<div class="htax-result-content">';
 
             html += '<h3 class="htax-result-title">';
-            html += '<a href="' + post.permalink + '">' + this.escapeHtml(post.title) + '</a>';
+            html += '<a href="' + this.escapeHtml(post.permalink) + '">' + this.escapeHtml(post.title) + '</a>';
             html += '</h3>';
 
             if (showMeta) {
@@ -328,9 +305,7 @@
         }
 
         escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            return htaxSearchResults.escapeHtml(text);
         }
     }
 

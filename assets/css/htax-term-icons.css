@@ -105,7 +105,7 @@
 }
 
 .htax-icon-buttons .button {
-    margin-right: 5px;
+    margin-inline-end: 5px;
 }
 
 /* Widget Pill Styles with Icons */
@@ -145,7 +145,7 @@ a.htax-pill:focus {
 .htax-pill-icon {
     width: 16px;
     height: 16px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     vertical-align: middle;
 }
 
@@ -154,7 +154,7 @@ a.htax-pill:focus {
     display: inline-block;
     width: 16px;
     height: 16px;
-    margin-right: 5px;
+    margin-inline-end: 5px;
     vertical-align: middle;
 }
 
@@ -184,14 +184,14 @@ a.htax-pill:focus {
 .htax-term-link .htax-term-icon {
     width: 20px;
     height: 20px;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     object-fit: cover;
 }
 
 .htax-term-link .htax-term-placeholder {
     width: 20px;
     height: 20px;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -204,7 +204,7 @@ a.htax-pill:focus {
 .htax-archive-icon {
     display: inline-block;
     vertical-align: middle;
-    margin-right: 10px;
+    margin-inline-end: 10px;
 }
 
 .htax-archive-icon img {

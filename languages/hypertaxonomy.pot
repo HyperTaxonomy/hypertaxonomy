@@ -1,14 +1,12 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the PACKAGE package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+# Translation template for HyperTaxonomy.
+# This file is distributed under the same license as the HyperTaxonomy plugin (GPLv2 or later).
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
+"Project-Id-Version: hypertaxonomy 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 01:04-0500\n"
+"POT-Creation-Date: 2026-12-11 12:05-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,156 +16,161 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: includes/admin/admin-menu.php:34 includes/admin/admin-menu.php:35
-#: includes/admin/convert-terms.php:321 includes/admin/group-admin.php:72
+#: includes/admin/admin-menu.php:36 includes/admin/admin-menu.php:37
+#: includes/admin/convert-terms.php:390 includes/admin/group-admin.php:74
 msgid "Terms"
 msgstr ""
 
-#: includes/admin/admin-menu.php:47 includes/admin/admin-menu.php:48
-#: includes/admin/settings.php:471 includes/admin/settings.php:557
-#: includes/admin/tables.php:833 includes/admin/term-edit.php:897
-#: includes/admin/term-edit.php:904 includes/core/taxonomies.php:43
+#: includes/admin/admin-menu.php:49 includes/admin/admin-menu.php:50
+#: includes/admin/settings.php:213 includes/admin/settings.php:302
+#: includes/admin/tables.php:853 includes/admin/term-edit.php:880
+#: includes/admin/term-edit.php:887 includes/core/taxonomies.php:43
 msgid "Term Groups"
 msgstr ""
 
-#: includes/admin/admin-menu.php:81 includes/admin/admin-menu.php:82
-#: includes/admin/relationship-types-admin.php:381
+#: includes/admin/admin-menu.php:104 includes/admin/admin-menu.php:105
+#: includes/admin/relationship-types-admin.php:359
 msgid "Term Relationship Types"
 msgstr ""
 
 #: includes/admin/ajax.php:111 includes/admin/ajax.php:525
-#: includes/admin/ajax.php:545 includes/admin/ajax.php:576
-#: includes/admin/ajax.php:608 includes/admin/ajax.php:649
-#: includes/admin/ajax.php:670 includes/admin/ajax.php:713
-#: includes/admin/ajax.php:755 includes/admin/ajax.php:849
-#: includes/admin/bulk-actions.php:244 includes/admin/settings.php:3513
-#: includes/admin/settings.php:3531 includes/admin/term-icons.php:1023
-#: includes/classes/class-power-search.php:255
-#: includes/classes/class-search-index.php:1328
-#: includes/classes/class-search-widget.php:3667
+#: includes/admin/ajax.php:544 includes/admin/ajax.php:574
+#: includes/admin/ajax.php:605 includes/admin/ajax.php:645
+#: includes/admin/ajax.php:666 includes/admin/ajax.php:712
+#: includes/admin/ajax.php:805 includes/admin/bulk-actions.php:213
+#: includes/admin/settings.php:3283 includes/admin/settings.php:3301
+#: includes/admin/term-icons.php:850
+#: includes/classes/class-power-search.php:267
+#: includes/classes/class-search-index.php:1389
+#: includes/classes/class-search-widget.php:3777
 #: includes/integrations/class-taxopress-integration.php:126
 msgid "Security check failed."
 msgstr ""
 
-#: includes/admin/ajax.php:117 includes/admin/ajax.php:326
-#: includes/classes/class-power-search.php:260
-#: includes/classes/class-search-widget.php:3672
+#: includes/admin/ajax.php:117 includes/admin/ajax.php:327
+#: includes/classes/class-power-search.php:272
+#: includes/classes/class-search-widget.php:3782
+#: includes/shortcodes/class-post-list.php:1047
 msgid "Rate limit exceeded. Please wait a moment and try again."
 msgstr ""
 
-#: includes/admin/ajax.php:122 includes/admin/ajax.php:331
-#: includes/admin/term-edit.php:1996
+#: includes/admin/ajax.php:122 includes/admin/ajax.php:333
+#: includes/admin/term-edit.php:2056
 msgid "Insufficient permissions."
 msgstr ""
 
-#: includes/admin/ajax.php:346
+#: includes/admin/ajax.php:348
 msgid "Invalid or disabled taxonomy."
 msgstr ""
 
-#: includes/admin/ajax.php:529 includes/admin/ajax.php:549
-#: includes/admin/ajax.php:580 includes/admin/ajax.php:612
-#: includes/admin/ajax.php:653 includes/admin/ajax.php:675
-#: includes/admin/ajax.php:719 includes/admin/ajax.php:761
-#: includes/admin/ajax.php:853 includes/admin/settings.php:3509
-#: includes/admin/settings.php:3527
+#: includes/admin/ajax.php:529 includes/admin/ajax.php:548
+#: includes/admin/ajax.php:578 includes/admin/ajax.php:609
+#: includes/admin/ajax.php:649 includes/admin/ajax.php:671
+#: includes/admin/ajax.php:717 includes/admin/ajax.php:809
+#: includes/admin/settings.php:3279 includes/admin/settings.php:3297
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/admin/ajax.php:560
+#: includes/admin/ajax.php:559
 msgid "Invalid group mapping."
 msgstr ""
 
-#: includes/admin/ajax.php:619
+#: includes/admin/ajax.php:616
 msgid "Invalid integration mode."
 msgstr ""
 
-#: includes/admin/ajax.php:623
+#: includes/admin/ajax.php:620
 msgid "Invalid removal handling mode."
 msgstr ""
 
-#: includes/admin/ajax.php:688
+#: includes/admin/ajax.php:684
 msgid "No taxonomies selected."
 msgstr ""
 
-#: includes/admin/ajax.php:696
+#: includes/admin/ajax.php:692
 msgid "No valid taxonomies selected."
 msgstr ""
 
-#: includes/admin/ajax.php:730 includes/admin/ajax.php:774
+#: includes/admin/ajax.php:725
 msgid "No import data provided."
 msgstr ""
 
-#: includes/admin/ajax.php:809 includes/admin/relationship-types-admin.php:33
+#: includes/admin/ajax.php:785 includes/admin/relationship-types-admin.php:33
 msgid "Unauthorized."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:30 admin/js/htax-tables.js:1032
-#: admin/js/htax-term-edit.js:1218
+#: includes/admin/bulk-actions.php:33 admin/js/htax-tables.js:1019
+#: admin/js/htax-term-edit.js:1220
 msgid "Make Visible"
 msgstr ""
 
-#: includes/admin/bulk-actions.php:31
+#: includes/admin/bulk-actions.php:34
 msgid "Make Hidden"
 msgstr ""
 
-#: includes/admin/bulk-actions.php:35 includes/admin/term-icons.php:280
-#: includes/admin/term-icons.php:320 admin/js/htax-group-admin.js:55
+#: includes/admin/bulk-actions.php:38 includes/admin/term-icons.php:281
+#: includes/admin/term-icons.php:320
 msgid "Remove Icon"
 msgstr ""
 
-#: includes/admin/bulk-actions.php:39
+#: includes/admin/bulk-actions.php:42
 msgid "Assign to Term Groups..."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:196
+#. translators: %d: number of terms
+#: includes/admin/bulk-actions.php:160
 #, php-format
 msgid "%d term made visible."
 msgid_plural "%d terms made visible."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/bulk-actions.php:204
+#. translators: %d: number of terms
+#: includes/admin/bulk-actions.php:168
 #, php-format
 msgid "%d term hidden from public."
 msgid_plural "%d terms hidden from public."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/bulk-actions.php:212
+#. translators: %d: number of terms
+#: includes/admin/bulk-actions.php:179
 #, php-format
 msgid "Icon removed from %d term."
 msgid_plural "Icons removed from %d terms."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/bulk-actions.php:220
+#. translators: %d: number of terms
+#: includes/admin/bulk-actions.php:187
 #, php-format
 msgid "Group assignments updated for %d term."
 msgid_plural "Group assignments updated for %d terms."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/bulk-actions.php:256 includes/admin/term-edit.php:1990
+#: includes/admin/bulk-actions.php:225 includes/admin/term-edit.php:2050
 msgid "Invalid request."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:261
+#: includes/admin/bulk-actions.php:230
 msgid "Please select at least one group."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:268
+#: includes/admin/bulk-actions.php:237
 msgid "You do not have permission to edit terms."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:273
+#: includes/admin/bulk-actions.php:242
 msgid "You do not have permission to manage term relationships."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:279 includes/core/group-functions.php:185
+#: includes/admin/bulk-actions.php:248 includes/core/group-functions.php:186
 msgid "Group assignment is not enabled for this taxonomy."
 msgstr ""
 
-#: includes/admin/bulk-actions.php:301
+#. translators: %d: number of terms
+#: includes/admin/bulk-actions.php:270
 #, php-format
 msgid "%d term updated."
 msgid_plural "%d terms updated."
@@ -175,7 +178,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: includes/admin/convert-terms.php:34 includes/admin/convert-terms.php:35
-#: includes/admin/convert-terms.php:241
+#: includes/admin/convert-terms.php:294
 msgid "Convert Terms"
 msgstr ""
 
@@ -183,161 +186,166 @@ msgstr ""
 msgid "Loading terms…"
 msgstr ""
 
-#: includes/admin/convert-terms.php:72 includes/admin/convert-terms.php:396
+#: includes/admin/convert-terms.php:72 includes/admin/convert-terms.php:469
 msgid "No terms found in this taxonomy."
 msgstr ""
 
-#: includes/admin/convert-terms.php:73 includes/admin/convert-terms.php:172
+#: includes/admin/convert-terms.php:73 includes/admin/convert-terms.php:223
 msgid "Please select a source taxonomy."
 msgstr ""
 
-#: includes/admin/convert-terms.php:74 includes/admin/convert-terms.php:178
+#: includes/admin/convert-terms.php:74 includes/admin/convert-terms.php:229
 msgid "Please select at least one term to convert."
 msgstr ""
 
-#: includes/admin/convert-terms.php:75 includes/admin/convert-terms.php:174
+#: includes/admin/convert-terms.php:75 includes/admin/convert-terms.php:225
 msgid "Please select a target taxonomy."
 msgstr ""
 
-#: includes/admin/convert-terms.php:76 includes/admin/convert-terms.php:176
+#: includes/admin/convert-terms.php:76 includes/admin/convert-terms.php:227
 msgid "Source and target taxonomies must be different."
 msgstr ""
 
-#: includes/admin/convert-terms.php:77 includes/admin/convert-terms.php:400
+#: includes/admin/convert-terms.php:77 includes/admin/convert-terms.php:473
 msgid "Select all"
 msgstr ""
 
-#: includes/admin/convert-terms.php:78 includes/admin/convert-terms.php:402
+#: includes/admin/convert-terms.php:78 includes/admin/convert-terms.php:475
 msgid "Deselect all"
 msgstr ""
 
-#: includes/admin/convert-terms.php:98
-#: includes/admin/relationship-types-admin.php:244
-#: includes/admin/relationship-types-admin.php:301
-#: includes/admin/relationship-types-admin.php:327
-#: includes/admin/term-icons.php:937
+#: includes/admin/convert-terms.php:148
+#: includes/admin/relationship-types-admin.php:219
+#: includes/admin/relationship-types-admin.php:276
+#: includes/admin/relationship-types-admin.php:302
+#: includes/admin/term-icons.php:762
 #: includes/integrations/class-taxopress-integration.php:129
 msgid "Permission denied."
 msgstr ""
 
-#: includes/admin/convert-terms.php:104 includes/admin/settings.php:1188
-#: includes/admin/settings.php:2029 includes/admin/term-icons.php:1036
-#: includes/core/term-merge.php:64
+#: includes/admin/convert-terms.php:154 includes/admin/settings.php:947
+#: includes/admin/settings.php:1806 includes/admin/term-icons.php:863
+#: includes/core/term-merge.php:71
 msgid "Invalid taxonomy."
 msgstr ""
 
-#: includes/admin/convert-terms.php:128 includes/admin/convert-terms.php:461
+#. translators: %d: post count
+#: includes/admin/convert-terms.php:178 includes/admin/convert-terms.php:534
 #, php-format
 msgid "%d post"
 msgid_plural "%d posts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/convert-terms.php:151 includes/admin/merge-terms.php:60
-#: includes/admin/synonyms.php:829
+#: includes/admin/convert-terms.php:201 includes/admin/merge-terms.php:138
+#: includes/admin/synonyms.php:921
 msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
-#: includes/admin/convert-terms.php:243
+#: includes/admin/convert-terms.php:232 includes/admin/merge-terms.php:162
+msgid "You are not allowed to change these terms."
+msgstr ""
+
+#: includes/admin/convert-terms.php:296
 msgid ""
 "Move terms from one taxonomy to another. Post assignments are preserved — no "
 "posts are removed from the site."
 msgstr ""
 
-#: includes/admin/convert-terms.php:244
+#: includes/admin/convert-terms.php:297
 msgid ""
 "If a term with the same name already exists in the target taxonomy, it is "
 "skipped. Rename one of them, then convert again."
 msgstr ""
 
-#: includes/admin/convert-terms.php:245 includes/admin/merge-terms.php:125
+#: includes/admin/convert-terms.php:298 includes/admin/merge-terms.php:208
 msgid ""
 "Warning: this operation cannot be undone. Back up your database before "
 "proceeding."
 msgstr ""
 
-#: includes/admin/convert-terms.php:246
+#: includes/admin/convert-terms.php:299
 msgid ""
 "Note: HyperTaxonomy tracks conversions made through this page or plugins "
 "that use WordPress term creation and deletion hooks (such as the Categories "
 "to Tags Converter). Direct database manipulation bypasses this integration."
 msgstr ""
 
-#: includes/admin/convert-terms.php:259
+#: includes/admin/convert-terms.php:315
 msgid "Conversion complete with errors — some terms were skipped."
 msgstr ""
 
-#: includes/admin/convert-terms.php:260
+#: includes/admin/convert-terms.php:316
 msgid "Conversion complete."
 msgstr ""
 
-#: includes/admin/convert-terms.php:265
+#: includes/admin/convert-terms.php:333
 msgid "No terms were converted."
 msgstr ""
 
-#: includes/admin/convert-terms.php:272
+#: includes/admin/convert-terms.php:340
 msgid "Terms converted:"
 msgstr ""
 
-#: includes/admin/convert-terms.php:277 includes/admin/merge-terms.php:155
+#: includes/admin/convert-terms.php:345 includes/admin/merge-terms.php:249
 msgid "Redirect stubs created:"
 msgstr ""
 
-#: includes/admin/convert-terms.php:283
+#: includes/admin/convert-terms.php:351
 msgid "Reverse conversions (stubs removed):"
 msgstr ""
 
-#: includes/admin/convert-terms.php:289
+#: includes/admin/convert-terms.php:357
 msgid "Skipped (see errors above):"
 msgstr ""
 
-#: includes/admin/convert-terms.php:301
+#: includes/admin/convert-terms.php:370
 msgid "Step 1 — Select terms to convert"
 msgstr ""
 
-#: includes/admin/convert-terms.php:306
+#: includes/admin/convert-terms.php:375
 msgid "From taxonomy"
 msgstr ""
 
-#: includes/admin/convert-terms.php:310 includes/admin/convert-terms.php:343
-#: includes/admin/merge-terms.php:173
-#: includes/admin/relationship-types-admin.php:609
-#: blocks/shared/post-list-edit.js:120 blocks/shared/term-display-edit.js:127
+#: includes/admin/convert-terms.php:379 includes/admin/convert-terms.php:412
+#: includes/admin/merge-terms.php:268
+#: includes/admin/relationship-types-admin.php:600
+#: blocks/shared/post-list-edit.js:120 blocks/shared/term-display-edit.js:129
 msgid "— Select taxonomy —"
 msgstr ""
 
-#: includes/admin/convert-terms.php:327
+#: includes/admin/convert-terms.php:396
 msgid "Select a source taxonomy to load terms."
 msgstr ""
 
-#: includes/admin/convert-terms.php:334
+#: includes/admin/convert-terms.php:403
 msgid "Step 2 — Convert to"
 msgstr ""
 
-#: includes/admin/convert-terms.php:339
+#: includes/admin/convert-terms.php:408
 msgid "To taxonomy"
 msgstr ""
 
-#: includes/admin/convert-terms.php:355 includes/admin/merge-terms.php:219
+#: includes/admin/convert-terms.php:424 includes/admin/merge-terms.php:317
 msgid "Redirect stubs"
 msgstr ""
 
-#: includes/admin/convert-terms.php:360
+#: includes/admin/convert-terms.php:429 includes/admin/convert-terms.php:444
 msgid "Create 301 redirect stubs in the old taxonomy"
 msgstr ""
 
-#: includes/admin/convert-terms.php:362
+#: includes/admin/convert-terms.php:431
 msgid ""
 "Keeps old archive URLs working by leaving a redirect stub that points "
 "browsers and search engines to the new taxonomy archive. Stubs can be "
 "removed later from the term edit screen."
 msgstr ""
 
-#: includes/admin/convert-terms.php:369
+#: includes/admin/convert-terms.php:439 includes/admin/convert-terms.php:444
 msgid "Convert Selected Terms"
 msgstr ""
 
-#: includes/admin/convert-terms.php:458
+#: includes/admin/convert-terms.php:531
 msgid "1 post"
 msgstr ""
 
@@ -389,84 +397,85 @@ msgid ""
 "handles this)"
 msgstr ""
 
-#: includes/admin/export-ui.php:66 includes/admin/export-ui.php:131
+#: includes/admin/export-ui.php:66 includes/admin/export-ui.php:76
 msgid "Download Export File"
 msgstr ""
 
-#: includes/admin/export-ui.php:83
+#: includes/admin/export-ui.php:72
 msgid "Please select at least one taxonomy"
 msgstr ""
 
-#: includes/admin/export-ui.php:89
+#: includes/admin/export-ui.php:73
 msgid "Generating..."
 msgstr ""
 
-#: includes/admin/export-ui.php:90
+#: includes/admin/export-ui.php:74
 msgid "Generating export file..."
 msgstr ""
 
-#: includes/admin/export-ui.php:132
+#: includes/admin/export-ui.php:77
 msgid "Export file downloaded"
 msgstr ""
 
-#: includes/admin/group-admin.php:73 blocks/shared/term-display-edit.js:146
+#: includes/admin/group-admin.php:75 blocks/shared/term-display-edit.js:148
 msgid "Taxonomies"
 msgstr ""
 
-#: includes/admin/group-admin.php:140
+#: includes/admin/group-admin.php:146
 msgid "Synced from Tag Groups"
 msgstr ""
 
-#: includes/admin/group-admin.php:169
+#: includes/admin/group-admin.php:177
 msgid "Managed by Tag Groups — edit membership there instead."
 msgstr ""
 
-#: includes/admin/group-admin.php:175
+#: includes/admin/group-admin.php:183
 msgid ""
 "Managed by Tag Groups — edit this taxonomy's membership there instead. "
 "Changes made here would be reverted on the next migration."
 msgstr ""
 
-#: includes/admin/group-admin.php:187 includes/admin/group-admin.php:989
-#: includes/admin/term-edit.php:597
-#: includes/classes/class-search-widget.php:3734
-#: includes/shortcodes/class-sort-order.php:131 admin/js/htax-term-edit.js:367
-#: admin/js/htax-term-edit.js:664 admin/js/htax-term-edit.js:717
+#: includes/admin/group-admin.php:195 includes/admin/group-admin.php:838
+#: includes/admin/term-edit.php:591
+#: includes/classes/class-search-widget.php:3847
+#: includes/shortcodes/class-sort-order.php:139 admin/js/htax-term-edit.js:368
+#: admin/js/htax-term-edit.js:669 admin/js/htax-term-edit.js:722
 #: blocks/shared/components.js:245
 msgid "Remove"
 msgstr ""
 
-#: includes/admin/group-admin.php:188 includes/admin/group-admin.php:991
-#: includes/admin/term-edit.php:1303 includes/admin/term-edit.php:1815
-#: includes/classes/class-search-widget.php:3735 admin/js/htax-term-edit.js:368
-#: admin/js/htax-term-edit.js:665 admin/js/htax-term-edit.js:718
+#: includes/admin/group-admin.php:196 includes/admin/group-admin.php:840
+#: includes/admin/term-edit.php:1354 includes/admin/term-edit.php:1857
+#: includes/classes/class-search-widget.php:3848 admin/js/htax-term-edit.js:369
+#: admin/js/htax-term-edit.js:670 admin/js/htax-term-edit.js:723
 msgid "Remove term:"
 msgstr ""
 
-#: includes/admin/group-admin.php:201 includes/admin/group-admin.php:203
+#. translators: %s: taxonomy name, lowercase
+#: includes/admin/group-admin.php:209 includes/admin/group-admin.php:211
 #, php-format
 msgid "Add %s..."
 msgstr ""
 
-#: includes/admin/group-admin.php:239
+#: includes/admin/group-admin.php:249
 msgid "Tag Groups"
 msgstr ""
 
-#: includes/admin/group-admin.php:247
+#: includes/admin/group-admin.php:257
 msgid ""
 "This group was created via migration from Tag Groups. Per current settings, "
 "its name and member terms are kept in continuous sync with that plugin and "
 "aren't editable here."
 msgstr ""
 
-#: includes/admin/group-admin.php:249
+#: includes/admin/group-admin.php:259
 msgid ""
 "This group was created via migration from Tag Groups. Per current settings, "
 "its name and member terms are synced with that plugin during each migration "
 "run and aren't editable here."
 msgstr ""
 
-#: includes/admin/group-admin.php:255
+#: includes/admin/group-admin.php:265
 msgid ""
 "Deleting this group is not blocked, but note: the next migration from Tag "
 "Groups recreates it with its Tag Groups members, and any HyperTaxonomy-only "
@@ -474,305 +483,348 @@ msgid ""
 "relationship types) are lost."
 msgstr ""
 
-#: includes/admin/group-admin.php:341
+#: includes/admin/group-admin.php:303
 msgid "Group Members"
 msgstr ""
 
-#: includes/admin/group-admin.php:345
+#: includes/admin/group-admin.php:304
 msgid ""
 "Terms directly assigned to this group. To add a term, type its name below "
 "and select it from the suggestions."
 msgstr ""
 
-#: includes/admin/group-admin.php:352
+#: includes/admin/group-admin.php:305
 msgid ""
 "No taxonomies have group assignment enabled. Enable group assignment in "
 "Settings → HyperTaxonomy."
 msgstr ""
 
-#: includes/admin/group-admin.php:428
-msgid "Included By"
+#: includes/admin/group-admin.php:306 includes/core/group-functions.php:237
+#: includes/core/group-functions.php:255
+msgid "Database error saving group assignments; changes rolled back."
 msgstr ""
 
-#: includes/admin/group-admin.php:432
-msgid ""
-"Terms whose archives include posts from all same-taxonomy group members. "
-"Adding a term here adds this group to that term's included groups."
-msgstr ""
-
-#: includes/admin/group-admin.php:510
+#: includes/admin/group-admin.php:315
 msgid "Container For"
 msgstr ""
 
-#: includes/admin/group-admin.php:514
+#: includes/admin/group-admin.php:316
 msgid ""
 "Terms whose posts appear in the archives of all same-taxonomy group members. "
 "Adding a term here sets this group as its container group."
 msgstr ""
 
-#: includes/admin/group-admin.php:781 includes/core/group-functions.php:236
-#: includes/core/group-functions.php:258
-msgid "Database error saving group assignments; changes rolled back."
-msgstr ""
-
-#: includes/admin/group-admin.php:832 includes/admin/group-admin.php:892
-#: includes/core/relationship-types.php:759
-#: includes/core/term-relationships.php:1764
+#: includes/admin/group-admin.php:318 includes/admin/group-admin.php:330
+#: includes/core/relationship-types.php:752
+#: includes/core/term-relationships.php:1884
 msgid "Database error saving relationship."
 msgstr ""
 
-#: includes/admin/group-admin.php:947 includes/admin/term-edit.php:1062
+#: includes/admin/group-admin.php:327
+msgid "Included By"
+msgstr ""
+
+#: includes/admin/group-admin.php:328
+msgid ""
+"Terms whose archives include posts from all same-taxonomy group members. "
+"Adding a term here adds this group to that term's included groups."
+msgstr ""
+
+#: includes/admin/group-admin.php:793 includes/admin/term-edit.php:1072
 msgid "Add…"
 msgstr ""
 
-#: includes/admin/group-admin.php:1051
+#: includes/admin/group-admin.php:901
 msgid "Custom Relationships"
 msgstr ""
 
-#: includes/admin/group-admin.php:1072 includes/admin/group-admin.php:1074
-#: includes/admin/term-edit.php:1739 includes/admin/term-edit.php:1741
-#: includes/admin/term-edit.php:1771 includes/admin/term-edit.php:1773
-#: includes/admin/term-edit.php:1825 includes/admin/term-edit.php:1847
-#: includes/admin/term-edit.php:1849 includes/admin/term-edit.php:1918
+#. translators: %s: relationship type label, lowercase
+#. translators: %s: relationship type inverse label, lowercase
+#. translators: %s: taxonomy name, lowercase
+#: includes/admin/group-admin.php:926 includes/admin/group-admin.php:928
+#: includes/admin/term-edit.php:1767 includes/admin/term-edit.php:1769
+#: includes/admin/term-edit.php:1803 includes/admin/term-edit.php:1805
+#: includes/admin/term-edit.php:1867 includes/admin/term-edit.php:1890
+#: includes/admin/term-edit.php:1892 includes/admin/term-edit.php:1971
 #, php-format
 msgid "Add %s…"
 msgstr ""
 
-#: includes/admin/group-admin.php:1085
+#: includes/admin/group-admin.php:939
 msgid "Terms this group has this relationship with (this group is the source)."
 msgstr ""
 
-#: includes/admin/group-admin.php:1099
+#: includes/admin/group-admin.php:955
 msgid ""
 "Terms that have this relationship with this group (this group is the target)."
 msgstr ""
 
-#: includes/admin/group-admin.php:1170
+#: includes/admin/group-admin.php:1036
 msgid "is not currently a member of any group."
 msgstr ""
 
-#: includes/admin/group-admin.php:1218
+#: includes/admin/group-admin.php:1084
 msgid "does not appear to be associated with this group."
 msgstr ""
 
-#: includes/admin/group-admin.php:1261
+#: includes/admin/group-admin.php:1127
 msgid "member via subgroup:"
 msgid_plural "member via subgroups:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/group-admin.php:1263
+#: includes/admin/group-admin.php:1129
 msgid "member via parent group:"
 msgid_plural "member via parent groups:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/group-admin.php:1266
+#: includes/admin/group-admin.php:1132
 msgid "associated via parent group:"
 msgid_plural "associated via parent groups:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/group-admin.php:1271
+#: includes/admin/group-admin.php:1137
 msgid "appears here because:"
 msgstr ""
 
-#: includes/admin/group-admin.php:1396
+#: includes/admin/group-admin.php:1256
 msgid "Overview"
 msgstr ""
 
-#: includes/admin/group-admin.php:1397
+#: includes/admin/group-admin.php:1257
 msgid ""
 "Term Groups allow you to organize terms from different taxonomies (tags, "
 "categories, custom taxonomies) into hierarchical groups."
 msgstr ""
 
-#: includes/admin/group-admin.php:1398
+#: includes/admin/group-admin.php:1258
 msgid ""
 "Groups are hierarchical, meaning you can create parent and child groups. In "
 "addition to directly assigned terms, groups automatically include terms from "
 "all their child groups as well."
 msgstr ""
 
-#: includes/admin/group-admin.php:1405
+#: includes/admin/group-admin.php:1265
 msgid "Usage"
 msgstr ""
 
-#: includes/admin/group-admin.php:1406
+#: includes/admin/group-admin.php:1266
 msgid ""
 "To assign terms to groups, edit the term (tag, category, etc.) and select "
 "the groups in the \"Term Groups\" section."
 msgstr ""
 
-#: includes/admin/group-admin.php:1407
+#: includes/admin/group-admin.php:1267
 msgid ""
 "Group archive pages (e.g., /group/colors/) will display posts from all terms "
 "assigned to that group across all enabled taxonomies."
 msgstr ""
 
-#: includes/admin/group-admin.php:1414 includes/core/functions.php:94
+#: includes/admin/group-admin.php:1274 includes/core/functions.php:55
 msgid "Settings"
 msgstr ""
 
-#: includes/admin/group-admin.php:1415
+#: includes/admin/group-admin.php:1275
 msgid ""
 "You can enable or disable group assignment for each taxonomy in Settings → "
 "HyperTaxonomy → Term Groups."
 msgstr ""
 
-#: includes/admin/group-admin.php:1416
+#: includes/admin/group-admin.php:1276
 msgid ""
 "Only taxonomies with group assignment enabled will show the group selection "
 "interface on their term edit screens."
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:25
+#: includes/admin/import-hypertaxonomy.php:44
 msgid "Missing version field"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:29
+#: includes/admin/import-hypertaxonomy.php:48
 msgid "Missing or invalid terms array"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:33
+#: includes/admin/import-hypertaxonomy.php:52
 msgid "Missing or invalid relationships array"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:38
+#: includes/admin/import-hypertaxonomy.php:57
 msgid "Invalid version format."
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:47
+#. translators: %1$s: export file version, %2$s: highest supported version
+#: includes/admin/import-hypertaxonomy.php:66
 #, php-format
 msgid ""
 "Export file version %1$s is not compatible with this importer (supports up "
 "to %2$s)"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:133
-#: includes/admin/import-hypertaxonomy.php:134
-#: includes/admin/import-hypertaxonomy.php:658
+#: includes/admin/import-hypertaxonomy.php:154
+#: includes/admin/import-hypertaxonomy.php:155
+#: includes/admin/import-hypertaxonomy.php:704
 msgid "Unknown"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:200
+#. translators: %1$s: taxonomy slug, %2$s: term slug
+#: includes/admin/import-hypertaxonomy.php:224
 #, php-format
 msgid "Taxonomy \"%1$s\" does not exist, skipping term \"%2$s\""
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:238
+#. translators: %1$s: term slug, %2$s: taxonomy slug, %3$s: error message
+#: includes/admin/import-hypertaxonomy.php:262
 #, php-format
 msgid "Error updating term \"%1$s\" in %2$s: %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:276
+#. translators: %1$s: term slug, %2$s: taxonomy slug, %3$s: error message
+#: includes/admin/import-hypertaxonomy.php:300
 #, php-format
 msgid "Error creating term \"%1$s\" in %2$s: %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:344
+#. translators: 1: image filename, 2: term name, 3: taxonomy
+#: includes/admin/import-hypertaxonomy.php:330
+#, php-format
+msgid ""
+"No image named \"%1$s\" in the media library, so \"%2$s\" in %3$s was "
+"imported without its icon."
+msgstr ""
+
+#. translators: 1: image filename, 2: term name, 3: taxonomy, 4: reason
+#: includes/admin/import-hypertaxonomy.php:342
+#, php-format
+msgid "The image \"%1$s\" was not set as the icon of \"%2$s\" in %3$s: %4$s"
+msgstr ""
+
+#. translators: 1: parent term slug, 2: taxonomy
+#: includes/admin/import-hypertaxonomy.php:397
 #, php-format
 msgid "Parent term \"%1$s\" not found in %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:354
+#. translators: 1: parent term slug, 2: taxonomy, 3: error message
+#: includes/admin/import-hypertaxonomy.php:407
 #, php-format
 msgid "Could not set parent \"%1$s\" in %2$s: %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:376
+#. translators: %1$s: relationship type slug, %2$s: error message
+#: includes/admin/import-hypertaxonomy.php:429
 #, php-format
 msgid "Could not recreate relationship type \"%1$s\": %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:404
+#. translators: %1$s: taxonomy slug, %2$s: source term slug, %3$s: target term slug
+#: includes/admin/import-hypertaxonomy.php:457
 #, php-format
 msgid ""
 "Source taxonomy \"%1$s\" does not exist, skipping relationship: %2$s → %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:416
+#. translators: %1$s: taxonomy slug, %2$s: source term slug, %3$s: target term slug
+#: includes/admin/import-hypertaxonomy.php:469
 #, php-format
 msgid ""
 "Target taxonomy \"%1$s\" does not exist, skipping relationship: %2$s → %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:436
+#. translators: 1: source term slug, 2: target term slug
+#: includes/admin/import-hypertaxonomy.php:489
 #, php-format
 msgid "Source term not found, skipping relationship: %1$s → %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:453
+#. translators: 1: source term slug, 2: target term slug
+#: includes/admin/import-hypertaxonomy.php:506
 #, php-format
 msgid "Target term not found, skipping relationship: %1$s → %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:476
+#. translators: 1: source term slug, 2: target term slug
+#: includes/admin/import-hypertaxonomy.php:529
 #, php-format
 msgid "Could not create redirect: %1$s → %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:526
+#. translators: %1$s: source term slug, %2$s: target term slug, %3$s: error message
+#: includes/admin/import-hypertaxonomy.php:568
 #, php-format
 msgid "Error creating relationship from %1$s to %2$s: %3$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:550
+#. translators: 1: term slug, 2: error message
+#: includes/admin/import-hypertaxonomy.php:592
 #, php-format
 msgid "Could not set groups for %1$s: %2$s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:644
+#: includes/admin/import-hypertaxonomy.php:690
 msgid "Import Progress"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:650
-#: includes/admin/import-hypertaxonomy.php:673
-#: includes/admin/tag-groups-migrate-ui.php:183
+#: includes/admin/import-hypertaxonomy.php:696
+#: includes/admin/import-hypertaxonomy.php:719
+#: includes/admin/tag-groups-migrate-ui.php:171
 msgid "Error:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:657
+#. translators: %s: address of the site the file was exported from
+#: includes/admin/import-hypertaxonomy.php:703
 #, php-format
 msgid "Importing from: %s"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:663
+#. translators: %1$d: number of terms, %2$d: number of relationships
+#: includes/admin/import-hypertaxonomy.php:709
 #, php-format
 msgid "Found %1$d terms and %2$d relationships to process..."
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:683
-#: includes/admin/import-hypertaxonomy.php:707
+#: includes/admin/import-hypertaxonomy.php:729
+#: includes/admin/import-hypertaxonomy.php:757
 msgid "Warnings:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:693
+#: includes/admin/import-hypertaxonomy.php:739
 msgid "Import Complete!"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:696
+#: includes/admin/import-hypertaxonomy.php:742
 msgid "Terms Created:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:697
+#: includes/admin/import-hypertaxonomy.php:743
 msgid "Terms Updated:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:698
+#: includes/admin/import-hypertaxonomy.php:744
 msgid "Terms Skipped:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:699
+#: includes/admin/import-hypertaxonomy.php:745
 msgid "Relationships Created:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:700
+#: includes/admin/import-hypertaxonomy.php:746
 msgid "Relationships Skipped:"
 msgstr ""
 
-#: includes/admin/import-hypertaxonomy.php:703
+#: includes/admin/import-hypertaxonomy.php:749
 msgid "Posts Assigned:"
+msgstr ""
+
+#: includes/admin/import-hypertaxonomy.php:753
+msgid "Icons Set:"
+msgstr ""
+
+#. translators: 1: group name, 2: error message
+#: includes/admin/import-tag-groups-handler.php:458
+#, php-format
+msgid "Group \"%1$s\": %2$s"
 msgstr ""
 
 #: includes/admin/import-ui.php:16
@@ -803,117 +855,116 @@ msgstr ""
 msgid "Import term-to-post assignments (if included in export file)"
 msgstr ""
 
-#: includes/admin/import-ui.php:57 includes/admin/import-ui.php:124
-#: includes/admin/import-ui.php:128 includes/admin/import-ui.php:135
+#: includes/admin/import-ui.php:57 includes/admin/import-ui.php:78
 msgid "Preview Import"
 msgstr ""
 
-#: includes/admin/import-ui.php:60 includes/admin/import-ui.php:183
-#: includes/admin/import-ui.php:189 includes/admin/import-ui.php:196
+#: includes/admin/import-ui.php:60 includes/admin/import-ui.php:86
 msgid "Start Import"
 msgstr ""
 
-#: includes/admin/import-ui.php:75
+#: includes/admin/import-ui.php:67
 msgid "Please select a file to import"
 msgstr ""
 
-#: includes/admin/import-ui.php:79
-#: includes/classes/class-search-widget.php:2270
-#: includes/classes/class-search-widget.php:3718
+#: includes/admin/import-ui.php:68
+#: includes/classes/class-search-widget.php:2311
+#: includes/classes/class-search-widget.php:3831
 msgid "Loading..."
 msgstr ""
 
-#: includes/admin/import-ui.php:80
+#: includes/admin/import-ui.php:69
 msgid "Reading import file..."
 msgstr ""
 
-#: includes/admin/import-ui.php:100
+#: includes/admin/import-ui.php:71
 msgid "Import Preview"
 msgstr ""
 
-#: includes/admin/import-ui.php:102
+#: includes/admin/import-ui.php:72
 msgid "Exported from:"
 msgstr ""
 
-#: includes/admin/import-ui.php:103
+#: includes/admin/import-ui.php:73
 msgid "Exported at:"
 msgstr ""
 
-#: includes/admin/import-ui.php:104
+#: includes/admin/import-ui.php:74
 msgid "Total Terms:"
 msgstr ""
 
-#: includes/admin/import-ui.php:105
+#: includes/admin/import-ui.php:75
 msgid "Total Relationships:"
 msgstr ""
 
-#: includes/admin/import-ui.php:109
+#: includes/admin/import-ui.php:76
 msgid "Terms by Taxonomy:"
 msgstr ""
 
-#: includes/admin/import-ui.php:120
+#: includes/admin/import-ui.php:77
 msgid "Invalid import file"
 msgstr ""
 
-#: includes/admin/import-ui.php:127 includes/admin/import-ui.php:188
+#: includes/admin/import-ui.php:79
 msgid "Error communicating with server"
 msgstr ""
 
-#: includes/admin/import-ui.php:134 includes/admin/import-ui.php:195
+#: includes/admin/import-ui.php:80
 msgid "Invalid JSON file"
 msgstr ""
 
-#: includes/admin/import-ui.php:153
+#: includes/admin/import-ui.php:81
 msgid ""
 "Are you sure you want to import this data? This will create/update terms and "
 "relationships."
 msgstr ""
 
-#: includes/admin/import-ui.php:157
+#: includes/admin/import-ui.php:82
 msgid "Importing..."
 msgstr ""
 
-#: includes/admin/import-ui.php:159
+#: includes/admin/import-ui.php:83
 msgid "Import in progress..."
 msgstr ""
 
-#: includes/admin/import-ui.php:180
+#: includes/admin/import-ui.php:84
 msgid "Import Another File"
 msgstr ""
 
-#: includes/admin/import-ui.php:182
+#: includes/admin/import-ui.php:85
 msgid "Import failed"
 msgstr ""
 
-#: includes/admin/merge-terms.php:23 includes/admin/merge-terms.php:24
-#: includes/admin/merge-terms.php:122 includes/admin/merge-terms.php:233
+#: includes/admin/merge-terms.php:25 includes/admin/merge-terms.php:26
+#: includes/admin/merge-terms.php:205 includes/admin/merge-terms.php:332
+#: includes/admin/merge-terms.php:337
 msgid "Merge Terms"
 msgstr ""
 
-#: includes/admin/merge-terms.php:50 includes/admin/term-edit.php:57
-#: admin/js/htax-tables.js:1113 admin/js/htax-tables.js:1118
+#: includes/admin/merge-terms.php:54 includes/admin/term-edit.php:60
+#: admin/js/htax-tables.js:1100 admin/js/htax-tables.js:1105
 msgid "An error occurred. Please try again."
 msgstr ""
 
-#: includes/admin/merge-terms.php:77
+#: includes/admin/merge-terms.php:156
 msgid "Please select a taxonomy."
 msgstr ""
 
-#: includes/admin/merge-terms.php:79
+#: includes/admin/merge-terms.php:158
 msgid "Please specify at least one source term."
 msgstr ""
 
-#: includes/admin/merge-terms.php:81
+#: includes/admin/merge-terms.php:160
 msgid "Please specify a target term."
 msgstr ""
 
-#: includes/admin/merge-terms.php:124
+#: includes/admin/merge-terms.php:207
 msgid ""
 "Permanently move all posts from one or more source terms to a target term, "
 "transfer group memberships and relationships, then delete the source terms."
 msgstr ""
 
-#: includes/admin/merge-terms.php:130
+#: includes/admin/merge-terms.php:213
 msgid ""
 "TaxoPress is active and has its own term-merge tool. If you came from there: "
 "it does not transfer HyperTaxonomy relationship data (group memberships, "
@@ -921,98 +972,112 @@ msgid ""
 "have HyperTaxonomy relationships."
 msgstr ""
 
-#: includes/admin/merge-terms.php:141
+#: includes/admin/merge-terms.php:224
 msgid "Merge complete."
 msgstr ""
 
-#: includes/admin/merge-terms.php:146
+#: includes/admin/merge-terms.php:240
 msgid "Posts reassigned:"
 msgstr ""
 
-#: includes/admin/merge-terms.php:150
+#: includes/admin/merge-terms.php:244
 msgid "Source terms deleted:"
 msgstr ""
 
-#: includes/admin/merge-terms.php:169
-#: includes/admin/relationship-types-admin.php:606
-#: includes/admin/synonyms.php:469 blocks/shared/post-list-edit.js:170
-#: blocks/shared/term-display-edit.js:159
+#: includes/admin/merge-terms.php:264
+#: includes/admin/relationship-types-admin.php:597
+#: includes/admin/synonyms.php:495 blocks/shared/post-list-edit.js:170
+#: blocks/shared/term-display-edit.js:161
 msgid "Taxonomy"
 msgstr ""
 
-#: includes/admin/merge-terms.php:185
+#: includes/admin/merge-terms.php:280
 msgid "Source terms"
 msgstr ""
 
-#: includes/admin/merge-terms.php:192 includes/admin/merge-terms.php:209
+#: includes/admin/merge-terms.php:287 includes/admin/merge-terms.php:307
 msgid "Type a term name…"
 msgstr ""
 
-#: includes/admin/merge-terms.php:198
+#: includes/admin/merge-terms.php:296
 msgid ""
 "Add one or more terms to merge (type and select). Their posts and "
 "relationships will be moved to the target term."
 msgstr ""
 
-#: includes/admin/merge-terms.php:203
+#: includes/admin/merge-terms.php:301
 msgid "Target term"
 msgstr ""
 
-#: includes/admin/merge-terms.php:215
+#: includes/admin/merge-terms.php:313
 msgid "The term that source posts and relationships will be merged into."
 msgstr ""
 
-#: includes/admin/merge-terms.php:224
+#: includes/admin/merge-terms.php:322 includes/admin/merge-terms.php:337
 msgid "Create 301 redirect stubs for deleted terms"
 msgstr ""
 
-#: includes/admin/merge-terms.php:226
+#: includes/admin/merge-terms.php:324
 msgid ""
 "Keeps old archive URLs working by creating redirect stubs pointing to the "
 "target term's archive."
 msgstr ""
 
-#: includes/admin/post-edit.php:140
-msgid "Inclusion Badges"
+#: includes/admin/operation-check.php:52
+msgid "Before you continue"
 msgstr ""
 
-#: includes/admin/post-edit.php:141
-msgid "Show count of effective included terms for a given term (⇉N)"
+#: includes/admin/operation-check.php:53
+msgid ""
+"Other plugins keep data connected to these terms. Review how it may be "
+"affected."
 msgstr ""
 
-#: includes/admin/post-edit.php:144
-msgid "Container Badges"
-msgstr ""
-
-#: includes/admin/post-edit.php:145
-msgid "Show count of effective container terms for a given term (⇇N)"
+#: includes/admin/operation-check.php:62
+msgid "Back"
 msgstr ""
 
 #: includes/admin/post-edit.php:148
-msgid "Redirect Indicators"
+msgid "Inclusion Badges"
 msgstr ""
 
 #: includes/admin/post-edit.php:149
-msgid "Italicize redirecting terms and mark them with a ↪ symbol"
+msgid "Show count of effective included terms for a given term (⇉N)"
 msgstr ""
 
-#: includes/admin/post-edit.php:152 includes/admin/settings.php:973
-msgid "Hidden Terms"
+#: includes/admin/post-edit.php:152
+msgid "Container Badges"
 msgstr ""
 
 #: includes/admin/post-edit.php:153
-msgid "Fade terms that are configured as hidden"
+msgid "Show count of effective container terms for a given term (⇇N)"
 msgstr ""
 
 #: includes/admin/post-edit.php:156
-msgid "Sticky Pushpins"
+msgid "Redirect Indicators"
 msgstr ""
 
 #: includes/admin/post-edit.php:157
+msgid "Italicize redirecting terms and mark them with a ↪ symbol"
+msgstr ""
+
+#: includes/admin/post-edit.php:160 includes/admin/settings.php:727
+msgid "Hidden Terms"
+msgstr ""
+
+#: includes/admin/post-edit.php:161
+msgid "Fade terms that are configured as hidden"
+msgstr ""
+
+#: includes/admin/post-edit.php:164
+msgid "Sticky Pushpins"
+msgstr ""
+
+#: includes/admin/post-edit.php:165
 msgid "Pin or unpin the post to a term’s archive without leaving the editor"
 msgstr ""
 
-#: includes/admin/post-edit.php:160
+#: includes/admin/post-edit.php:168
 msgid ""
 "HyperTaxonomy: relationship indicators (Inclusion Badges, Container Badges, "
 "Redirect Indicators, Hidden Terms, Sticky Pushpins) are available in the ··· "
@@ -1020,49 +1085,51 @@ msgid ""
 "immediately."
 msgstr ""
 
-#: includes/admin/post-edit.php:161
+#: includes/admin/post-edit.php:169
 msgid "Got it"
 msgstr ""
 
-#: includes/admin/post-edit.php:242 includes/core/relationship-types.php:1067
+#: includes/admin/post-edit.php:250 includes/core/relationship-types.php:1109
 msgid "Includes"
 msgstr ""
 
-#: includes/admin/post-edit.php:243
+#: includes/admin/post-edit.php:251
 msgid "Included by"
 msgstr ""
 
-#: includes/admin/post-edit.php:244
+#: includes/admin/post-edit.php:252
 msgid "Redirects to:"
 msgstr ""
 
-#: includes/admin/post-edit.php:245 includes/admin/term-edit.php:1297
+#: includes/admin/post-edit.php:253 includes/admin/term-edit.php:1348
 msgid "Redirects elsewhere"
 msgstr ""
 
-#: includes/admin/post-edit.php:247
+#. translators: %d: number of further term names not listed
+#: includes/admin/post-edit.php:255
 #, php-format
 msgid "and %d more…"
 msgstr ""
 
-#: includes/admin/post-edit.php:248
+#: includes/admin/post-edit.php:256
 msgid "Pin this post to this term's archive"
 msgstr ""
 
-#: includes/admin/post-edit.php:249
+#: includes/admin/post-edit.php:257
 msgid "Unpin from this term's archive"
 msgstr ""
 
-#: includes/admin/post-edit.php:250
+#: includes/admin/post-edit.php:258
 msgid "Unpin and uncheck this term"
 msgstr ""
 
-#: includes/admin/post-edit.php:669
+#. translators: %s: comma-separated tag names.
+#: includes/admin/post-edit.php:683
 #, php-format
 msgid "Not added because creating new tags is disabled: %s"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:84
+#: includes/admin/relationship-types-admin.php:59
 #, php-format
 msgid ""
 "%d existing relationship row uses this type but does not match the new "
@@ -1073,191 +1140,191 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/relationship-types-admin.php:117
-#: includes/admin/relationship-types-admin.php:185
-#: includes/admin/relationship-types-admin.php:219
+#: includes/admin/relationship-types-admin.php:92
+#: includes/admin/relationship-types-admin.php:160
+#: includes/admin/relationship-types-admin.php:194
 msgid "You do not have permission to manage relationship types."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:135
-#: includes/admin/relationship-types-admin.php:259
+#: includes/admin/relationship-types-admin.php:110
+#: includes/admin/relationship-types-admin.php:234
 msgid "Slug, label, and inverse label are required."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:168
+#: includes/admin/relationship-types-admin.php:143
 msgid "Relationship type saved."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:198
+#: includes/admin/relationship-types-admin.php:173
 msgid "Relationship type deleted."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:200
-#: includes/admin/relationship-types-admin.php:307
+#: includes/admin/relationship-types-admin.php:175
+#: includes/admin/relationship-types-admin.php:282
 msgid "Could not delete that relationship type."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:225
+#: includes/admin/relationship-types-admin.php:200
 msgid ""
 "Relationship type is now locally owned. You can edit it from the local types "
 "list."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:227
+#: includes/admin/relationship-types-admin.php:202
 msgid "Could not make that relationship type local."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:333
+#: includes/admin/relationship-types-admin.php:308
 msgid "No source site specified."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:336
+#: includes/admin/relationship-types-admin.php:313
 msgid "No sync handler active — TermConnect may not be installed."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:359
+#: includes/admin/relationship-types-admin.php:337
 msgid "You do not have permission to access this page."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:385
+#: includes/admin/relationship-types-admin.php:363
 msgid "Built-in Relationship Types"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:386
+#: includes/admin/relationship-types-admin.php:364
 msgid ""
 "These types are provided by HyperTaxonomy and cannot be modified or deleted."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:391
-#: includes/admin/relationship-types-admin.php:420
-#: includes/admin/relationship-types-admin.php:474
+#: includes/admin/relationship-types-admin.php:369
+#: includes/admin/relationship-types-admin.php:398
+#: includes/admin/relationship-types-admin.php:460
 #: blocks/ht-term-list/src/index.js:27
 msgid "Slug"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:392
-#: includes/admin/relationship-types-admin.php:421
-#: includes/admin/relationship-types-admin.php:475
-#: includes/admin/relationship-types-admin.php:582
+#: includes/admin/relationship-types-admin.php:370
+#: includes/admin/relationship-types-admin.php:399
+#: includes/admin/relationship-types-admin.php:461
+#: includes/admin/relationship-types-admin.php:573
 msgid "Label"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:393
-#: includes/admin/relationship-types-admin.php:422
-#: includes/admin/relationship-types-admin.php:476
-#: includes/admin/relationship-types-admin.php:598
+#: includes/admin/relationship-types-admin.php:371
+#: includes/admin/relationship-types-admin.php:400
+#: includes/admin/relationship-types-admin.php:462
+#: includes/admin/relationship-types-admin.php:589
 msgid "Inverse label"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:394
+#: includes/admin/relationship-types-admin.php:372
 msgid "User-mappable"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:395
-#: includes/admin/relationship-types-admin.php:423
-#: includes/admin/relationship-types-admin.php:479
+#: includes/admin/relationship-types-admin.php:373
+#: includes/admin/relationship-types-admin.php:401
+#: includes/admin/relationship-types-admin.php:465
 msgid "Namespace"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:404
-#: includes/admin/relationship-types-admin.php:512
+#: includes/admin/relationship-types-admin.php:382
+#: includes/admin/relationship-types-admin.php:503
 msgid "Yes"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:404
-#: blocks/ht-term-groups/src/index.js:26 blocks/ht-term-list/src/index.js:78
+#: includes/admin/relationship-types-admin.php:382
+#: blocks/ht-term-groups/src/index.js:25 blocks/ht-term-list/src/index.js:78
 msgid "No"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:414
+#: includes/admin/relationship-types-admin.php:392
 msgid "Remote Relationship Types"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:415
+#: includes/admin/relationship-types-admin.php:393
 msgid ""
 "These types were synced from peer sites via TermConnect. They are read-only "
 "while delegated. Making a type local detaches it from its source — it will "
 "no longer be updated automatically."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:424
-#: includes/admin/relationship-types-admin.php:480
-#: includes/admin/synonyms.php:471
+#: includes/admin/relationship-types-admin.php:402
+#: includes/admin/relationship-types-admin.php:466
+#: includes/admin/synonyms.php:497
 msgid "Actions"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:447
-#: includes/admin/relationship-types-admin.php:936
-#: includes/admin/relationship-types-admin.php:940
-#: includes/admin/settings.php:2691
+#: includes/admin/relationship-types-admin.php:426
+#: includes/admin/relationship-types-admin.php:681
+#: includes/admin/settings.php:2437
 msgid "Sync"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:451
+#: includes/admin/relationship-types-admin.php:437
 msgid ""
 "Make this type local? This cannot be undone. The type definition will become "
 "editable and its namespace will change to this site. It will no longer be "
 "updated from the source."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:452
+#: includes/admin/relationship-types-admin.php:438
 msgid "Make local"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:457
-#: includes/admin/relationship-types-admin.php:522
+#: includes/admin/relationship-types-admin.php:443
+#: includes/admin/relationship-types-admin.php:513
 msgid "Delete"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:468
+#: includes/admin/relationship-types-admin.php:454
 msgid "Local Relationship Types"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:477
+#: includes/admin/relationship-types-admin.php:463
 msgid "Kind"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:478
-#: includes/admin/relationship-types-admin.php:649
+#: includes/admin/relationship-types-admin.php:464
+#: includes/admin/relationship-types-admin.php:640
 msgid "Private"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:490
+#. translators: %s: comma-separated list of taxonomy slugs
+#: includes/admin/relationship-types-admin.php:477
 #, php-format
 msgid "Inactive — taxonomy not registered: %s"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:511
+#: includes/admin/relationship-types-admin.php:502
 msgid "Inclusion-based"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:511
+#: includes/admin/relationship-types-admin.php:502
 msgid "Custom"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:517
+#: includes/admin/relationship-types-admin.php:508
 msgid "Edit"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:530
+#: includes/admin/relationship-types-admin.php:521
 msgid "No local relationship types yet."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:546
+#: includes/admin/relationship-types-admin.php:537
 msgid "Add New Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:549
-#: includes/admin/relationship-types-admin.php:752
+#: includes/admin/relationship-types-admin.php:540
+#: includes/admin/relationship-types-admin.php:671
 msgid "New Inclusion-based Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:553
-#: includes/admin/relationship-types-admin.php:753
+#: includes/admin/relationship-types-admin.php:544
+#: includes/admin/relationship-types-admin.php:672
 msgid "New Custom Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:557
+#: includes/admin/relationship-types-admin.php:548
 msgid ""
 "Inclusion-based types participate in archive expansion — source and target "
 "must be from the same taxonomy, and groups on either side are expanded to "
@@ -1265,270 +1332,265 @@ msgid ""
 "behavior is implemented externally."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:567
-#: includes/admin/relationship-types-admin.php:573
+#: includes/admin/relationship-types-admin.php:558
+#: includes/admin/relationship-types-admin.php:564
 msgid "Slug:"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:576
+#: includes/admin/relationship-types-admin.php:567
 msgid "e.g. wrote"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:577
+#: includes/admin/relationship-types-admin.php:568
 msgid "Lowercase letters, digits, hyphens. Cannot be changed after save."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:585
+#: includes/admin/relationship-types-admin.php:576
 msgid "Forward label, e.g. \"Wrote\"."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:589
+#: includes/admin/relationship-types-admin.php:580
 msgid "Symmetric"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:593
+#: includes/admin/relationship-types-admin.php:584
 msgid "Symmetric relationship — source and target are interchangeable"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:601
+#: includes/admin/relationship-types-admin.php:592
 msgid "e.g. Written by"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:614
+#: includes/admin/relationship-types-admin.php:605
 msgid "Both source and target must be terms (or groups) from this taxonomy."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:618
+#: includes/admin/relationship-types-admin.php:609
 msgid "Source taxonomies"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:621
-#: includes/admin/relationship-types-admin.php:628
+#: includes/admin/relationship-types-admin.php:612
+#: includes/admin/relationship-types-admin.php:619
 msgid "Leave all unchecked to allow any."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:625
+#: includes/admin/relationship-types-admin.php:616
 msgid "Target taxonomies"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:633
+#: includes/admin/relationship-types-admin.php:624
 msgid "Description"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:636
+#: includes/admin/relationship-types-admin.php:627
 msgid "Optional explanation of what this relationship type represents."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:640
+#: includes/admin/relationship-types-admin.php:631
 msgid "Show in UI"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:644
+#: includes/admin/relationship-types-admin.php:635
 msgid "Show in term edit screen relationship selector"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:653
+#: includes/admin/relationship-types-admin.php:644
 msgid ""
 "Exclude from peer sharing — this type and its relationships will not appear "
 "in REST responses to peer sites"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:663
-#: includes/admin/relationship-types-admin.php:741
+#: includes/admin/relationship-types-admin.php:654
+#: includes/admin/relationship-types-admin.php:670
 msgid "Update Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:667
-#: includes/admin/term-icons.php:1410 admin/js/htax-tables.js:793
+#: includes/admin/relationship-types-admin.php:658
+#: includes/admin/term-icons.php:1220 admin/js/htax-tables.js:789
 msgid "Cancel"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:695
+#: includes/admin/relationship-types-admin.php:668
 msgid "Edit Inclusion-based Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:696
+#: includes/admin/relationship-types-admin.php:669
 msgid "Edit Custom Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:785
+#: includes/admin/relationship-types-admin.php:673
 msgid "Add Relationship Type"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:800
+#: includes/admin/relationship-types-admin.php:674
 msgid "Could not open editor."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:830
+#: includes/admin/relationship-types-admin.php:675
 msgid "Slug is required."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:835
+#: includes/admin/relationship-types-admin.php:676
 msgid "Label and inverse label are required."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:881
+#: includes/admin/relationship-types-admin.php:677
 msgid "Save failed."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:887
-#: includes/admin/relationship-types-admin.php:939
-#: includes/admin/relationship-types-admin.php:965
+#: includes/admin/relationship-types-admin.php:678
 msgid "Request failed."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:926
+#: includes/admin/relationship-types-admin.php:679
 msgid "Syncing…"
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:935
+#: includes/admin/relationship-types-admin.php:680
 msgid "Sync failed."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:949
+#: includes/admin/relationship-types-admin.php:682
 msgid ""
 "Delete this relationship type? All existing relationship rows using this "
 "type will also be deleted."
 msgstr ""
 
-#: includes/admin/relationship-types-admin.php:961
+#: includes/admin/relationship-types-admin.php:683
 msgid "Delete failed."
 msgstr ""
 
-#: includes/admin/settings.php:85 includes/admin/settings.php:3109
-#: includes/core/frontend.php:939
-#, php-format
-msgid " (including: %s)"
-msgstr ""
-
-#: includes/admin/settings.php:340
+#. translators: 1: taxonomy slug, 2: count of icons regenerated
+#: includes/admin/settings.php:76
 #, php-format
 msgid "Icon sizes regenerated for %1$s (%2$d icons updated)."
 msgstr ""
 
-#: includes/admin/settings.php:356
+#: includes/admin/settings.php:94
 msgid "HyperTaxonomy Settings"
 msgstr ""
 
-#: includes/admin/settings.php:357
+#: includes/admin/settings.php:95
 msgid "HyperTaxonomy"
 msgstr ""
 
-#: includes/admin/settings.php:375 includes/admin/settings.php:779
-#: includes/admin/settings.php:799 includes/admin/settings.php:1099
-#: includes/admin/settings.php:1555
+#: includes/admin/settings.php:115 includes/admin/settings.php:528
+#: includes/admin/settings.php:551 includes/admin/settings.php:855
+#: includes/admin/settings.php:1310
 msgid "Features"
 msgstr ""
 
-#: includes/admin/settings.php:376
+#: includes/admin/settings.php:116
 #: blocks/ht-sort-order-options/src/index.js:140
-#: blocks/ht-term-cloud/src/index.js:16 blocks/ht-term-groups/src/index.js:21
+#: blocks/ht-term-cloud/src/index.js:16 blocks/ht-term-groups/src/index.js:20
 #: blocks/ht-term-index/src/index.js:17 blocks/ht-term-list/src/index.js:19
 #: blocks/shared/post-list-edit.js:370
 msgid "Display"
 msgstr ""
 
-#: includes/admin/settings.php:377
+#: includes/admin/settings.php:117
 msgid "Icons"
 msgstr ""
 
-#: includes/admin/settings.php:378
-#: includes/classes/class-search-widget.php:2167
+#: includes/admin/settings.php:118
+#: includes/classes/class-search-widget.php:2202
 msgid "Search"
 msgstr ""
 
-#: includes/admin/settings.php:379
+#: includes/admin/settings.php:119
 msgid "Cache"
 msgstr ""
 
-#: includes/admin/settings.php:380
+#: includes/admin/settings.php:120
 msgid "Export / Import"
 msgstr ""
 
-#: includes/admin/settings.php:381
+#: includes/admin/settings.php:121
 msgid "Advanced"
 msgstr ""
 
-#: includes/admin/settings.php:468 includes/admin/settings.php:1113
-#: includes/admin/settings.php:1568
+#: includes/admin/settings.php:210 includes/admin/settings.php:869
+#: includes/admin/settings.php:1323
 msgid "General"
 msgstr ""
 
-#: includes/admin/settings.php:477 includes/admin/settings.php:581
+#: includes/admin/settings.php:219 includes/admin/settings.php:326
 msgid "Tags"
 msgstr ""
 
-#: includes/admin/settings.php:485 includes/admin/settings.php:595
+#: includes/admin/settings.php:227 includes/admin/settings.php:340
 msgid "Categories"
 msgstr ""
 
-#: includes/admin/settings.php:547
+#: includes/admin/settings.php:292
 msgid "Enable HyperTaxonomy Features"
 msgstr ""
 
-#: includes/admin/settings.php:548
+#: includes/admin/settings.php:293
 msgid ""
 "Select which taxonomies should have HyperTaxonomy features enabled. "
 "Configure specific features for each taxonomy in their individual tabs."
 msgstr ""
 
-#: includes/admin/settings.php:566
+#: includes/admin/settings.php:311
 msgid "Required for HyperTaxonomy features to work in other taxonomies"
 msgstr ""
 
-#: includes/admin/settings.php:569 includes/admin/settings.php:772
+#: includes/admin/settings.php:314 includes/admin/settings.php:521
 msgid "Used by: terms (from other taxonomies)"
 msgstr ""
 
-#: includes/admin/settings.php:582
+#: includes/admin/settings.php:327
 msgid "Enable HyperTaxonomy features for tags"
 msgstr ""
 
-#: includes/admin/settings.php:585 includes/admin/settings.php:599
+#. translators: %s: comma-separated post types
+#: includes/admin/settings.php:330 includes/admin/settings.php:344
 #, php-format
 msgid "Used by: %s"
 msgstr ""
 
-#: includes/admin/settings.php:596
+#: includes/admin/settings.php:341
 msgid "Enable HyperTaxonomy features for categories"
 msgstr ""
 
-#: includes/admin/settings.php:614 includes/admin/settings.php:747
+#: includes/admin/settings.php:359 includes/admin/settings.php:496
 msgid "Used by:"
 msgstr ""
 
-#: includes/admin/settings.php:617 includes/admin/settings.php:762
-#: includes/admin/settings.php:763
+#: includes/admin/settings.php:362 includes/admin/settings.php:511
+#: includes/admin/settings.php:512
 msgid "Hierarchical"
 msgstr ""
 
-#: includes/admin/settings.php:624
+#. translators: %s: taxonomy name, lowercase
+#: includes/admin/settings.php:369
 #, php-format
 msgid "Enable HyperTaxonomy features for %s"
 msgstr ""
 
-#: includes/admin/settings.php:739
+#: includes/admin/settings.php:488
 msgid "Taxonomy:"
 msgstr ""
 
-#: includes/admin/settings.php:743
+#: includes/admin/settings.php:492
 msgid "URL slug:"
 msgstr ""
 
-#: includes/admin/settings.php:752
+#: includes/admin/settings.php:501
 msgid "Terms (from other taxonomies)"
 msgstr ""
 
-#: includes/admin/settings.php:754 blocks/ht-term-list/src/index.js:57
-#: blocks/ht-term-list/src/index.js:89
+#: includes/admin/settings.php:503 blocks/ht-term-list/src/index.js:57
+#: blocks/ht-term-list/src/index.js:89 blocks/shared/components.js:396
 msgid "None"
 msgstr ""
 
-#: includes/admin/settings.php:770
+#: includes/admin/settings.php:519
 msgid "Term Groups Features"
 msgstr ""
 
-#: includes/admin/settings.php:774
+#: includes/admin/settings.php:523
 msgid ""
 "Term Groups is a hierarchical taxonomy provided by this plugin for "
 "organizing terms from other taxonomies. It is also used for group inclusion "
@@ -1540,32 +1602,32 @@ msgid ""
 "targets for other redirects, and may have custom icons."
 msgstr ""
 
-#: includes/admin/settings.php:783
+#: includes/admin/settings.php:532
 msgid "Enable Term Group icons"
 msgstr ""
 
-#: includes/admin/settings.php:783
+#: includes/admin/settings.php:532
 msgid ""
 "Allow setting custom icons for term groups (used in group archives and in "
 "displaying Term Groups if supported by your theme)."
 msgstr ""
 
-#: includes/admin/settings.php:784
+#: includes/admin/settings.php:533
 msgid "Allow Term Group redirects"
 msgstr ""
 
-#: includes/admin/settings.php:784
+#: includes/admin/settings.php:533
 msgid ""
 "Term Group archive pages can redirect to other term groups' archives - this "
 "allows to consolidate content, reorganize group hierarchies or rename groups "
 "without invalidating the original URLs."
 msgstr ""
 
-#: includes/admin/settings.php:785
+#: includes/admin/settings.php:537
 msgid "Enable Term Group visibility options"
 msgstr ""
 
-#: includes/admin/settings.php:785
+#: includes/admin/settings.php:537
 msgid ""
 "Allow hiding individual groups and their subgroups from public view. Hidden "
 "group archives return 404 to unauthorized users and are excluded from REST "
@@ -1573,37 +1635,40 @@ msgid ""
 "archives that include the group — group expansion behavior is unchanged."
 msgstr ""
 
-#: includes/admin/settings.php:786
+#: includes/admin/settings.php:538
 msgid "Archive customization"
 msgstr ""
 
-#: includes/admin/settings.php:786
+#: includes/admin/settings.php:538
 msgid ""
 "Per-group archive description display, sticky posts, posts per page, and "
 "sort order."
 msgstr ""
 
-#: includes/admin/settings.php:794
+#: includes/admin/settings.php:546
 msgid "Taxonomy Features"
 msgstr ""
 
-#: includes/admin/settings.php:808
+#: includes/admin/settings.php:560
 msgid "Enable Term Groups assignment"
 msgstr ""
 
-#: includes/admin/settings.php:810
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:562
 #, php-format
 msgid ""
 "Assign %s to hierarchical term groups for organizational purposes and for "
 "aggregating content into group archives."
 msgstr ""
 
-#: includes/admin/settings.php:816
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:568
 #, php-format
 msgid "Enable relationships for %s"
 msgstr ""
 
-#: includes/admin/settings.php:818
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:570
 #, php-format
 msgid ""
 "Enable inclusion/container relationships, group-based relationships, and "
@@ -1611,12 +1676,14 @@ msgid ""
 "other terms and to participate in custom relationships."
 msgstr ""
 
-#: includes/admin/settings.php:823
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:575
 #, php-format
 msgid "Allow redirects for %s"
 msgstr ""
 
-#: includes/admin/settings.php:825
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:577
 #, php-format
 msgid ""
 "Archive pages for %s can redirect to other terms' archives - this allows "
@@ -1624,247 +1691,258 @@ msgid ""
 "terms without invalidating the original URLs."
 msgstr ""
 
-#: includes/admin/settings.php:831
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:583
 #, php-format
 msgid "Enable icons for %s"
 msgstr ""
 
-#: includes/admin/settings.php:833
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:585
 #, php-format
 msgid ""
 "Allow setting custom icons for %s (used in search widgets, their archives "
 "and post meta, if supported by your theme)."
 msgstr ""
 
-#: includes/admin/settings.php:838
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:590
 #, php-format
 msgid "Enable Term visibility options for %s"
 msgstr ""
 
-#: includes/admin/settings.php:840
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:592
 #, php-format
 msgid ""
 "Allow hiding specific %s from post meta or show them only to users who can "
 "edit posts."
 msgstr ""
 
-#: includes/admin/settings.php:845
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:597
 #, php-format
 msgid "Enable archive customization for %s"
 msgstr ""
 
-#: includes/admin/settings.php:847
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:599
 #, php-format
 msgid ""
 "Archive description display, sticky posts, posts per page, and sort order — "
 "configurable per term for %s."
 msgstr ""
 
-#: includes/admin/settings.php:852
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:604
 #, php-format
 msgid "Use %s for search enhancement"
 msgstr ""
 
-#: includes/admin/settings.php:854
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:606
 #, php-format
 msgid ""
 "Consider %s for relevance-scored search based on configurable weights for "
 "various scenarios."
 msgstr ""
 
-#: includes/admin/settings.php:860
+#. translators: %s: taxonomy name, plural, lowercase
+#: includes/admin/settings.php:612
 #, php-format
 msgid "Share list of locations for %s"
 msgstr ""
 
-#: includes/admin/settings.php:861
+#: includes/admin/settings.php:613
 msgid ""
 "Include location data from As the Crow Flies in REST responses for this "
 "taxonomy — used by TermConnect peer site matching and proximity-enhanced "
 "search."
 msgstr ""
 
-#: includes/admin/settings.php:885
+#: includes/admin/settings.php:639
 msgid "Archive Titles"
 msgstr ""
 
-#: includes/admin/settings.php:893
+#: includes/admin/settings.php:647
 msgid "Show contributing terms in archive titles"
 msgstr ""
 
-#: includes/admin/settings.php:898
+#: includes/admin/settings.php:652
 msgid "Template:"
 msgstr ""
 
-#: includes/admin/settings.php:905
+#. translators: %s: shown as is; it is the placeholder to type in the template
+#: includes/admin/settings.php:659
 #, php-format
 msgid ""
 "Use %s where the comma-separated list of contributing terms should appear."
 msgstr ""
 
-#: includes/admin/settings.php:912
+#: includes/admin/settings.php:666
 msgid "Archive Description"
 msgstr ""
 
-#: includes/admin/settings.php:920
+#: includes/admin/settings.php:674
 msgid "Show term description on archive pages"
 msgstr ""
 
-#: includes/admin/settings.php:923
+#: includes/admin/settings.php:677
 msgid ""
 "When disabled, no term descriptions are output regardless of per-term "
 "preferences; saved per-term data is preserved."
 msgstr ""
 
-#: includes/admin/settings.php:929
+#: includes/admin/settings.php:683
 msgid "Sticky Posts"
 msgstr ""
 
-#: includes/admin/settings.php:938
+#: includes/admin/settings.php:692
 msgid "Show sticky posts on term archive pages"
 msgstr ""
 
-#: includes/admin/settings.php:941
+#: includes/admin/settings.php:695
 msgid ""
 "Global on/off gate for sticky post pinning. When disabled, no posts are "
 "pinned regardless of per-term or per-post sticky settings; saved data is "
 "preserved."
 msgstr ""
 
-#: includes/admin/settings.php:950
+#: includes/admin/settings.php:704
 msgid "Disable default sticky post styles"
 msgstr ""
 
-#: includes/admin/settings.php:953
+#: includes/admin/settings.php:707
 msgid "Check this if your theme provides its own sticky post styling."
 msgstr ""
 
-#: includes/admin/settings.php:957
+#: includes/admin/settings.php:711
 msgid "Maximum sticky posts per archive (first page only)"
 msgstr ""
 
-#: includes/admin/settings.php:966
+#: includes/admin/settings.php:720
 msgid ""
 "Maximum number of sticky posts to display on the first page of term "
 "archives. Automatically adjusted down if posts-per-page is lower."
 msgstr ""
 
-#: includes/admin/settings.php:976
+#: includes/admin/settings.php:730
 msgid "Hidden terms visibility:"
 msgstr ""
 
-#: includes/admin/settings.php:983
+#: includes/admin/settings.php:737
 msgid "Hidden from all users"
 msgstr ""
 
-#: includes/admin/settings.php:991
+#: includes/admin/settings.php:745
 msgid "Visible only to users who can edit posts"
 msgstr ""
 
-#: includes/admin/settings.php:999
+#: includes/admin/settings.php:753
 msgid "Visible to all users"
 msgstr ""
 
-#: includes/admin/settings.php:1006
+#: includes/admin/settings.php:760
 msgid "Max Term Hierarchy Depth"
 msgstr ""
 
-#: includes/admin/settings.php:1013
+#: includes/admin/settings.php:767
 msgid ""
-"Default maximum nesting depth for the [ht_term_list] shortcode, the Term "
+"Default maximum nesting depth for the [htax_term_list] shortcode, the Term "
 "List block, and the search widget's hierarchical taxonomy checklists. Each "
 "can override this with its own max_depth attribute/setting. -1 = unlimited; "
 "0 = top level only; 1-99 = limit to that many levels."
 msgstr ""
 
-#: includes/admin/settings.php:1019
+#: includes/admin/settings.php:773
 msgid "Frontend Styles"
 msgstr ""
 
-#: includes/admin/settings.php:1026
+#: includes/admin/settings.php:780
 msgid "Disable default frontend styles"
 msgstr ""
 
-#: includes/admin/settings.php:1029
+#: includes/admin/settings.php:783
 msgid ""
 "Check this to provide your own CSS for shortcodes and blocks. Stylesheet is "
 "at assets/css/htax-shortcodes.css."
 msgstr ""
 
-#: includes/admin/settings.php:1092
+#: includes/admin/settings.php:848
 msgid "No taxonomies with icons feature enabled."
 msgstr ""
 
-#: includes/admin/settings.php:1098
+#. translators: %s: link to Features tab
+#: includes/admin/settings.php:854
 #, php-format
 msgid ""
 "To configure icon settings, first enable the \"Icons\" feature for a "
 "taxonomy in the %s."
 msgstr ""
 
-#: includes/admin/settings.php:1132
+#: includes/admin/settings.php:891
 msgid "Theme Integration"
 msgstr ""
 
-#: includes/admin/settings.php:1133
+#: includes/admin/settings.php:892
 msgid ""
 "To display term icons in your theme, you need to add code to your theme "
 "files. Below are code examples you can copy and paste into your theme."
 msgstr ""
 
-#: includes/admin/settings.php:1135
+#: includes/admin/settings.php:894
 msgid "Display Terms as Styled Pills"
 msgstr ""
 
-#: includes/admin/settings.php:1136
+#: includes/admin/settings.php:895
 msgid ""
 "Add this code to your single.php, archive.php, or wherever you want to "
 "display terms as styled pills with icons:"
 msgstr ""
 
-#: includes/admin/settings.php:1159
+#: includes/admin/settings.php:917
 msgid "Display Icons in Term Archives"
 msgstr ""
 
-#: includes/admin/settings.php:1160
+#: includes/admin/settings.php:918
 msgid ""
 "Add this code to your taxonomy.php or archive.php to display the icon for "
 "the current term:"
 msgstr ""
 
-#: includes/admin/settings.php:1170
+#: includes/admin/settings.php:928
 msgid "Available Functions"
 msgstr ""
 
-#: includes/admin/settings.php:1172
+#: includes/admin/settings.php:930
 msgid "Output all post terms as styled pills with icons"
 msgstr ""
 
-#: includes/admin/settings.php:1173
+#: includes/admin/settings.php:931
 msgid "Get HTML for a single term as a styled pill"
 msgstr ""
 
-#: includes/admin/settings.php:1174
+#: includes/admin/settings.php:932
 msgid "Output the icon for the current term archive page"
 msgstr ""
 
-#: includes/admin/settings.php:1175
+#: includes/admin/settings.php:933
 msgid "Get the icon HTML for the current term archive page"
 msgstr ""
 
-#: includes/admin/settings.php:1176
+#: includes/admin/settings.php:934
 msgid "Get the icon HTML for any specific term"
 msgstr ""
 
-#: includes/admin/settings.php:1177
+#: includes/admin/settings.php:935
 msgid "Transform an existing term link into a styled pill"
 msgstr ""
 
-#: includes/admin/settings.php:1180
+#: includes/admin/settings.php:938
 msgid "Styling Pills"
 msgstr ""
 
-#: includes/admin/settings.php:1181
+#: includes/admin/settings.php:939
 msgid ""
 "Pills automatically inherit border-radius from your icon settings. The "
 "border-radius applies to both the icon and the pill container, creating a "
@@ -1872,225 +1950,238 @@ msgid ""
 "their shape."
 msgstr ""
 
-#: includes/admin/settings.php:1224
+#: includes/admin/settings.php:963
 msgid "Icon Uploads"
 msgstr ""
 
-#: includes/admin/settings.php:1231
+#: includes/admin/settings.php:970
 msgid "Enable icon uploads"
 msgstr ""
 
-#: includes/admin/settings.php:1236
+#. translators: %s: taxonomy name, plural and lowercase
+#: includes/admin/settings.php:976
 #, php-format
-msgid "Allow uploading custom icons for %s."
+msgid ""
+"Let users upload, replace and remove icons on the edit screens of %s. When "
+"this is off, icons already set still show."
 msgstr ""
 
-#: includes/admin/settings.php:1244
+#: includes/admin/settings.php:985
 msgid "Icon Dimensions"
 msgstr ""
 
-#: includes/admin/settings.php:1248
+#: includes/admin/settings.php:989
 msgid "Width (px):"
 msgstr ""
 
-#: includes/admin/settings.php:1258 includes/admin/settings.php:1274
+#: includes/admin/settings.php:999 includes/admin/settings.php:1015
 msgid "Min: 16px, Max: 512px"
 msgstr ""
 
-#: includes/admin/settings.php:1264
+#: includes/admin/settings.php:1005
 msgid "Height (px):"
 msgstr ""
 
-#: includes/admin/settings.php:1280
+#: includes/admin/settings.php:1021
 msgid "Medium size (%):"
 msgstr ""
 
-#: includes/admin/settings.php:1289
+#: includes/admin/settings.php:1030
 msgid "% of full size — for lists"
 msgstr ""
 
-#: includes/admin/settings.php:1294
+#: includes/admin/settings.php:1035
 msgid "Small size (%):"
 msgstr ""
 
-#: includes/admin/settings.php:1303
+#: includes/admin/settings.php:1044
 msgid "% of full size — for pills and inline display"
 msgstr ""
 
-#: includes/admin/settings.php:1308 includes/admin/settings.php:2932
+#: includes/admin/settings.php:1049 includes/admin/settings.php:2696
 msgid "Warning:"
 msgstr ""
 
-#: includes/admin/settings.php:1311
+#: includes/admin/settings.php:1052
 msgid ""
 "Changing icon dimensions will clear all previously assigned icons for this "
-"taxonomy. Image files will be preserved in the media library, but you will "
-"need to re-assign them to terms. Changing medium or small percentages will "
-"regenerate those sizes from the existing uploaded icons."
+"taxonomy, except SVG icons, which scale to any size. Image files will be "
+"preserved in the media library, but you will need to re-assign them to "
+"terms. Changing medium or small percentages will regenerate those sizes from "
+"the existing uploaded icons."
 msgstr ""
 
-#: includes/admin/settings.php:1316
+#: includes/admin/settings.php:1057
 msgid ""
 "Upload icons at exactly the full size dimensions shown above (larger images "
 "would be cropped). Medium and small sizes are generated automatically at the "
 "configured percentages."
 msgstr ""
 
-#: includes/admin/settings.php:1322
+#: includes/admin/settings.php:1063
 msgid "Corner Style"
 msgstr ""
 
-#: includes/admin/settings.php:1326
+#: includes/admin/settings.php:1067
 msgid "Icon corner style"
 msgstr ""
 
-#: includes/admin/settings.php:1331
+#: includes/admin/settings.php:1072
 msgid "Square (sharp corners)"
 msgstr ""
 
-#: includes/admin/settings.php:1332
-msgid "Rounded (4px radius)"
+#: includes/admin/settings.php:1073
+msgid "Rounded (7% radius)"
 msgstr ""
 
-#: includes/admin/settings.php:1333
-msgid "Extra Rounded (8px radius)"
+#: includes/admin/settings.php:1074
+msgid "Extra Rounded (15% radius)"
 msgstr ""
 
-#: includes/admin/settings.php:1334
+#: includes/admin/settings.php:1075
 msgid "Circular (50% radius)"
 msgstr ""
 
-#: includes/admin/settings.php:1335
+#: includes/admin/settings.php:1076
 msgid "Custom (specify each corner)"
 msgstr ""
 
-#: includes/admin/settings.php:1353
+#: includes/admin/settings.php:1095
 msgid "Top Left:"
 msgstr ""
 
-#: includes/admin/settings.php:1354
+#: includes/admin/settings.php:1099
 msgid "Top Right:"
 msgstr ""
 
-#: includes/admin/settings.php:1355
+#: includes/admin/settings.php:1103
 msgid "Bottom Left:"
 msgstr ""
 
-#: includes/admin/settings.php:1356
+#: includes/admin/settings.php:1107
 msgid "Bottom Right:"
 msgstr ""
 
-#: includes/admin/settings.php:1384
+#: includes/admin/settings.php:1137
 msgid "0% = sharp corner, 100% = fully rounded (quarter circle)"
 msgstr ""
 
-#: includes/admin/settings.php:1401
+#: includes/admin/settings.php:1154
 msgid "Preview:"
 msgstr ""
 
-#: includes/admin/settings.php:1406 admin/js/htax-settings.js:406
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/settings.php:1159 admin/js/htax-settings.js:406
 #, javascript-format, php-format
 msgid "Small (%1$d×%2$d)"
 msgstr ""
 
-#: includes/admin/settings.php:1410 admin/js/htax-settings.js:414
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/settings.php:1163 admin/js/htax-settings.js:414
 #, javascript-format, php-format
 msgid "Medium (%1$d×%2$d)"
 msgstr ""
 
-#: includes/admin/settings.php:1414 admin/js/htax-settings.js:422
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/settings.php:1167 admin/js/htax-settings.js:422
 #, javascript-format, php-format
 msgid "Full (%1$d×%2$d)"
 msgstr ""
 
-#: includes/admin/settings.php:1423
+#: includes/admin/settings.php:1176
 msgid "Icon Display"
 msgstr ""
 
-#: includes/admin/settings.php:1427
+#: includes/admin/settings.php:1180
 msgid "When to display icons"
 msgstr ""
 
-#: includes/admin/settings.php:1435
+#: includes/admin/settings.php:1188
 msgid "Always show placeholders"
 msgstr ""
 
-#: includes/admin/settings.php:1443
+#: includes/admin/settings.php:1196 blocks/shared/components.js:409
 msgid "Only when icon exists"
 msgstr ""
 
-#: includes/admin/settings.php:1451
+#: includes/admin/settings.php:1204
 msgid "Never show icons"
 msgstr ""
 
-#: includes/admin/settings.php:1456
-msgid "Widget shortcodes can override these settings using:"
+#: includes/admin/settings.php:1209
+msgid ""
+"Term lists, the search widget and other term displays follow this unless "
+"they set their own, for example:"
 msgstr ""
 
-#: includes/admin/settings.php:1461
+#: includes/admin/settings.php:1214
 msgid "Color Preview:"
 msgstr ""
 
-#: includes/admin/settings.php:1474
+#. translators: %d: number of additional placeholder colors
+#: includes/admin/settings.php:1227
 #, php-format
 msgid "+ %d more color"
 msgid_plural "+ %d more colors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/settings.php:1486
+#: includes/admin/settings.php:1239
 msgid "Delete All Icons"
 msgstr ""
 
-#: includes/admin/settings.php:1493
+#: includes/admin/settings.php:1246
 msgid "Delete All Icons for This Taxonomy"
 msgstr ""
 
-#: includes/admin/settings.php:1496
+#: includes/admin/settings.php:1249
 msgid ""
-"Permanently delete all uploaded icons for this taxonomy. This action cannot "
-"be undone."
+"Unassign all icons for this taxonomy and permanently delete their images "
+"from the media library. Images that another term or your content uses "
+"(featured images, images in posts, the site icon or logo) are kept. This "
+"action cannot be undone."
 msgstr ""
 
-#: includes/admin/settings.php:1548
+#: includes/admin/settings.php:1303
 msgid "No taxonomies with search enhancement enabled."
 msgstr ""
 
-#: includes/admin/settings.php:1554
+#. translators: %s: link to Features tab
+#: includes/admin/settings.php:1309
 #, php-format
 msgid ""
 "To configure search settings, first enable the \"Search enhancement\" "
 "feature for a taxonomy in the %s."
 msgstr ""
 
-#: includes/admin/settings.php:1586
+#: includes/admin/settings.php:1344
 msgid "Custom (Flat)"
 msgstr ""
 
-#: includes/admin/settings.php:1594
+#: includes/admin/settings.php:1352
 msgid "Custom (Hierarchical)"
 msgstr ""
 
-#: includes/admin/settings.php:1605
+#: includes/admin/settings.php:1363
 msgid "Indexed Post Types"
 msgstr ""
 
-#: includes/admin/settings.php:1625
+#: includes/admin/settings.php:1383
 msgid ""
 "Post types to include in the HyperTaxonomy search index and term archive "
 "features. Defaults to Posts and Pages, matching WordPress native search "
 "behavior."
 msgstr ""
 
-#: includes/admin/settings.php:1631
+#: includes/admin/settings.php:1389
 msgid "Site Search Integration"
 msgstr ""
 
-#: includes/admin/settings.php:1638
+#: includes/admin/settings.php:1396
 msgid "Use PowerSearch for WordPress site search"
 msgstr ""
 
-#: includes/admin/settings.php:1641
+#: includes/admin/settings.php:1399
 msgid ""
 "Replaces WordPress's default search (/?s=…) with the PowerSearch engine on "
 "all site searches. Applies relevance scoring, term relationship expansion, "
@@ -2098,23 +2189,23 @@ msgid ""
 "another dedicated search plugin for the /?s= role."
 msgstr ""
 
-#: includes/admin/settings.php:1647
+#: includes/admin/settings.php:1405
 msgid "Default Match Mode"
 msgstr ""
 
-#: includes/admin/settings.php:1655
+#: includes/admin/settings.php:1413
 msgid ""
 "Any (OR) — posts matching at least one term are returned; more matches rank "
 "higher"
 msgstr ""
 
-#: includes/admin/settings.php:1662
+#: includes/admin/settings.php:1420
 msgid ""
 "All (AND) — posts must contain every search term; consistent with native "
 "WordPress search behavior"
 msgstr ""
 
-#: includes/admin/settings.php:1665
+#: includes/admin/settings.php:1423
 msgid ""
 "Applies to native WordPress search, and to the PowerSearch shortcode and the "
 "search widget's text field when they have no match= attribute. In All mode "
@@ -2122,23 +2213,23 @@ msgid ""
 "exclusions and quoted phrases add behavior beyond a plain search."
 msgstr ""
 
-#: includes/admin/settings.php:1671
+#: includes/admin/settings.php:1429
 msgid "Term Relationship Expansion"
 msgstr ""
 
-#: includes/admin/settings.php:1683
+#: includes/admin/settings.php:1439
 msgid "Container (posts tagged with included terms)"
 msgstr ""
 
-#: includes/admin/settings.php:1690
+#: includes/admin/settings.php:1446
 msgid "Hierarchy (posts tagged with child terms)"
 msgstr ""
 
-#: includes/admin/settings.php:1697
+#: includes/admin/settings.php:1453
 msgid "Redirects (posts tagged with redirecting terms)"
 msgstr ""
 
-#: includes/admin/settings.php:1700
+#: includes/admin/settings.php:1456
 msgid ""
 "Which relationship types are included when expanding a search term beyond "
 "its direct posts. Direct matches are always included. These defaults apply "
@@ -2146,46 +2237,46 @@ msgid ""
 "with the expand= attribute."
 msgstr ""
 
-#: includes/admin/settings.php:1706
+#: includes/admin/settings.php:1462
 msgid "Search Result Order"
 msgstr ""
 
-#: includes/admin/settings.php:1714
+#: includes/admin/settings.php:1470
 msgid "Default sort order for enhanced search: relevance:desc,date:desc"
 msgstr ""
 
-#: includes/admin/settings.php:1715
+#: includes/admin/settings.php:1471
 msgid ""
 "Valid fields: relevance, date, modified, title, author, comment_count, "
 "last_comment, last_activity, ID"
 msgstr ""
 
-#: includes/admin/settings.php:1716
+#: includes/admin/settings.php:1472
 msgid "Valid orders: asc, desc (defaults to desc if omitted)"
 msgstr ""
 
-#: includes/admin/settings.php:1717
+#: includes/admin/settings.php:1473
 msgid ""
 "Examples: \"date:desc,title:asc\", \"comment_count:desc\", \"modified:desc\""
 msgstr ""
 
-#: includes/admin/settings.php:1724
+#: includes/admin/settings.php:1480
 msgid "Content Relevance Weights"
 msgstr ""
 
-#: includes/admin/settings.php:1728
+#: includes/admin/settings.php:1484
 msgid "Title match:"
 msgstr ""
 
-#: includes/admin/settings.php:1737
+#: includes/admin/settings.php:1493
 msgid "Content match:"
 msgstr ""
 
-#: includes/admin/settings.php:1746
+#: includes/admin/settings.php:1502
 msgid "Excerpt match:"
 msgstr ""
 
-#: includes/admin/settings.php:1756
+#: includes/admin/settings.php:1512
 msgid ""
 "These weights multiply keyword matches in each post field when PowerSearch, "
 "site search, or a post list with keywords ranks results by relevance. Weight "
@@ -2193,29 +2284,29 @@ msgid ""
 "that field."
 msgstr ""
 
-#: includes/admin/settings.php:1762
+#: includes/admin/settings.php:1518
 msgid "Rate Limiting"
 msgstr ""
 
-#: includes/admin/settings.php:1765
+#: includes/admin/settings.php:1521
 msgid "Requests per minute:"
 msgstr ""
 
-#: includes/admin/settings.php:1772
+#: includes/admin/settings.php:1528
 msgid ""
 "Limit PowerSearch and search widget requests per minute, for each logged-in "
 "user and each visitor IP address (10–100)."
 msgstr ""
 
-#: includes/admin/settings.php:1778
+#: includes/admin/settings.php:1534
 msgid "Third-Party Query Expansion"
 msgstr ""
 
-#: includes/admin/settings.php:1785
+#: includes/admin/settings.php:1541
 msgid "Expand secondary queries from third-party plugins"
 msgstr ""
 
-#: includes/admin/settings.php:1788
+#: includes/admin/settings.php:1544
 msgid ""
 "When enabled, single-term taxonomy queries issued by facet plugins, "
 "WooCommerce layered navigation, page builders, and other third-party plugins "
@@ -2224,21 +2315,24 @@ msgid ""
 "if a specific plugin conflicts."
 msgstr ""
 
-#: includes/admin/settings.php:1828
+#: includes/admin/settings.php:1584
 msgid "Strength Model"
 msgstr ""
 
-#: includes/admin/settings.php:1836
+#. translators: %s: strength model key
+#: includes/admin/settings.php:1593
 #, php-format
 msgid "%s — inactive, stored scores only"
 msgstr ""
 
-#: includes/admin/settings.php:1843
+#. translators: 1: strength model name, 2: percentage of post-term pairs scored
+#: includes/admin/settings.php:1600
 #, php-format
 msgid "%1$s — %2$d%% scored"
 msgstr ""
 
-#: includes/admin/settings.php:1858
+#. translators: %s: strength model key
+#: includes/admin/settings.php:1616
 #, php-format
 msgid ""
 "The selected model \"%s\" is inactive (its plugin may be deactivated), so "
@@ -2246,7 +2340,7 @@ msgid ""
 "reactivated."
 msgstr ""
 
-#: includes/admin/settings.php:1864
+#: includes/admin/settings.php:1623
 msgid ""
 "Which model's term strengths (how central each term is to a post) rank term-"
 "based search results and related posts. Other plugins can provide models. A "
@@ -2255,82 +2349,91 @@ msgid ""
 "term-based ranking. Relevance weights apply to every model."
 msgstr ""
 
-#: includes/admin/settings.php:1870
+#: includes/admin/settings.php:1629
 msgid "Index Coverage"
 msgstr ""
 
-#: includes/admin/settings.php:1905
+#. translators: %d: percentage of posts indexed
+#: includes/admin/settings.php:1664
 #, php-format
 msgid "posts indexed (%d%%)"
 msgstr ""
 
-#: includes/admin/settings.php:1910
+#. translators: 1: number of post-term pairs, 2: number of rows in the term relationship index
+#: includes/admin/settings.php:1670
 #, php-format
 msgid "%1$s post–term pair (%2$s index rows)"
 msgid_plural "%1$s post–term pairs (%2$s index rows)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/settings.php:1921 includes/admin/synonyms.php:676
+#. translators: 1: taxonomy name, 2: number of post-term pairs
+#. translators: 1: term name, 2: linked part of its edit screen (e.g. "included terms")
+#: includes/admin/settings.php:1684 includes/admin/synonyms.php:732
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: includes/admin/settings.php:1931
+#. translators: %d: number of posts
+#: includes/admin/settings.php:1696
 #, php-format
 msgid "%d post is missing from the index — rebuild to include it."
 msgid_plural "%d posts are missing from the index — rebuild to include them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/settings.php:1947
+#. translators: 1: scored post-term pairs, 2: total post-term pairs, 3: percentage
+#: includes/admin/settings.php:1715
 #, php-format
 msgid "%1$s / %2$s post–term pairs scored (%3$d%%)"
 msgstr ""
 
-#: includes/admin/settings.php:1959
+#. translators: 1: taxonomy name, 2: scored pairs, 3: total pairs
+#: includes/admin/settings.php:1730
 #, php-format
 msgid "%1$s: %2$s / %3$s"
 msgstr ""
 
-#: includes/admin/settings.php:1970
+#. translators: %s: number of unscored post-term pairs
+#: includes/admin/settings.php:1743
 #, php-format
 msgid "%s post–term pair is not scored yet."
 msgid_plural "%s post–term pairs are not scored yet."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/settings.php:1974
+#: includes/admin/settings.php:1748
 msgid "This model is inactive and can't be selected."
 msgstr ""
 
-#: includes/admin/settings.php:1976
+#: includes/admin/settings.php:1750
 msgid "This model can be selected once every pair is scored."
 msgstr ""
 
-#: includes/admin/settings.php:1978
+#: includes/admin/settings.php:1752
 msgid ""
 "Unscored pairs don't contribute to term-based ranking until the provider "
 "scores them."
 msgstr ""
 
-#: includes/admin/settings.php:1988
+#: includes/admin/settings.php:1762
 msgid "Index Rebuild"
 msgstr ""
 
-#: includes/admin/settings.php:1992
+#: includes/admin/settings.php:1766
 msgid "Rebuild Search Index"
 msgstr ""
 
-#: includes/admin/settings.php:2001
+#: includes/admin/settings.php:1775
 msgid "Rebuild the search index if results seem incorrect."
 msgstr ""
 
-#: includes/admin/settings.php:2008
+#: includes/admin/settings.php:1782
 msgid "Clear Scores"
 msgstr ""
 
-#: includes/admin/settings.php:2014
+#. translators: %s: strength model name
+#: includes/admin/settings.php:1789
 #, php-format
 msgid ""
 "Scores for \"%s\" are produced by the plugin that provides this model, so "
@@ -2339,125 +2442,126 @@ msgid ""
 "selected strength model, the selection switches back to the built-in model."
 msgstr ""
 
-#: includes/admin/settings.php:2044
+#: includes/admin/settings.php:1817
 msgid "Relevance Weights"
 msgstr ""
 
-#: includes/admin/settings.php:2049
+#. translators: %s: taxonomy name, plural and lowercase
+#: includes/admin/settings.php:1823
 #, php-format
 msgid "Configure how much weight to give to %s matches in search results."
 msgstr ""
 
-#: includes/admin/settings.php:2089 includes/admin/settings.php:2315
-#: includes/admin/settings.php:2438
+#: includes/admin/settings.php:1850 includes/admin/settings.php:2066
+#: includes/admin/settings.php:2177
 msgid "Match term descriptions in PowerSearch"
 msgstr ""
 
-#: includes/admin/settings.php:2095 includes/admin/settings.php:2321
-#: includes/admin/settings.php:2444
+#: includes/admin/settings.php:1856 includes/admin/settings.php:2072
+#: includes/admin/settings.php:2183
 msgid "Match Type"
 msgstr ""
 
-#: includes/admin/settings.php:2096
+#: includes/admin/settings.php:1857
 msgid "Explicit Selection"
 msgstr ""
 
-#: includes/admin/settings.php:2098 includes/admin/settings.php:2322
-#: includes/admin/settings.php:2445
+#: includes/admin/settings.php:1859 includes/admin/settings.php:2073
+#: includes/admin/settings.php:2184
 msgid "Name Match"
 msgstr ""
 
-#: includes/admin/settings.php:2099 includes/admin/settings.php:2323
-#: includes/admin/settings.php:2446
+#: includes/admin/settings.php:1860 includes/admin/settings.php:2074
+#: includes/admin/settings.php:2185
 msgid "Description Match"
 msgstr ""
 
-#: includes/admin/settings.php:2107 includes/admin/settings.php:2329
-#: includes/admin/settings.php:2452
+#: includes/admin/settings.php:1868 includes/admin/settings.php:2080
+#: includes/admin/settings.php:2191
 msgid "Direct assignment"
 msgstr ""
 
-#: includes/admin/settings.php:2129 includes/admin/settings.php:2343
-#: includes/admin/settings.php:2466
+#: includes/admin/settings.php:1890 includes/admin/settings.php:2094
+#: includes/admin/settings.php:2205
 msgid "Term directly assigned to post"
 msgstr ""
 
-#: includes/admin/settings.php:2136 includes/admin/settings.php:2470
+#: includes/admin/settings.php:1897 includes/admin/settings.php:2209
 msgid "Child term"
 msgstr ""
 
-#: includes/admin/settings.php:2158
+#: includes/admin/settings.php:1919
 msgid "Child term via WordPress hierarchy"
 msgstr ""
 
-#: includes/admin/settings.php:2165 includes/admin/settings.php:2347
-#: includes/admin/settings.php:2488
+#: includes/admin/settings.php:1926 includes/admin/settings.php:2098
+#: includes/admin/settings.php:2227
 msgid "Non-transitive inclusion"
 msgstr ""
 
-#: includes/admin/settings.php:2200 includes/admin/settings.php:2361
-#: includes/admin/settings.php:2502
+#: includes/admin/settings.php:1961 includes/admin/settings.php:2112
+#: includes/admin/settings.php:2241
 msgid "Term that the selected or text-matched term includes"
 msgstr ""
 
-#: includes/admin/settings.php:2202
+#: includes/admin/settings.php:1963
 msgid "(Enable Inclusion/Container relationships to use)"
 msgstr ""
 
-#: includes/admin/settings.php:2211 includes/admin/settings.php:2365
-#: includes/admin/settings.php:2506
+#: includes/admin/settings.php:1972 includes/admin/settings.php:2116
+#: includes/admin/settings.php:2245
 msgid "Redirect target"
 msgstr ""
 
-#: includes/admin/settings.php:2233 includes/admin/settings.php:2379
-#: includes/admin/settings.php:2520
+#: includes/admin/settings.php:1994 includes/admin/settings.php:2130
+#: includes/admin/settings.php:2259
 msgid "Term that redirects to the selected or text-matched term"
 msgstr ""
 
-#: includes/admin/settings.php:2240
+#: includes/admin/settings.php:2001
 msgid "Explicit Selection:"
 msgstr ""
 
-#: includes/admin/settings.php:2240
+#: includes/admin/settings.php:2001
 msgid "The user selects the term in a search widget."
 msgstr ""
 
-#: includes/admin/settings.php:2242
+#: includes/admin/settings.php:2003
 msgid "Name Match:"
 msgstr ""
 
-#: includes/admin/settings.php:2242
+#: includes/admin/settings.php:2003
 msgid "Search text matches the term name."
 msgstr ""
 
-#: includes/admin/settings.php:2243
+#: includes/admin/settings.php:2004
 msgid "Description Match:"
 msgstr ""
 
-#: includes/admin/settings.php:2243
+#: includes/admin/settings.php:2004
 msgid ""
 "Search text matches the term description (only when \"Match term "
 "descriptions\" is checked above)."
 msgstr ""
 
-#: includes/admin/settings.php:2245
+#: includes/admin/settings.php:2006
 msgid ""
 "Note: Name match and description match weights for custom taxonomies are "
 "configured in the \"Custom (Flat)\" and \"Custom (Hierarchical)\" tabs."
 msgstr ""
 
-#: includes/admin/settings.php:2247
+#: includes/admin/settings.php:2008
 msgid ""
 "Weight values range from 0 to 1.0. Higher values give more relevance. Use "
 "lower weights for indirect relationships. Setting a weight to 0 will "
 "effectively exclude that relationship type from search results (score of 0)."
 msgstr ""
 
-#: includes/admin/settings.php:2248
+#: includes/admin/settings.php:2009
 msgid "Note:"
 msgstr ""
 
-#: includes/admin/settings.php:2248
+#: includes/admin/settings.php:2009
 msgid ""
 "Explicit weights for child-term, inclusion, and redirect-target matches "
 "(used for taxonomy-filter searches) are stored in the search index; when you "
@@ -2465,11 +2569,11 @@ msgid ""
 "background. Text weights (used for keyword searches) apply immediately."
 msgstr ""
 
-#: includes/admin/settings.php:2249
+#: includes/admin/settings.php:2010
 msgid "Text Search Matching:"
 msgstr ""
 
-#: includes/admin/settings.php:2249
+#: includes/admin/settings.php:2010
 msgid ""
 "Posts are indexed with all their associated terms (direct assignments, "
 "hierarchy, inclusions, redirects). When a user searches for text, MySQL's "
@@ -2478,22 +2582,22 @@ msgid ""
 "weights then multiply these base scores to calculate final relevance."
 msgstr ""
 
-#: includes/admin/settings.php:2274
+#: includes/admin/settings.php:2035
 msgid "Reset to Default Values"
 msgstr ""
 
-#: includes/admin/settings.php:2303 includes/admin/settings.php:2426
+#: includes/admin/settings.php:2054 includes/admin/settings.php:2165
 msgid "Text Match Weights"
 msgstr ""
 
-#: includes/admin/settings.php:2306
+#: includes/admin/settings.php:2057
 msgid ""
 "These weights apply to text search matches for all custom flat (non-"
 "hierarchical) taxonomies. For explicit widget selection weights, configure "
 "each taxonomy individually in its own tab."
 msgstr ""
 
-#: includes/admin/settings.php:2385
+#: includes/admin/settings.php:2136
 msgid ""
 "These weights apply globally to all custom flat taxonomies during indexed "
 "text search. Explicit selection weights are configured per-taxonomy. The "
@@ -2501,18 +2605,18 @@ msgid ""
 "taxonomy's own tab."
 msgstr ""
 
-#: includes/admin/settings.php:2429
+#: includes/admin/settings.php:2168
 msgid ""
 "These weights apply to text search matches for all custom hierarchical "
 "taxonomies. For explicit widget selection weights, configure each taxonomy "
 "individually in its own tab."
 msgstr ""
 
-#: includes/admin/settings.php:2484
+#: includes/admin/settings.php:2223
 msgid "Child term via hierarchy"
 msgstr ""
 
-#: includes/admin/settings.php:2526
+#: includes/admin/settings.php:2265
 msgid ""
 "These weights apply globally to all custom hierarchical taxonomies during "
 "indexed text search. Explicit selection weights are configured per-taxonomy. "
@@ -2520,125 +2624,141 @@ msgid ""
 "each taxonomy's own tab."
 msgstr ""
 
-#: includes/admin/settings.php:2563
+#: includes/admin/settings.php:2307
 msgid "Internal Caches"
 msgstr ""
 
-#: includes/admin/settings.php:2566
+#: includes/admin/settings.php:2310
 msgid "Cache Durations"
 msgstr ""
 
-#: includes/admin/settings.php:2571
+#: includes/admin/settings.php:2315
 msgid "Search cache:"
 msgstr ""
 
-#: includes/admin/settings.php:2578 includes/admin/settings.php:2596
-#: includes/admin/settings.php:2614 includes/admin/settings.php:2632
-#: includes/admin/settings.php:2650
+#: includes/admin/settings.php:2322 includes/admin/settings.php:2340
+#: includes/admin/settings.php:2358 includes/admin/settings.php:2376
+#: includes/admin/settings.php:2394
 msgid "seconds"
 msgstr ""
 
-#: includes/admin/settings.php:2581
+#: includes/admin/settings.php:2325
 msgid "Contributing-term computation for taxonomy archive pages."
 msgstr ""
 
-#: includes/admin/settings.php:2584 includes/admin/settings.php:2602
-#: includes/admin/settings.php:2620 includes/admin/settings.php:2638
-#: includes/admin/settings.php:2656 admin/js/htax-tables.js:115
+#: includes/admin/settings.php:2328 includes/admin/settings.php:2346
+#: includes/admin/settings.php:2364 includes/admin/settings.php:2382
+#: includes/admin/settings.php:2400 admin/js/htax-tables.js:111
 msgid "Clear"
 msgstr ""
 
-#: includes/admin/settings.php:2589
+#: includes/admin/settings.php:2333
 msgid "Autocomplete cache:"
 msgstr ""
 
-#: includes/admin/settings.php:2599
-msgid "Tag and term autocomplete suggestions in the admin post editor."
+#: includes/admin/settings.php:2343
+msgid ""
+"Term autocomplete suggestions on term edit screens and the Merge Terms page."
 msgstr ""
 
-#: includes/admin/settings.php:2607
+#: includes/admin/settings.php:2351
 msgid "Relationship cache:"
 msgstr ""
 
-#: includes/admin/settings.php:2617
+#: includes/admin/settings.php:2361
 msgid ""
 "Inclusions, containers, redirects, hidden terms, group memberships, and "
 "custom relationship lookups. 0 = never expire (cleared on save)."
 msgstr ""
 
-#: includes/admin/settings.php:2625
+#: includes/admin/settings.php:2369
 msgid "Sticky archive cache:"
 msgstr ""
 
-#: includes/admin/settings.php:2635
+#: includes/admin/settings.php:2379
 msgid ""
 "Sticky post lists shown on taxonomy archive pages. 0 = never expire (cleared "
 "when pins change)."
 msgstr ""
 
-#: includes/admin/settings.php:2643
+#: includes/admin/settings.php:2387
 msgid "Shortcode output cache:"
 msgstr ""
 
-#: includes/admin/settings.php:2653
+#: includes/admin/settings.php:2397
 msgid ""
-"[ht_post_list] and [ht_related_posts] rendered output. 0 = never expire (use "
-"Clear below when posts change)."
+"[htax_post_list] and [htax_related_posts] query results (post IDs and "
+"totals), cleared when their posts or terms change. 0 = keep them until then "
+"(at most 30 days); pages loaded over AJAX are kept a day at most."
 msgstr ""
 
-#: includes/admin/settings.php:2664
+#: includes/admin/settings.php:2408
 msgid "Clear All Caches"
 msgstr ""
 
-#: includes/admin/settings.php:2666
+#: includes/admin/settings.php:2410
 msgid "Clear all HyperTaxonomy caches?"
 msgstr ""
 
-#: includes/admin/settings.php:2667
+#: includes/admin/settings.php:2411
 msgid "Clear All"
 msgstr ""
 
-#: includes/admin/settings.php:2670
+#: includes/admin/settings.php:2414
 msgid "Clears all HyperTaxonomy transients at once."
 msgstr ""
 
-#: includes/admin/settings.php:2688
+#: includes/admin/settings.php:2434
 msgid "Export"
 msgstr ""
 
-#: includes/admin/settings.php:2689
+#: includes/admin/settings.php:2435
 msgid "Import"
 msgstr ""
 
-#: includes/admin/settings.php:2690
+#: includes/admin/settings.php:2436
 msgid "Migrate"
 msgstr ""
 
-#: includes/admin/settings.php:2731
+#: includes/admin/settings.php:2479
+msgid "Terms Menu Position"
+msgstr ""
+
+#: includes/admin/settings.php:2486
+msgid "Show the Terms menu directly below Posts"
+msgstr ""
+
+#: includes/admin/settings.php:2489
+msgid ""
+"By default the Terms menu appears after the core WordPress menus, with other "
+"plugins. Turn this on if you work with terms as often as with posts."
+msgstr ""
+
+#: includes/admin/settings.php:2495
 msgid "Concurrent Edit Locking"
 msgstr ""
 
-#: includes/admin/settings.php:2738
+#: includes/admin/settings.php:2502
 msgid ""
 "Show a warning when multiple editors edit the same term or relationship type "
 "simultaneously"
 msgstr ""
 
-#: includes/admin/settings.php:2741
+#: includes/admin/settings.php:2505
 msgid ""
 "Uses the WordPress heartbeat API. Disable if this conflicts with another "
 "plugin that also hooks into the heartbeat."
 msgstr ""
 
-#: includes/admin/settings.php:2747
+#: includes/admin/settings.php:2511
 msgid "Post Editor Term Loading"
 msgstr ""
 
-#: includes/admin/settings.php:2754
+#: includes/admin/settings.php:2518
 msgid "Pre-load assigned tag data from PHP to avoid per-term REST requests"
 msgstr ""
 
-#: includes/admin/settings.php:2757
+#: includes/admin/settings.php:2521
 msgid ""
 "On page load, HyperTaxonomy injects the currently assigned terms into the "
 "block editor's data store so Gutenberg does not need to fetch each one "
@@ -2647,74 +2767,74 @@ msgid ""
 "this allows those fields to be included in the native REST response."
 msgstr ""
 
-#: includes/admin/settings.php:2763
+#: includes/admin/settings.php:2527
 msgid "Post Editor Restrictions"
 msgstr ""
 
-#: includes/admin/settings.php:2770
+#: includes/admin/settings.php:2534
 msgid "Disallow creating new tags in post editor"
 msgstr ""
 
-#: includes/admin/settings.php:2773
+#: includes/admin/settings.php:2537
 msgid ""
 "Editors can only select existing tags in the post editor, not create new "
 "ones. Tags can still be created via the Terms admin screens."
 msgstr ""
 
-#: includes/admin/settings.php:2779
+#: includes/admin/settings.php:2543
 msgid "Content-Based Tag Suggestions"
 msgstr ""
 
-#: includes/admin/settings.php:2787
+#: includes/admin/settings.php:2551
 msgid ""
 "Replace \"most used tags\" suggestions in the post editor with suggestions "
 "based on the post content"
 msgstr ""
 
-#: includes/admin/settings.php:2790
+#: includes/admin/settings.php:2554
 msgid ""
 "Suggests tags whose names match words in the post title, excerpt, or body, "
 "ordered by number of matches. Only tags not already assigned to the post are "
 "shown."
 msgstr ""
 
-#: includes/admin/settings.php:2795
+#: includes/admin/settings.php:2559
 msgid "Words to ignore:"
 msgstr ""
 
-#: includes/admin/settings.php:2802
+#: includes/admin/settings.php:2566
 msgid "e.g. post, page, article, the, a"
 msgstr ""
 
-#: includes/admin/settings.php:2805
+#: includes/admin/settings.php:2569
 msgid ""
 "Comma-separated. Occurrences of these words are removed from the post text "
 "before matching."
 msgstr ""
 
-#: includes/admin/settings.php:2823
+#: includes/admin/settings.php:2587
 msgid "Search Assets"
 msgstr ""
 
-#: includes/admin/settings.php:2830
+#: includes/admin/settings.php:2594
 msgid "Always load search assets (Search Widget and PowerSearch)"
 msgstr ""
 
-#: includes/admin/settings.php:2833
+#: includes/admin/settings.php:2597
 msgid ""
 "Enable if using page builders or dynamic content where search shortcodes may "
 "be loaded conditionally."
 msgstr ""
 
-#: includes/admin/settings.php:2839
+#: includes/admin/settings.php:2603
 msgid "HyperTaxonomy Presence Header"
 msgstr ""
 
-#: includes/admin/settings.php:2846
+#: includes/admin/settings.php:2610
 msgid "Add X-HyperTaxonomy header to REST API responses"
 msgstr ""
 
-#: includes/admin/settings.php:2849
+#: includes/admin/settings.php:2613
 msgid ""
 "Peer sites (including TermConnect on remote WordPress installs) use this "
 "header to detect HyperTaxonomy and enable scored requests, vocabulary sync, "
@@ -2722,15 +2842,15 @@ msgid ""
 "vocabulary peer."
 msgstr ""
 
-#: includes/admin/settings.php:2855
+#: includes/admin/settings.php:2619
 msgid "Term Inclusion Relationships"
 msgstr ""
 
-#: includes/admin/settings.php:2862
+#: includes/admin/settings.php:2626
 msgid "Include term inclusion and synonym relationships in REST term responses"
 msgstr ""
 
-#: includes/admin/settings.php:2865
+#: includes/admin/settings.php:2629
 msgid ""
 "Exposes inclusion and synonym data for each term. Used by themes and "
 "headless clients that display related terms. Disable on sites with deep "
@@ -2739,17 +2859,18 @@ msgid ""
 "Term Relationships and Relationship Types to also be enabled."
 msgstr ""
 
-#: includes/admin/settings.php:2871
+#: includes/admin/settings.php:2635
 msgid "Custom Term Relationships and Relationship Types"
 msgstr ""
 
-#: includes/admin/settings.php:2878
+#: includes/admin/settings.php:2642
 msgid ""
 "Expose custom relationship type definitions via REST and include custom term "
 "relationships in REST term responses"
 msgstr ""
 
-#: includes/admin/settings.php:2885
+#. translators: %s: REST endpoint paths
+#: includes/admin/settings.php:2649
 msgid ""
 "Registers <code>GET htax/v1/relationship-types</code> and <code>GET htax/v1/"
 "term/{id}/relationships</code>, and adds the <code>htax_relationships</code> "
@@ -2759,15 +2880,16 @@ msgid ""
 "this setting."
 msgstr ""
 
-#: includes/admin/settings.php:2895
+#: includes/admin/settings.php:2659
 msgid "Term Meta in REST"
 msgstr ""
 
-#: includes/admin/settings.php:2902
+#: includes/admin/settings.php:2666
 msgid "Include the computed term meta keys in REST term responses"
 msgstr ""
 
-#: includes/admin/settings.php:2909
+#. translators: 1: example meta keys, 2: REST property name
+#: includes/admin/settings.php:2673
 #, php-format
 msgid ""
 "Adds the read-only keys that <code>get_term_meta()</code> returns, such as "
@@ -2778,116 +2900,133 @@ msgid ""
 "Inclusion Relationships is off, the relationship keys stay out too."
 msgstr ""
 
-#: includes/admin/settings.php:2921
+#: includes/admin/settings.php:2685
 msgid "Uninstall"
 msgstr ""
 
-#: includes/admin/settings.php:2928
+#: includes/admin/settings.php:2692
 msgid "Delete all HyperTaxonomy data when the plugin is deleted"
 msgstr ""
 
-#: includes/admin/settings.php:2933
+#: includes/admin/settings.php:2697
 msgid ""
 "This will permanently delete all HyperTaxonomy term data: relationships, "
 "groups, redirects, icons, hidden flags, sticky posts and the search index. "
 "Settings are removed on uninstall either way."
 msgstr ""
 
-#: includes/admin/settings.php:2939
+#: includes/admin/settings.php:2703
 msgid "Health Check"
 msgstr ""
 
-#: includes/admin/settings.php:2944
+#: includes/admin/settings.php:2708
 msgid "✓ All systems operational"
 msgstr ""
 
-#: includes/admin/settings.php:2946
+#: includes/admin/settings.php:2710
 msgid "⚠ Issues detected:"
 msgstr ""
 
-#: includes/admin/settings.php:2955
+#: includes/admin/settings.php:2719
 msgid ""
-"System status report: database table presence, search index state, and "
-"configuration validity."
+"Checks that HyperTaxonomy’s database tables exist and that the Term Groups "
+"taxonomy is registered."
 msgstr ""
 
-#: includes/admin/settings.php:3065
+#. translators: %s: taxonomy name, plural and lowercase
+#: includes/admin/settings.php:2839
 #, php-format
 msgid ""
 "Term relationships have been enabled for %s. You may need to rebuild the "
 "search index for inclusion/container relationships to be searchable."
 msgstr ""
 
-#: includes/admin/settings.php:3192
+#: includes/admin/settings.php:2954
+#, php-format
+msgid ""
+"Icon dimensions changed for %1$s. Icons other than SVG have been unassigned "
+"(image files preserved). %2$d SVG icon scales to the new size and is still "
+"assigned."
+msgid_plural ""
+"Icon dimensions changed for %1$s. Icons other than SVG have been unassigned "
+"(image files preserved). %2$d SVG icons scale to the new size and are still "
+"assigned."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: taxonomy name, plural and lowercase
+#: includes/admin/settings.php:2964
 #, php-format
 msgid ""
 "Icon dimensions changed for %s. All icon assignments have been cleared "
 "(image files preserved)."
 msgstr ""
 
-#: includes/admin/settings.php:3252
+#. translators: %s: strength model name
+#: includes/admin/settings.php:3017
 #, php-format
 msgid ""
 "\"%s\" can't be selected as the strength model yet: it hasn't scored every "
 "post–term pair. See Index Coverage on the Search tab."
 msgstr ""
 
-#: includes/admin/settings.php:3417
+#: includes/admin/settings.php:3173
 msgid "Settings saved successfully."
 msgstr ""
 
-#: includes/admin/settings.php:3454
+#: includes/admin/settings.php:3216
 msgid "Search index rebuilt successfully!"
 msgstr ""
 
-#: includes/admin/settings.php:3455
+#: includes/admin/settings.php:3217
 msgid "Error rebuilding search index. Please try again."
 msgstr ""
 
-#: includes/admin/settings.php:3457
+#: includes/admin/settings.php:3219
 msgid ""
 "Remove every score stored for this strength model? The plugin that provides "
 "it will have to rescore all posts. This cannot be undone."
 msgstr ""
 
-#: includes/admin/settings.php:3458
+#: includes/admin/settings.php:3220
 msgid "Clearing…"
 msgstr ""
 
-#: includes/admin/settings.php:3459
+#: includes/admin/settings.php:3221
 msgid "Error clearing scores. Please try again."
 msgstr ""
 
-#: includes/admin/settings.php:3462
+#. translators: %s: taxonomy name
+#: includes/admin/settings.php:3224
 #, php-format
 msgid ""
 "Are you sure you want to delete all icons for %s? This action cannot be "
 "undone."
 msgstr ""
 
-#: includes/admin/settings.php:3463
+#: includes/admin/settings.php:3225
 msgid "Deleting icons..."
 msgstr ""
 
-#: includes/admin/settings.php:3464
+#: includes/admin/settings.php:3226
 msgid "Error deleting icons. Please try again."
 msgstr ""
 
-#: includes/admin/settings.php:3465
+#: includes/admin/settings.php:3227
 msgid ""
 "Are you sure you want to reset all relevance weights to their default values?"
 msgstr ""
 
-#: includes/admin/settings.php:3466
+#: includes/admin/settings.php:3228
 msgid "Relevance weights have been reset to default values."
 msgstr ""
 
-#: includes/admin/settings.php:3554
+#: includes/admin/settings.php:3334
 msgid "All caches cleared successfully!"
 msgstr ""
 
 #: includes/admin/synonyms.php:29 includes/admin/synonyms.php:30
-#: includes/admin/synonyms.php:848
+#: includes/admin/synonyms.php:942
 msgid "Synonyms"
 msgstr ""
 
@@ -2895,179 +3034,190 @@ msgstr ""
 msgid "Rows per page"
 msgstr ""
 
-#: includes/admin/synonyms.php:360 includes/admin/synonyms.php:650
+#. translators: %s: custom relationship type label
+#: includes/admin/synonyms.php:375 includes/admin/synonyms.php:706
 #, php-format
 msgid "“%s”"
 msgstr ""
 
-#: includes/admin/synonyms.php:366
+#: includes/admin/synonyms.php:381
 msgid "direct"
 msgstr ""
 
-#: includes/admin/synonyms.php:410
+#. translators: %s: custom relationship type label
+#: includes/admin/synonyms.php:425
 #, php-format
 msgid "directly, by the custom relationship “%s”"
 msgstr ""
 
-#: includes/admin/synonyms.php:411
+#: includes/admin/synonyms.php:426
 msgid "directly"
 msgstr ""
 
-#: includes/admin/synonyms.php:415
+#. translators: 1: group name (linked), 2: custom relationship type label
+#: includes/admin/synonyms.php:430
 #, php-format
 msgid "via group %1$s (group inclusion, custom relationship “%2$s”)"
 msgstr ""
 
-#: includes/admin/synonyms.php:417
+#. translators: %s: group name (linked)
+#: includes/admin/synonyms.php:432
 #, php-format
 msgid "via group %s (group inclusion)"
 msgstr ""
 
-#: includes/admin/synonyms.php:421
+#. translators: 1: group name (linked), 2: custom relationship type label
+#: includes/admin/synonyms.php:436
 #, php-format
 msgid ""
 "via container group %1$s (reverse inclusion, custom relationship “%2$s”)"
 msgstr ""
 
-#: includes/admin/synonyms.php:423
+#. translators: %s: group name (linked)
+#: includes/admin/synonyms.php:438
 #, php-format
 msgid "via container group %s (reverse inclusion)"
 msgstr ""
 
-#: includes/admin/synonyms.php:452
+#: includes/admin/synonyms.php:472
 msgid "Direct inclusion"
 msgstr ""
 
-#: includes/admin/synonyms.php:453
+#: includes/admin/synonyms.php:473
 msgid "Group inclusion"
 msgstr ""
 
-#: includes/admin/synonyms.php:454
+#: includes/admin/synonyms.php:474
 msgid "Container group"
 msgstr ""
 
-#: includes/admin/synonyms.php:467
+#: includes/admin/synonyms.php:493
 msgid "Term"
 msgstr ""
 
-#: includes/admin/synonyms.php:468
+#: includes/admin/synonyms.php:494
 msgid "Synonym"
 msgstr ""
 
-#: includes/admin/synonyms.php:470
+#: includes/admin/synonyms.php:496
 msgid "Inclusion paths"
 msgstr ""
 
-#: includes/admin/synonyms.php:593
+#. translators: %s: number of posts
+#: includes/admin/synonyms.php:640
 #, php-format
 msgid "(%s)"
 msgstr ""
 
-#: includes/admin/synonyms.php:598
+#: includes/admin/synonyms.php:645
 msgctxt "term state"
 msgid "Hidden"
 msgstr ""
 
-#: includes/admin/synonyms.php:633
+#. translators: 1: linked "Merge", 2: name of the synonym the term would be merged into
+#: includes/admin/synonyms.php:689
 #, php-format
 msgid "%1$s into %2$s"
 msgstr ""
 
-#: includes/admin/synonyms.php:634
+#: includes/admin/synonyms.php:690
 msgid "Merge"
 msgstr ""
 
-#: includes/admin/synonyms.php:657
+#: includes/admin/synonyms.php:713
 msgid "included terms"
 msgstr ""
 
-#: includes/admin/synonyms.php:660 includes/admin/synonyms.php:669
+#: includes/admin/synonyms.php:716 includes/admin/synonyms.php:725
 msgid "term groups"
 msgstr ""
 
-#: includes/admin/synonyms.php:667
+#: includes/admin/synonyms.php:723
 msgid "container terms"
 msgstr ""
 
-#: includes/admin/synonyms.php:726
+#: includes/admin/synonyms.php:807
 msgid "through a path no longer stored"
 msgstr ""
 
-#: includes/admin/synonyms.php:733
+#. translators: 1: synonym, 2: term
+#: includes/admin/synonyms.php:814
 #, php-format
 msgid "How %1$s includes %2$s"
 msgstr ""
 
-#: includes/admin/synonyms.php:735
+#: includes/admin/synonyms.php:816
 msgid "reverse"
 msgstr ""
 
-#: includes/admin/synonyms.php:753
+#. translators: %s: number of further terms
+#: includes/admin/synonyms.php:834
 #, php-format
 msgid "%s more"
 msgid_plural "%s more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/synonyms.php:757
+#. translators: 1: term name, 2: comma-separated names of the terms only it includes
+#: includes/admin/synonyms.php:838
 #, php-format
 msgid "Archives differ: only %1$s includes %2$s"
 msgstr ""
 
-#: includes/admin/synonyms.php:779
+#: includes/admin/synonyms.php:866
 msgid "Filter by taxonomy"
 msgstr ""
 
-#: includes/admin/synonyms.php:781
+#: includes/admin/synonyms.php:868
 msgid "All taxonomies"
 msgstr ""
 
-#: includes/admin/synonyms.php:786
+#: includes/admin/synonyms.php:873
 msgid "Filter by inclusion type"
 msgstr ""
 
-#: includes/admin/synonyms.php:788
+#: includes/admin/synonyms.php:875
 msgid "All inclusion types"
 msgstr ""
 
-#: includes/admin/synonyms.php:794
+#: includes/admin/synonyms.php:881
 msgid "Filter by relationship type"
 msgstr ""
 
-#: includes/admin/synonyms.php:796
+#: includes/admin/synonyms.php:883
 msgid "All relationship types"
 msgstr ""
 
-#: includes/admin/synonyms.php:802
+#: includes/admin/synonyms.php:889
 msgid "Filter by archives"
 msgstr ""
 
-#: includes/admin/synonyms.php:804
+#: includes/admin/synonyms.php:891
 msgid "All archives"
 msgstr ""
 
-#: includes/admin/synonyms.php:805
+#: includes/admin/synonyms.php:892
 msgid "Archives differ"
 msgstr ""
 
-#: includes/admin/synonyms.php:807
-#: includes/shortcodes/class-filter-options.php:215
-#: includes/shortcodes/class-filter-options.php:1108
-#: includes/shortcodes/class-filter-options.php:1109
+#: includes/admin/synonyms.php:894
+#: includes/shortcodes/class-filter-options.php:237
+#: includes/shortcodes/class-filter-options.php:1124
+#: includes/shortcodes/class-filter-options.php:1125
 msgid "Filter"
 msgstr ""
 
-#: includes/admin/synonyms.php:815
+#: includes/admin/synonyms.php:907
 msgid "No synonyms match these filters."
 msgstr ""
 
-#: includes/admin/synonyms.php:818
+#: includes/admin/synonyms.php:910
 msgid ""
 "No synonyms yet. Two terms become synonyms when each includes the other, "
 "directly or through groups."
 msgstr ""
 
-#: includes/admin/synonyms.php:852
+#: includes/admin/synonyms.php:946
 msgid ""
 "Two terms are synonyms when each includes the other, directly or through "
 "groups. Like synonyms in natural language, synonym terms are rarely "
@@ -3079,112 +3229,114 @@ msgid ""
 "synonym's archive doesn't."
 msgstr ""
 
-#: includes/admin/synonyms.php:853
+#: includes/admin/synonyms.php:947
 msgid "Learn more"
 msgstr ""
 
-#: includes/admin/synonyms.php:859
+#: includes/admin/synonyms.php:953
 msgid "Search terms"
 msgstr ""
 
-#: includes/admin/tables.php:251
+#: includes/admin/tables.php:276
 msgid "All Terms"
 msgstr ""
 
-#: includes/admin/tables.php:252
+#: includes/admin/tables.php:277
 msgid "Non-Redirects"
 msgstr ""
 
-#: includes/admin/tables.php:253
+#: includes/admin/tables.php:278
 msgid "Redirects"
 msgstr ""
 
-#: includes/admin/tables.php:254
+#: includes/admin/tables.php:279
 msgid "Auto-redirects"
 msgstr ""
 
-#: includes/admin/tables.php:255
+#: includes/admin/tables.php:280
 msgid "Targets"
 msgstr ""
 
-#: includes/admin/tables.php:269
+#: includes/admin/tables.php:294
 msgid "All Icons"
 msgstr ""
 
-#: includes/admin/tables.php:270
+#: includes/admin/tables.php:295
 msgid "With Icons"
 msgstr ""
 
-#: includes/admin/tables.php:271
+#: includes/admin/tables.php:296
 msgid "No Icons"
 msgstr ""
 
-#: includes/admin/tables.php:285
+#: includes/admin/tables.php:310
 msgid "All Visibility"
 msgstr ""
 
-#: includes/admin/tables.php:286 includes/admin/tables.php:522
+#: includes/admin/tables.php:311 includes/admin/tables.php:550
 msgid "Visible"
 msgstr ""
 
-#: includes/admin/tables.php:287
+#: includes/admin/tables.php:312
 msgid "Hidden"
 msgstr ""
 
-#: includes/admin/tables.php:303
+#: includes/admin/tables.php:327
 msgid "Ungrouped"
 msgstr ""
 
-#: includes/admin/tables.php:351 includes/admin/term-edit.php:920
-#: includes/admin/term-edit.php:956
+#: includes/admin/tables.php:373 includes/admin/term-edit.php:906
+#: includes/admin/term-edit.php:942
 msgid "Managed by Tag Groups — edit this group's membership there instead."
 msgstr ""
 
-#: includes/admin/tables.php:433
+#: includes/admin/tables.php:465 blocks/shared/components.js:394
 msgid "Icon"
 msgstr ""
 
-#: includes/admin/tables.php:453
+#: includes/admin/tables.php:490
 msgid "No icon"
 msgstr ""
 
-#: includes/admin/tables.php:476 includes/admin/term-edit.php:289
-#: includes/admin/term-edit.php:293
+#: includes/admin/tables.php:516 includes/admin/term-edit.php:269
+#: includes/admin/term-edit.php:273
 msgid "Visibility"
 msgstr ""
 
-#: includes/admin/tables.php:517 includes/admin/tables.php:828
+#: includes/admin/tables.php:545 includes/admin/tables.php:848
 msgid "Hidden from public display"
 msgstr ""
 
-#: includes/admin/tables.php:558 includes/admin/tables.php:563
-#: includes/admin/term-edit.php:421 includes/admin/term-edit.php:428
+#: includes/admin/tables.php:589 includes/admin/tables.php:594
+#: includes/admin/term-edit.php:407 includes/admin/term-edit.php:414
 msgid "Redirect"
 msgstr ""
 
-#: includes/admin/tables.php:607
+#: includes/admin/tables.php:635
 msgid "Auto-redirect (created from taxonomy conversion)"
 msgstr ""
 
-#: includes/admin/tables.php:624
+#. translators: %d: number of terms that redirect to this term
+#: includes/admin/tables.php:652
 #, php-format
 msgid "%d term redirects here"
 msgid_plural "%d terms redirect here"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/tables.php:627
+#. translators: %d: number of terms that redirect to this term
+#: includes/admin/tables.php:655
 #, php-format
 msgid "← %d"
 msgid_plural "← %d"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/tables.php:701
+#: includes/admin/tables.php:716
 msgid "Sticky for this term"
 msgstr ""
 
-#: includes/admin/tables.php:738 admin/js/htax-tables.js:80
+#: includes/admin/tables.php:756 admin/js/htax-tables.js:76
 msgid "Groups"
 msgstr ""
 
@@ -3222,16 +3374,19 @@ msgstr ""
 msgid "Tag Groups Data Found!"
 msgstr ""
 
+#. translators: 1: number of groups, 2: number of terms
 #: includes/admin/tag-groups-migrate-ui.php:80
 #, php-format
 msgid "Found %1$d Tag Groups containing %2$d terms in the database."
 msgstr ""
 
+#. translators: 1: count of new groups, e.g. "3 new groups", 2: count of new term assignments, e.g. "12 new term assignments"
 #: includes/admin/tag-groups-migrate-ui.php:95
 #, php-format
 msgid "%1$s and %2$s since your last migration."
 msgstr ""
 
+#. translators: %d: number of groups
 #: includes/admin/tag-groups-migrate-ui.php:97
 #, php-format
 msgid "%d new group"
@@ -3239,6 +3394,7 @@ msgid_plural "%d new groups"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: number of term assignments
 #: includes/admin/tag-groups-migrate-ui.php:99
 #, php-format
 msgid "%d new term assignment"
@@ -3337,85 +3493,91 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:186
+#: includes/admin/tag-groups-migrate-ui.php:172
 msgid "Retry"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:204
+#: includes/admin/tag-groups-migrate-ui.php:173
 msgid "Batch failed."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:212
-#: includes/admin/tag-groups-migrate-ui.php:269
+#. translators: %1$d: number of terms processed, %2$d: total number of terms
+#: includes/admin/tag-groups-migrate-ui.php:174
 #, php-format
 msgid "%1$d / %2$d terms"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:226
+#: includes/admin/tag-groups-migrate-ui.php:175
 msgid "Complete"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:229
+#. translators: %d: number of terms
+#: includes/admin/tag-groups-migrate-ui.php:176
 #, php-format
 msgid "%d terms could not be updated."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:232
+#: includes/admin/tag-groups-migrate-ui.php:177
 msgid "Groups that could not be created:"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:240
+#: includes/admin/tag-groups-migrate-ui.php:178
 msgid "Migration Complete!"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:241
+#. translators: %1$d: number of group assignments added, %2$d: number skipped
+#: includes/admin/tag-groups-migrate-ui.php:179
 #, php-format
 msgid "%1$d assigned, %2$d skipped."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:245
+#: includes/admin/tag-groups-migrate-ui.php:181
 msgid "View Term Groups"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:248
+#: includes/admin/tag-groups-migrate-ui.php:182
 msgid "Done"
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:253
+#: includes/admin/tag-groups-migrate-ui.php:183
 msgid "Migrating..."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:255
+#: includes/admin/tag-groups-migrate-ui.php:184
 msgid "Creating groups..."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:267
+#: includes/admin/tag-groups-migrate-ui.php:185
 msgid "Init failed."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:271
+#. translators: %1$d: groups created, %2$d: groups that already existed, %3$d: groups renamed, %4$d: groups whose hierarchy was set
+#: includes/admin/tag-groups-migrate-ui.php:186
 #, php-format
 msgid ""
 "Created %1$d groups, %2$d already existed, %3$d renamed. Hierarchy applied "
 "to %4$d."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:277
+#. translators: %1$d: number of group mappings cleared
+#: includes/admin/tag-groups-migrate-ui.php:187
 #, php-format
 msgid "Group mappings cleared (deleted in Tag Groups): %1$d."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:280
+#. translators: %s: comma-separated list of group names
+#: includes/admin/tag-groups-migrate-ui.php:188
 #, php-format
 msgid "Matched existing groups by name, now managed by Tag Groups: %s."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:283
+#. translators: %s: comma-separated list of group names
+#: includes/admin/tag-groups-migrate-ui.php:189
 #, php-format
 msgid "Renamed to tell apart groups that share a label: %s."
 msgstr ""
 
-#: includes/admin/tag-groups-migrate-ui.php:285
+#: includes/admin/tag-groups-migrate-ui.php:190
 msgid "Assigning terms..."
 msgstr ""
 
@@ -3502,106 +3664,102 @@ msgstr ""
 msgid "Save Sync Settings"
 msgstr ""
 
-#: includes/admin/tag-groups-sync-ui.php:120 includes/admin/term-icons.php:1411
+#: includes/admin/tag-groups-sync-ui.php:96 includes/admin/term-icons.php:1221
 msgid "Saving…"
 msgstr ""
 
-#: includes/admin/tag-groups-sync-ui.php:132
+#: includes/admin/tag-groups-sync-ui.php:97
 msgid "Failed to save."
 msgstr ""
 
-#: includes/admin/tag-groups-sync-ui.php:138
+#: includes/admin/tag-groups-sync-ui.php:98
 msgid ""
 "Saved. Redirecting to run the one-time full migration ahead of enabling "
 "continuous sync…"
 msgstr ""
 
-#: includes/admin/tag-groups-sync-ui.php:142
+#: includes/admin/tag-groups-sync-ui.php:99
 msgid "Saved."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:213
+#: includes/admin/term-edit-lock.php:245
 msgid "has taken over editing this term."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:214
+#: includes/admin/term-edit-lock.php:246
 msgid "Your unsaved changes have been lost."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:215 includes/admin/term-edit-lock.php:286
+#: includes/admin/term-edit-lock.php:247 includes/admin/term-edit-lock.php:331
 msgid "Go to list"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:248
+#: includes/admin/term-edit-lock.php:290
 msgid "This relationship type is currently being edited"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:249
+#: includes/admin/term-edit-lock.php:291
 msgid "This term is currently being edited"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:261
+#. translators: %s: name of the user editing it
+#: includes/admin/term-edit-lock.php:302
 #, php-format
 msgid ""
 "%s is currently editing this relationship type, which means you cannot make "
 "changes unless you take over."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:263
+#. translators: %s: name of the user editing it
+#: includes/admin/term-edit-lock.php:304
 #, php-format
 msgid ""
 "%s is currently editing this term, which means you cannot make changes "
 "unless you take over."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:266
+#: includes/admin/term-edit-lock.php:311
 msgid ""
 "If you take over, the other editor will lose access. Any unsaved changes "
 "they have will be lost."
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:271
+#: includes/admin/term-edit-lock.php:316
 msgid "Take over"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:272
+#: includes/admin/term-edit-lock.php:317
 msgid "Go back"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:277
+#: includes/admin/term-edit-lock.php:322
 msgid "Someone else has taken over"
 msgstr ""
 
-#: includes/admin/term-edit-lock.php:442
+#: includes/admin/term-edit-lock.php:491
 msgid "has taken over editing this relationship type."
 msgstr ""
 
-#: includes/admin/term-edit.php:92 includes/admin/term-edit.php:297
-#: includes/admin/term-edit.php:308
-msgid ""
-"Cannot make visible: a parent term is hidden. Make the parent term visible "
-"first."
-msgstr ""
-
-#: includes/admin/term-edit.php:158 includes/admin/term-edit.php:191
-#: admin/js/htax-tables.js:1160 admin/js/htax-term-edit.js:1635
+#: includes/admin/term-edit.php:142 includes/admin/term-edit.php:175
+#: admin/js/htax-tables.js:1147 admin/js/htax-term-edit.js:1628
 msgid "More options"
 msgstr ""
 
-#: includes/admin/term-edit.php:222 includes/admin/term-edit.php:556
-#: includes/admin/term-icons.php:1407
+#: includes/admin/term-edit.php:209 includes/admin/term-edit.php:550
+#: includes/admin/term-icons.php:1217
 msgid "term"
 msgstr ""
 
-#: includes/admin/term-edit.php:226 includes/admin/term-edit.php:230
+#: includes/admin/term-edit.php:214 includes/admin/term-edit.php:218
 msgid "Show Description"
 msgstr ""
 
-#: includes/admin/term-edit.php:237
+#: includes/admin/term-edit.php:225
 msgid "Display description below archive heading"
 msgstr ""
 
-#: includes/admin/term-edit.php:243
+#. translators: %s: taxonomy singular name
+#: includes/admin/term-edit.php:231
 #, php-format
 msgid ""
 "Show the term description, above sticky posts for this %s if any, using "
@@ -3609,11 +3767,11 @@ msgid ""
 "strong, em, a, code, br, p, ul, ol, li, blockquote, h3, h4, span."
 msgstr ""
 
-#: includes/admin/term-edit.php:304
+#: includes/admin/term-edit.php:292
 msgid "Hide this term from public view"
 msgstr ""
 
-#: includes/admin/term-edit.php:313
+#: includes/admin/term-edit.php:301
 msgid ""
 "The group archive returns a 404 to unauthorized users and the group is "
 "excluded from REST API responses and sitemaps. Subgroups are hidden "
@@ -3621,7 +3779,7 @@ msgid ""
 "this group — group expansion is unchanged."
 msgstr ""
 
-#: includes/admin/term-edit.php:315
+#: includes/admin/term-edit.php:303
 msgid ""
 "For users who can't see hidden terms (Settings → HyperTaxonomy → Display → "
 "Hidden Terms), the term archive returns a 404 and the term is treated as if "
@@ -3630,149 +3788,148 @@ msgid ""
 "through their other terms."
 msgstr ""
 
-#: includes/admin/term-edit.php:438
+#. translators: %s: taxonomy name, lowercase
+#: includes/admin/term-edit.php:424
 #, php-format
 msgid "Redirect this %s to another term"
 msgstr ""
 
-#: includes/admin/term-edit.php:444
+#: includes/admin/term-edit.php:430
 msgid "Target taxonomy:"
 msgstr ""
 
-#: includes/admin/term-edit.php:460
+#: includes/admin/term-edit.php:448
 msgid "Remove Redirect Target"
 msgstr ""
 
-#: includes/admin/term-edit.php:461
+#: includes/admin/term-edit.php:449
 msgid "Remove redirect target:"
 msgstr ""
 
-#: includes/admin/term-edit.php:467 includes/admin/term-edit.php:470
+#: includes/admin/term-edit.php:458 includes/admin/term-edit.php:461
 msgid "Set redirect target"
 msgstr ""
 
-#: includes/admin/term-edit.php:473 includes/admin/term-edit.php:474
-#: admin/js/htax-term-edit.js:216
+#: includes/admin/term-edit.php:464 includes/admin/term-edit.php:465
+#: admin/js/htax-term-edit.js:215
 msgid "Choose redirect target..."
 msgstr ""
 
-#: includes/admin/term-edit.php:475
+#: includes/admin/term-edit.php:466
 msgid "Change redirect target..."
 msgstr ""
 
-#: includes/admin/term-edit.php:524 includes/admin/term-edit.php:531
+#: includes/admin/term-edit.php:518 includes/admin/term-edit.php:525
 msgid "Archive Settings"
 msgstr ""
 
-#: includes/admin/term-edit.php:541
+#: includes/admin/term-edit.php:535
 msgid "Posts per page:"
 msgstr ""
 
-#: includes/admin/term-edit.php:553
+#: includes/admin/term-edit.php:547
 msgid "tag"
 msgstr ""
 
-#: includes/admin/term-edit.php:560
+#. translators: %1$s: taxonomy name, lowercase, %2$d: posts per page from the Reading settings
+#: includes/admin/term-edit.php:554
 #, php-format
 msgid ""
 "Override WordPress Reading Settings for this %1$s's archive. Leave empty to "
 "use default (%2$d posts)."
 msgstr ""
 
-#: includes/admin/term-edit.php:571
+#: includes/admin/term-edit.php:565
 msgid "Maximum sticky posts:"
 msgstr ""
 
-#: includes/admin/term-edit.php:584
+#. translators: %1$s: taxonomy name, lowercase, %2$d: maximum number of sticky posts in the plugin settings
+#: includes/admin/term-edit.php:578
 #, php-format
 msgid ""
 "Maximum sticky posts for this %1$s's archive. Leave empty to use global "
 "setting (%2$d posts). Automatically adjusted down if posts per page is lower."
 msgstr ""
 
-#: includes/admin/term-edit.php:594
+#: includes/admin/term-edit.php:588
 msgid "Sort order:"
 msgstr ""
 
-#: includes/admin/term-edit.php:598
-#: includes/shortcodes/class-sort-order.php:129 blocks/shared/components.js:221
+#: includes/admin/term-edit.php:592
+#: includes/shortcodes/class-sort-order.php:137 blocks/shared/components.js:221
 msgid "Ascending — click to toggle"
 msgstr ""
 
-#: includes/admin/term-edit.php:599
-#: includes/shortcodes/class-sort-order.php:130 blocks/shared/components.js:222
+#: includes/admin/term-edit.php:593
+#: includes/shortcodes/class-sort-order.php:138 blocks/shared/components.js:222
 msgid "Descending — click to toggle"
 msgstr ""
 
-#: includes/admin/term-edit.php:601
+#: includes/admin/term-edit.php:595
 msgid "site default"
 msgstr ""
 
-#: includes/admin/term-edit.php:604 includes/admin/term-edit.php:605
+#: includes/admin/term-edit.php:598 includes/admin/term-edit.php:599
 msgid "Add sort criterion"
 msgstr ""
 
-#: includes/admin/term-edit.php:610
-#: includes/shortcodes/class-filter-options.php:139
-#: includes/shortcodes/class-filter-options.php:1035
-#: includes/shortcodes/class-sort-order.php:39
+#: includes/admin/term-edit.php:604
+#: includes/shortcodes/class-filter-options.php:151
+#: includes/shortcodes/class-filter-options.php:1047
+#: includes/shortcodes/class-sort-order.php:41
 #: blocks/ht-sort-order-options/src/index.js:21
 msgid "Date"
 msgstr ""
 
-#: includes/admin/term-edit.php:611
+#: includes/admin/term-edit.php:605
 msgid "Last modified"
 msgstr ""
 
-#: includes/admin/term-edit.php:612 includes/shortcodes/class-sort-order.php:41
+#: includes/admin/term-edit.php:606 includes/shortcodes/class-sort-order.php:43
 #: blocks/ht-sort-order-options/src/index.js:23 blocks/shared/components.js:150
 msgid "Title"
 msgstr ""
 
-#: includes/admin/term-edit.php:613
-#: includes/shortcodes/class-filter-options.php:184
-#: includes/shortcodes/class-filter-options.php:1047
-#: includes/shortcodes/class-sort-order.php:42
+#: includes/admin/term-edit.php:607
+#: includes/shortcodes/class-filter-options.php:202
+#: includes/shortcodes/class-filter-options.php:1059
+#: includes/shortcodes/class-sort-order.php:44
 #: blocks/ht-sort-order-options/src/index.js:24 blocks/shared/components.js:151
 msgid "Author"
 msgstr ""
 
-#: includes/admin/term-edit.php:614 includes/shortcodes/class-sort-order.php:43
+#: includes/admin/term-edit.php:608 includes/shortcodes/class-sort-order.php:45
 #: blocks/ht-sort-order-options/src/index.js:25
 msgid "Comments"
 msgstr ""
 
-#: includes/admin/term-edit.php:622
+#: includes/admin/term-edit.php:616
 msgid ""
 "Override the default post sort order for this term's archive. Click + to add "
 "criteria; drag pills to reorder."
 msgstr ""
 
-#: includes/admin/term-edit.php:681
-msgid ""
-"Cannot make term visible: a parent term is hidden. Make the parent term "
-"visible first."
-msgstr ""
-
-#: includes/admin/term-edit.php:720
+#: includes/admin/term-edit.php:696
 msgid "Term visibility settings saved successfully."
 msgstr ""
 
-#: includes/admin/term-edit.php:928 admin/js/htax-term-edit.js:1327
+#. translators: %s: group name
+#: includes/admin/term-edit.php:914 admin/js/htax-term-edit.js:1329
 #, javascript-format, php-format
 msgid "Remove from group %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:929 admin/js/htax-term-edit.js:1328
-#: admin/js/htax-term-edit.js:1341
+#: includes/admin/term-edit.php:915 admin/js/htax-term-edit.js:1330
+#: admin/js/htax-term-edit.js:1343
 msgid "Remove:"
 msgstr ""
 
-#: includes/admin/term-edit.php:937 includes/admin/term-edit.php:939
+#: includes/admin/term-edit.php:923 includes/admin/term-edit.php:925
 msgid "Add to groups"
 msgstr ""
 
-#: includes/admin/term-edit.php:964
+#. translators: %s: taxonomy singular name
+#: includes/admin/term-edit.php:950
 #, php-format
 msgid ""
 "Assign this %s to one or more groups. Group members are displayed together "
@@ -3780,111 +3937,122 @@ msgid ""
 "relationship participation drives archive logic and PowerSearch relevance."
 msgstr ""
 
-#: includes/admin/term-edit.php:1152
+#: includes/admin/term-edit.php:1186
 msgid "Groups:"
 msgstr ""
 
-#: includes/admin/term-edit.php:1160 admin/js/htax-term-edit.js:1340
+#. translators: %s: group name
+#: includes/admin/term-edit.php:1197 admin/js/htax-term-edit.js:1342
 #, javascript-format, php-format
 msgid "Remove group %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1161 admin/js/htax-term-edit.js:633
+#: includes/admin/term-edit.php:1198 admin/js/htax-term-edit.js:638
 msgid "Remove group:"
 msgstr ""
 
-#: includes/admin/term-edit.php:1169 includes/admin/term-edit.php:1171
+#: includes/admin/term-edit.php:1206 includes/admin/term-edit.php:1208
 msgid "Add group"
 msgstr ""
 
-#: includes/admin/term-edit.php:1276
+#: includes/admin/term-edit.php:1323
 msgid ""
 "Overridden — this term is also excluded, so this direct include has no "
 "effect on the archive."
 msgstr ""
 
-#: includes/admin/term-edit.php:1295
+#: includes/admin/term-edit.php:1346
 msgid "Redirects here"
 msgstr ""
 
-#: includes/admin/term-edit.php:1297
+#: includes/admin/term-edit.php:1348
 msgid "Redirects elsewhere — inclusions not in effect"
 msgstr ""
 
-#: includes/admin/term-edit.php:1301 includes/admin/term-edit.php:1813
-#: includes/admin/term-edit.php:1897 includes/admin/term-edit.php:1908
-#: admin/js/htax-term-edit.js:434
+#. translators: %s: taxonomy name, lowercase
+#. translators: %s: term name
+#: includes/admin/term-edit.php:1352 includes/admin/term-edit.php:1855
+#: includes/admin/term-edit.php:1947 includes/admin/term-edit.php:1961
+#: admin/js/htax-term-edit.js:435
 #, javascript-format, php-format
 msgid "Remove %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1317 includes/admin/term-edit.php:1319
+#. translators: %s: taxonomy name, lowercase
+#: includes/admin/term-edit.php:1369 includes/admin/term-edit.php:1371
 #, php-format
 msgid "Add %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1334
+#: includes/admin/term-edit.php:1386
 msgid "via groups:"
 msgstr ""
 
-#: includes/admin/term-edit.php:1678 includes/admin/term-edit.php:1682
+#: includes/admin/term-edit.php:1705 includes/admin/term-edit.php:1709
 msgid "Term Relationships"
 msgstr ""
 
-#: includes/admin/term-edit.php:1688
+#: includes/admin/term-edit.php:1715
 msgid "Hide indirect and reverse relationships"
 msgstr ""
 
-#: includes/admin/term-edit.php:1700
+#: includes/admin/term-edit.php:1727
 msgid "Containers / Includes"
 msgstr ""
 
-#: includes/admin/term-edit.php:1724
+#. translators: %s: taxonomy name, plural
+#: includes/admin/term-edit.php:1751
 #, php-format
 msgid "Container %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1747
+#. translators: %1$s: taxonomy name, plural and lowercase, %2$s: taxonomy name, lowercase
+#: includes/admin/term-edit.php:1777
 #, php-format
 msgid "Archives of each of these %1$s will include posts with this %2$s."
 msgstr ""
 
-#: includes/admin/term-edit.php:1755
+#. translators: %s: taxonomy name, plural
+#: includes/admin/term-edit.php:1786
 #, php-format
 msgid "Included %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1779
+#. translators: %1$s: taxonomy name, lowercase, %2$s: taxonomy name, plural and lowercase
+#: includes/admin/term-edit.php:1813
 #, php-format
 msgid "This %1$s's archive will include posts with any of these %2$s."
 msgstr ""
 
-#: includes/admin/term-edit.php:1788
+#. translators: %s: taxonomy name, plural
+#: includes/admin/term-edit.php:1823
 #, php-format
 msgid "Excluded %s"
 msgstr ""
 
-#: includes/admin/term-edit.php:1820 includes/admin/term-edit.php:1822
-#: includes/admin/term-edit.php:1913 includes/admin/term-edit.php:1915
+#: includes/admin/term-edit.php:1862 includes/admin/term-edit.php:1864
+#: includes/admin/term-edit.php:1966 includes/admin/term-edit.php:1968
 msgid "Add term"
 msgstr ""
 
-#: includes/admin/term-edit.php:1831
+#. translators: %s: taxonomy name, plural and lowercase
+#: includes/admin/term-edit.php:1873
 #, php-format
 msgid "Remove specific %s from the included set."
 msgstr ""
 
-#: includes/admin/term-edit.php:1833
+#: includes/admin/term-edit.php:1875
 msgid "Also applies to custom inclusion-based relationships."
 msgstr ""
 
-#: includes/admin/term-edit.php:1925
+#: includes/admin/term-edit.php:1978
 msgid ""
 "Arrows show which side added the link. You can remove links from either side "
 "here."
 msgstr ""
 
-#: includes/admin/term-icons.php:95
+#. translators: 1: required width px, 2: required height px
+#: includes/admin/term-icons.php:88
 #, php-format
 msgid ""
 "Required: %1$d×%2$d px exactly, or larger (you will be prompted to crop). "
@@ -3900,94 +4068,109 @@ msgstr ""
 msgid "Term icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:275 includes/admin/term-icons.php:1435
-#: admin/js/htax-group-admin.js:51
+#: includes/admin/term-icons.php:276 includes/admin/term-icons.php:1245
 msgid "Replace Icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:275 includes/admin/term-icons.php:316
-#: includes/admin/term-icons.php:1434 admin/js/htax-group-admin.js:74
+#: includes/admin/term-icons.php:276 includes/admin/term-icons.php:316
+#: includes/admin/term-icons.php:1244
 msgid "Upload Icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:615
+#: includes/admin/term-icons.php:395
+#: includes/core/relationship-types-rest.php:146
+#: includes/core/relationship-types-rest.php:153 includes/core/rest-api.php:418
+#: includes/core/term-conversion.php:130
+msgid "Term not found."
+msgstr ""
+
+#: includes/admin/term-icons.php:399
+msgid "Icons are turned off for this taxonomy."
+msgstr ""
+
+#: includes/admin/term-icons.php:409
 msgid ""
 "Invalid file format. Please upload an image file in one of the supported "
 "formats."
 msgstr ""
 
-#: includes/admin/term-icons.php:629
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/term-icons.php:419
 #, php-format
 msgid ""
 "Image must be at least %1$d×%2$d pixels. Please upload an image at least "
 "this size."
 msgstr ""
 
-#: includes/admin/term-icons.php:949
+#: includes/admin/term-icons.php:774
 msgid "Invalid crop parameters."
 msgstr ""
 
-#: includes/admin/term-icons.php:953
+#: includes/admin/term-icons.php:778
 msgid "Invalid attachment."
 msgstr ""
 
-#: includes/admin/term-icons.php:959 includes/admin/term-icons.php:965
-#: includes/admin/term-icons.php:1412
+#: includes/admin/term-icons.php:784 includes/admin/term-icons.php:790
+#: includes/admin/term-icons.php:1222
 msgid "Crop failed. Please try again."
 msgstr ""
 
-#: includes/admin/term-icons.php:990
+#: includes/admin/term-icons.php:815
 msgid "Could not determine the file format of the cropped image."
 msgstr ""
 
-#: includes/admin/term-icons.php:1029
-#: includes/classes/class-search-index.php:1333
-#: includes/classes/class-search-index.php:1402
+#: includes/admin/term-icons.php:856
+#: includes/classes/class-search-index.php:1394
+#: includes/classes/class-search-index.php:1474
 msgid "Unauthorized access."
 msgstr ""
 
-#: includes/admin/term-icons.php:1059
+#: includes/admin/term-icons.php:886
 msgid "Failed to retrieve terms."
 msgstr ""
 
-#: includes/admin/term-icons.php:1113
+#. translators: %d: number of icons deleted
+#: includes/admin/term-icons.php:905
 #, php-format
 msgid "Successfully deleted %d icon."
 msgid_plural "Successfully deleted %d icons."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/term-icons.php:1404
+#: includes/admin/term-icons.php:1214
 msgid "Select Icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:1405
+#: includes/admin/term-icons.php:1215
 msgid "Use as icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:1407
+#. translators: %s: singular taxonomy name, e.g. "tag" or "category"
+#: includes/admin/term-icons.php:1217
 #, php-format
 msgid ""
 "Remove this icon? The image will remain in the Media Library, but will no "
 "longer be associated with this %s."
 msgstr ""
 
-#: includes/admin/term-icons.php:1408
+#: includes/admin/term-icons.php:1218
 msgid "Crop Icon"
 msgstr ""
 
-#: includes/admin/term-icons.php:1409
+#: includes/admin/term-icons.php:1219
 msgid "Crop & use"
 msgstr ""
 
-#: includes/admin/term-icons.php:1416
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/term-icons.php:1226
 #, php-format
 msgid ""
 "Image is too small. Required minimum: %1$d×%2$d px. Please upload a larger "
 "image."
 msgstr ""
 
-#: includes/admin/term-icons.php:1421
+#. translators: 1: SVG natural width, 2: SVG natural height, 3: configured icon width, 4: configured icon height
+#: includes/admin/term-icons.php:1231
 #, php-format
 msgid ""
 "This SVG's natural size is %1$d×%2$d px, but the icon slot is %3$d×%4$d px — "
@@ -3995,176 +4178,207 @@ msgid ""
 "anyway?"
 msgstr ""
 
-#: includes/admin/term-icons.php:1425
+#. translators: %1$d: width in pixels, %2$d: height in pixels
+#: includes/admin/term-icons.php:1235
 #, php-format
 msgid ""
 "Drag the selection to choose which %1$d×%2$d px region to use. The selection "
 "size is fixed — only its position can be moved."
 msgstr ""
 
-#: includes/classes/class-blocks.php:217 includes/classes/class-blocks.php:218
-#: includes/shortcodes/class-sort-order.php:99
-#: includes/shortcodes/class-sort-order.php:100
-#: includes/shortcodes/class-sort-order.php:190
-#: includes/shortcodes/class-sort-order.php:191
+#: includes/classes/class-blocks.php:235 includes/classes/class-blocks.php:236
+#: includes/shortcodes/class-sort-order.php:107
+#: includes/shortcodes/class-sort-order.php:108
+#: includes/shortcodes/class-sort-order.php:201
+#: includes/shortcodes/class-sort-order.php:202
 #: blocks/ht-sort-order-options/src/index.js:49
 #: blocks/ht-sort-order-options/src/index.js:165
 #: blocks/ht-sort-order-options/src/index.js:173
 msgid "Sort"
 msgstr ""
 
-#: includes/classes/class-hierarchical-checklist.php:219
+#: includes/classes/class-hierarchical-checklist.php:231
 msgid "Select Term Groups..."
 msgstr ""
 
-#: includes/classes/class-hierarchical-checklist.php:239
+#. translators: %d: number of selected term groups
+#: includes/classes/class-hierarchical-checklist.php:251
 #, php-format
 msgid "%d Term Group"
 msgid_plural "%d Term Groups"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/classes/class-hierarchical-checklist.php:262
-#: includes/classes/class-power-search.php:124
+#: includes/classes/class-hierarchical-checklist.php:274
+#: includes/classes/class-power-search.php:135
 msgid "Search..."
 msgstr ""
 
-#: includes/classes/class-hierarchical-checklist.php:266
-#: includes/classes/class-hierarchical-checklist.php:328
+#: includes/classes/class-hierarchical-checklist.php:278
+#: includes/classes/class-hierarchical-checklist.php:340
 msgid "No items found."
 msgstr ""
 
-#: includes/classes/class-power-search.php:100
+#: includes/classes/class-power-search.php:109
 msgid "Searching..."
 msgstr ""
 
-#: includes/classes/class-power-search.php:101
+#: includes/classes/class-power-search.php:110
 msgid "No results found."
 msgstr ""
 
-#: includes/classes/class-power-search.php:102
+#: includes/classes/class-power-search.php:111
 msgid "An error occurred during search."
 msgstr ""
 
-#: includes/classes/class-power-search.php:104
-#: includes/classes/class-power-search.php:279
+#. translators: %d: minimum number of characters
+#: includes/classes/class-power-search.php:113
+#: includes/classes/class-power-search.php:293
 #, php-format
 msgid "Please enter at least %d characters."
 msgstr ""
 
-#: includes/classes/class-power-search.php:105
-#: includes/classes/class-search-widget.php:3724
+#. translators: pagination previous button label
+#: includes/classes/class-power-search.php:114
+#: includes/classes/class-search-widget.php:3837
 msgid "Previous"
 msgstr ""
 
-#: includes/classes/class-power-search.php:106
-#: includes/classes/class-search-widget.php:3726
+#. translators: pagination next button label
+#: includes/classes/class-power-search.php:115
+#: includes/classes/class-search-widget.php:3839
 msgid "Next"
 msgstr ""
 
-#: includes/classes/class-power-search.php:108
-#: includes/classes/class-search-widget.php:3728
-#: includes/shortcodes/class-post-list.php:958
+#. translators: %1$d: current page number, %2$d: total number of pages
+#. translators: 1: current page, 2: total pages
+#. translators: 1: current page number, 2: total page count
+#: includes/classes/class-power-search.php:117
+#: includes/classes/class-search-widget.php:3841
+#: includes/shortcodes/class-post-list.php:1017
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr ""
 
-#: includes/classes/class-search-index.php:1347
+#: includes/classes/class-search-index.php:1408
 msgid "Database error. Check logs."
 msgstr ""
 
-#: includes/classes/class-search-index.php:1364
+#. translators: %d: number of posts
+#: includes/classes/class-search-index.php:1425
 #, php-format
 msgid "Index cleared. Rebuilding %d posts..."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:935
+#: includes/classes/class-search-widget.php:154
+msgid "Search needs JavaScript. Please turn it on in your browser."
+msgstr ""
+
+#: includes/classes/class-search-widget.php:651
+msgctxt "search field group relation"
+msgid "OR"
+msgstr ""
+
+#: includes/classes/class-search-widget.php:651
+msgctxt "search field group relation"
+msgid "AND"
+msgstr ""
+
+#: includes/classes/class-search-widget.php:992
 msgid "Enter search terms..."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:1083
-#: includes/classes/class-search-widget.php:3732
+#: includes/classes/class-search-widget.php:1144
+#: includes/classes/class-search-widget.php:3845
 msgid "Type to search..."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:1166
+#. translators: %d: the least number of items the visitor must select
+#: includes/classes/class-search-widget.php:1227
 #, php-format
 msgid "Please select at least %d item."
 msgid_plural "Please select at least %d items."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/classes/class-search-widget.php:1170
+#. translators: %d: the most items the visitor may select
+#: includes/classes/class-search-widget.php:1231
 #, php-format
 msgid "Please select no more than %d item."
 msgid_plural "Please select no more than %d items."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/classes/class-search-widget.php:2142
+#: includes/classes/class-search-widget.php:2174
 msgid "Select..."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:2192
+#: includes/classes/class-search-widget.php:2230
 msgid "Show advanced options"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:2193
+#: includes/classes/class-search-widget.php:2231
 msgid "Hide advanced options"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:2271
+#: includes/classes/class-search-widget.php:2312
 msgid "Search results navigation"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3441
+#: includes/classes/class-search-widget.php:3532
 msgid "Invalid fields format."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3454
+#: includes/classes/class-search-widget.php:3538
 msgid "Invalid field type."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3719
+#: includes/classes/class-search-widget.php:3832
 msgid "No results found"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3720
+#: includes/classes/class-search-widget.php:3833
 msgid "An error occurred"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3722
+#. translators: {n} is replaced with the minimum character count
+#: includes/classes/class-search-widget.php:3835
 msgid "Please enter at least {n} characters."
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3729
+#: includes/classes/class-search-widget.php:3842
 msgid "Current Location"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3731
+#. translators: %s: post author display name, shown after the date in search result meta
+#: includes/classes/class-search-widget.php:3844
 #, php-format
 msgid "by %s"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3733
+#: includes/classes/class-search-widget.php:3846
 msgid "Maximum items reached"
 msgstr ""
 
-#: includes/classes/class-search-widget.php:3737
+#. translators: {id} is replaced with the term ID; shown when a term's name is unknown
+#: includes/classes/class-search-widget.php:3850
 msgid "Term {id}"
 msgstr ""
 
+#. translators: %s: Current PHP version
 #: includes/core/compatibility.php:27
 #, php-format
 msgid "HyperTaxonomy requires PHP 7.4 or higher. You are running PHP %s."
 msgstr ""
 
+#. translators: %s: Current WordPress version
 #: includes/core/compatibility.php:37
 #, php-format
 msgid ""
 "HyperTaxonomy requires WordPress 6.6 or higher. You are running WordPress %s."
 msgstr ""
 
+#. translators: %s: PHP extension name
 #: includes/core/compatibility.php:48
 #, php-format
 msgid "HyperTaxonomy requires the PHP %s extension to be installed."
@@ -4196,156 +4410,183 @@ msgstr ""
 msgid "Please reinstall the plugin to restore missing files."
 msgstr ""
 
-#: includes/core/functions.php:105
+#: includes/core/frontend.php:205
+msgid "Pinned"
+msgstr ""
+
+#: includes/core/functions.php:27 includes/shortcodes/class-term-groups.php:96
+msgid "The Term Groups taxonomy is not registered."
+msgstr ""
+
+#. translators: %s: comma-separated database table names
+#: includes/core/functions.php:33
+#, php-format
+msgid "Missing database tables: %s"
+msgstr ""
+
+#: includes/core/functions.php:70
 msgid "Documentation"
 msgstr ""
 
-#: includes/core/functions.php:106
+#: includes/core/functions.php:71
 msgid "Support"
 msgstr ""
 
-#: includes/core/functions.php:565
+#: includes/core/functions.php:348
 msgid "Creating new tags is disabled. Please select from existing tags."
 msgstr ""
 
-#: includes/core/group-functions.php:168
+#: includes/core/group-functions.php:169
 msgid "Invalid term."
 msgstr ""
 
-#: includes/core/group-functions.php:177
+#: includes/core/group-functions.php:178
 msgid ""
 "Term Groups cannot be assigned to other Term Groups via group membership. "
 "Use the native WordPress parent field instead."
 msgstr ""
 
-#: includes/core/helpers.php:555
+#. translators: %s: name of the operation that failed
+#: includes/core/helpers.php:679
 #, php-format
 msgid "HyperTaxonomy database error during: %s. Check error logs for details."
 msgstr ""
 
-#: includes/core/post-editor-rest.php:75
+#: includes/core/post-editor-rest.php:94
 msgid "Post not found."
 msgstr ""
 
-#: includes/core/relationship-types-rest.php:146 includes/core/rest-api.php:460
-#: includes/core/term-conversion.php:129
-msgid "Term not found."
-msgstr ""
-
-#: includes/core/relationship-types.php:183
+#: includes/core/relationship-types.php:182
 msgid "Slug must be 1–80 lowercase letters, digits, or hyphens."
 msgstr ""
 
-#: includes/core/relationship-types.php:190
+#: includes/core/relationship-types.php:189
 msgid "Built-in relationship types cannot be modified."
 msgstr ""
 
-#: includes/core/relationship-types.php:194
+#: includes/core/relationship-types.php:193
 msgid "A relationship type with this slug already exists."
 msgstr ""
 
-#: includes/core/relationship-types.php:198
+#: includes/core/relationship-types.php:197
 msgid "Relationship type not found."
 msgstr ""
 
-#: includes/core/relationship-types.php:210
+#: includes/core/relationship-types.php:209
 msgid "The specified core type is not registered."
 msgstr ""
 
-#: includes/core/relationship-types.php:213
+#: includes/core/relationship-types.php:212
 msgid "That base type is not user-mappable."
 msgstr ""
 
-#: includes/core/relationship-types.php:227
+#: includes/core/relationship-types.php:226
 msgid ""
 "Inclusion-based types require exactly one taxonomy, the same for source and "
 "target."
 msgstr ""
 
-#: includes/core/relationship-types.php:257
+#: includes/core/relationship-types.php:256
 msgid "Label and inverse label must be different."
 msgstr ""
 
-#: includes/core/relationship-types.php:275
+#. translators: 1: submitted label, 2: existing type label
+#: includes/core/relationship-types.php:274
 #, php-format
 msgid "The label \"%1$s\" is already used by the \"%2$s\" type."
 msgstr ""
 
-#: includes/core/relationship-types.php:286
+#. translators: 1: submitted inverse label, 2: existing type label
+#: includes/core/relationship-types.php:285
 #, php-format
 msgid "The inverse label \"%1$s\" is already used by the \"%2$s\" type."
 msgstr ""
 
-#: includes/core/relationship-types.php:693
-msgid "Use the dedicated API for this relationship type."
-msgstr ""
-
-#: includes/core/relationship-types.php:698
-msgid "Relationship type not registered."
-msgstr ""
-
-#: includes/core/relationship-types.php:705
-msgid "Source term ID is invalid."
+#: includes/core/relationship-types.php:300
+msgid "Another update is in progress. Please try again."
 msgstr ""
 
 #: includes/core/relationship-types.php:708
+msgid "Use the dedicated API for this relationship type."
+msgstr ""
+
+#: includes/core/relationship-types.php:713
+msgid "Relationship type not registered."
+msgstr ""
+
+#: includes/core/relationship-types.php:720
+msgid "Source term ID is invalid."
+msgstr ""
+
+#: includes/core/relationship-types.php:723
 msgid "Target term ID is invalid."
 msgstr ""
 
-#: includes/core/relationship-types.php:717
+#: includes/core/relationship-types.php:793
 msgid "A relationship cannot have group terms on both source and target."
 msgstr ""
 
-#: includes/core/relationship-types.php:722
-msgid "A term cannot include itself."
+#: includes/core/relationship-types.php:796
+msgid "Only inclusion-based relationships can have a group on one side."
 msgstr ""
 
-#: includes/core/relationship-types.php:727
+#: includes/core/relationship-types.php:799
+msgid "A term cannot have a relationship with itself."
+msgstr ""
+
+#: includes/core/relationship-types.php:802
 msgid "Source term taxonomy is not allowed for this relationship type."
 msgstr ""
 
-#: includes/core/relationship-types.php:730
+#: includes/core/relationship-types.php:805
 msgid "Target term taxonomy is not allowed for this relationship type."
 msgstr ""
 
-#: includes/core/relationship-types.php:735
+#: includes/core/relationship-types.php:809
 msgid "Includes-type relationships must connect terms in the same taxonomy."
 msgstr ""
 
-#: includes/core/relationship-types.php:1058
+#: includes/core/relationship-types.php:1100
 msgid "Member of"
 msgstr ""
 
-#: includes/core/relationship-types.php:1059
+#: includes/core/relationship-types.php:1101
 msgid "Contains member"
 msgstr ""
 
-#: includes/core/relationship-types.php:1068
+#: includes/core/relationship-types.php:1110
 msgid "Is included into"
 msgstr ""
 
-#: includes/core/relationship-types.php:1076
+#: includes/core/relationship-types.php:1118
 msgid "Excludes"
 msgstr ""
 
-#: includes/core/relationship-types.php:1077
+#: includes/core/relationship-types.php:1119
 msgid "Is excluded from"
 msgstr ""
 
-#: includes/core/relationship-types.php:1085
+#: includes/core/relationship-types.php:1127
 msgid "Redirects to"
 msgstr ""
 
-#: includes/core/relationship-types.php:1086
+#: includes/core/relationship-types.php:1128
 msgid "Target of redirect from"
 msgstr ""
 
-#: includes/core/search.php:1052
+#. translators: %s: number of search results
+#: includes/core/search.php:950
 #, php-format
 msgid "%s result found"
 msgid_plural "%s results found"
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: %s: comma-separated list of term names
+#: includes/core/settings-store.php:328
+#, php-format
+msgid " (including: %s)"
+msgstr ""
 
 #: includes/core/strength-models.php:34
 msgid "HyperTaxonomy (term frequency)"
@@ -4357,52 +4598,53 @@ msgid ""
 "excerpt, and body."
 msgstr ""
 
-#: includes/core/strength-models.php:318
+#: includes/core/strength-models.php:321
 msgid ""
 "The built-in strength model is maintained by HyperTaxonomy and cannot be set "
 "directly."
 msgstr ""
 
-#: includes/core/strength-models.php:323
+#. translators: %s: strength model key
+#: includes/core/strength-models.php:326
 #, php-format
 msgid ""
 "Strength model \"%s\" is not registered. Call htax_register_strength_model() "
 "first."
 msgstr ""
 
-#: includes/core/strength-models.php:328
+#: includes/core/strength-models.php:331
 msgid "A post ID and at least one term strength are required."
 msgstr ""
 
-#: includes/core/strength-models.php:335
+#: includes/core/strength-models.php:338
 msgid "Term strengths must map positive term IDs to numbers."
 msgstr ""
 
-#: includes/core/strength-models.php:339
+#: includes/core/strength-models.php:342
 msgid "Term strengths must be calibrated to the range 0–1."
 msgstr ""
 
-#: includes/core/strength-models.php:354
+#: includes/core/strength-models.php:359
 msgid "Could not read the search index."
 msgstr ""
 
-#: includes/core/strength-models.php:367
+#: includes/core/strength-models.php:372
 msgid ""
 "Every term must be directly assigned to the post in the search index "
 "(published post of an indexed post type)."
 msgstr ""
 
-#: includes/core/strength-models.php:378
+#: includes/core/strength-models.php:383
 msgid "Could not write term strengths."
 msgstr ""
 
-#: includes/core/strength-models.php:412
+#: includes/core/strength-models.php:417
 msgid ""
 "The built-in strength model is maintained by HyperTaxonomy and cannot be "
 "removed."
 msgstr ""
 
-#: includes/core/strength-models.php:427
+#: includes/core/strength-models.php:432
 msgid "Could not remove term strengths."
 msgstr ""
 
@@ -4499,32 +4741,34 @@ msgid ""
 "taxonomies."
 msgstr ""
 
-#: includes/core/term-conversion.php:124
+#: includes/core/term-conversion.php:125
 msgid "Invalid target taxonomy."
 msgstr ""
 
-#: includes/core/term-conversion.php:136
+#: includes/core/term-conversion.php:137
 msgid "Term is already in the target taxonomy."
 msgstr ""
 
-#: includes/core/term-conversion.php:142
+#: includes/core/term-conversion.php:143
 msgid "Conversions involving the group taxonomy are not supported."
 msgstr ""
 
-#: includes/core/term-conversion.php:163
+#. translators: 1: term name, 2: target taxonomy label
+#: includes/core/term-conversion.php:164
 #, php-format
 msgid ""
 "A term named \"%1$s\" already exists in %2$s. Rename this term or the "
 "existing one first, then retry the conversion."
 msgstr ""
 
-#: includes/core/term-conversion.php:181
+#: includes/core/term-conversion.php:182
 msgid ""
 "This is the site's default category. Change the default category under "
 "Settings > Writing before converting this term."
 msgstr ""
 
-#: includes/core/term-conversion.php:207
+#. translators: 1: term_group value, 2: target taxonomy label
+#: includes/core/term-conversion.php:208
 #, php-format
 msgid ""
 "This term shares a term_group value (%1$d) with another term already in "
@@ -4533,170 +4777,208 @@ msgid ""
 "first."
 msgstr ""
 
-#: includes/core/term-conversion.php:222
+#: includes/core/term-conversion.php:223
 msgid ""
 "This term is already a redirect. Remove the redirect on the term edit screen "
 "before converting."
 msgstr ""
 
-#: includes/core/term-conversion.php:267 includes/core/term-conversion.php:373
+#: includes/core/term-conversion.php:275 includes/core/term-conversion.php:370
 msgid "Failed to create the term in the target taxonomy."
 msgstr ""
 
-#: includes/core/term-conversion.php:293 includes/core/term-conversion.php:400
+#: includes/core/term-conversion.php:301 includes/core/term-conversion.php:397
 msgid ""
 "Database error moving posts to the new term; the term was not converted."
 msgstr ""
 
-#: includes/core/term-conversion.php:489
+#. translators: %d: term ID
+#: includes/core/term-conversion.php:499
 #, php-format
 msgid "Term #%d not found in source taxonomy."
 msgstr ""
 
-#: includes/core/term-conversion.php:1022
+#. translators: 1: original term name, 2: target taxonomy singular label
+#: includes/core/term-conversion.php:988
 #, php-format
 msgid "Redirect to %1$s (%2$s)"
 msgstr ""
 
-#: includes/core/term-merge.php:53
-msgid "You do not have permission to merge terms."
-msgstr ""
-
-#: includes/core/term-merge.php:57
+#: includes/core/term-merge.php:64
 msgid "No source terms specified."
 msgstr ""
 
-#: includes/core/term-merge.php:68
+#: includes/core/term-merge.php:75
 msgid "The specified taxonomy is not enabled for HyperTaxonomy."
 msgstr ""
 
-#: includes/core/term-merge.php:73
+#: includes/core/term-merge.php:81
+msgid "Term Groups cannot be merged."
+msgstr ""
+
+#: includes/core/term-merge.php:86
 msgid "Target term not found."
 msgstr ""
 
-#: includes/core/term-merge.php:77
+#: includes/core/term-merge.php:90
 msgid "Target term cannot be one of the source terms."
 msgstr ""
 
-#: includes/core/term-merge.php:88
+#. translators: %d: term ID
+#: includes/core/term-merge.php:101
 #, php-format
 msgid "Source term %d not found in the specified taxonomy."
 msgstr ""
 
-#: includes/core/term-merge.php:104
+#: includes/core/term-merge.php:117
 msgid "Could not resolve target term_taxonomy_id."
 msgstr ""
 
-#: includes/core/term-merge.php:329
+#: includes/core/term-merge.php:333
 msgid "Database error during term merge; all changes rolled back."
 msgstr ""
 
-#: includes/core/term-meta.php:344
+#: includes/core/term-meta.php:350
 msgid ""
 "IDs of the terms whose posts this term's archive includes (HyperTaxonomy "
 "inclusions, group and container-group inclusions, after exclusions). Read-"
 "only."
 msgstr ""
 
-#: includes/core/term-meta.php:345
+#: includes/core/term-meta.php:351
 msgid "IDs of the terms whose archives include this term's posts. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:346
+#: includes/core/term-meta.php:352
 msgid "IDs of this term's synonyms. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:347
+#: includes/core/term-meta.php:353
 msgid "IDs of the Term Groups this term is assigned to. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:348
+#: includes/core/term-meta.php:354
 msgid ""
 "IDs of every term whose posts this term's archive shows, including the term "
 "and its child terms. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:349
+#: includes/core/term-meta.php:355
 msgid ""
 "External identifier URIs for this term, such as knowledge-base links. Read-"
 "only."
 msgstr ""
 
-#: includes/core/term-meta.php:350
+#: includes/core/term-meta.php:356
 msgid "Locations of this term, when the taxonomy shares them. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:351
+#: includes/core/term-meta.php:357
 msgid ""
 "IDs of the posts pinned to the top of this term's archive, newest first. "
 "Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:352
+#: includes/core/term-meta.php:358
 msgid "ID of the term this term redirects to, or 0. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:353 includes/core/term-meta.php:356
+#: includes/core/term-meta.php:359 includes/core/term-meta.php:362
 msgid "URL of this term's icon at the large size. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:354
+#: includes/core/term-meta.php:360
 msgid "URL of this term's icon at the small size. Read-only."
 msgstr ""
 
-#: includes/core/term-meta.php:355
+#: includes/core/term-meta.php:361
 msgid "URL of this term's icon at the medium size. Read-only."
 msgstr ""
 
-#: includes/core/term-relationships.php:1451
+#: includes/core/term-operations.php:151
+msgid "Leave them on the redirect stubs"
+msgstr ""
+
+#. translators: %s: target term name
+#: includes/core/term-operations.php:157
+#, php-format
+msgid "Move them to %s"
+msgstr ""
+
+#: includes/core/term-operations.php:158
+msgid "Move them to the new terms"
+msgstr ""
+
+#. translators: %s: target term name
+#: includes/core/term-operations.php:164
+#, php-format
+msgid "Copy them to %s, and leave them on the redirect stubs"
+msgstr ""
+
+#: includes/core/term-operations.php:165
+msgid "Copy them to the new terms, and leave them on the redirect stubs"
+msgstr ""
+
+#: includes/core/term-operations.php:169
+msgid "Delete them"
+msgstr ""
+
+#: includes/core/term-relationships.php:1549
 msgid "Security verification failed. Please refresh the page and try again."
 msgstr ""
 
-#: includes/core/term-relationships.php:1489
+#: includes/core/term-relationships.php:1587
 msgid "Manage Term Visibility"
 msgstr ""
 
-#: includes/core/term-relationships.php:1498
+#: includes/core/term-relationships.php:1596
 msgid "Manage Term Icons"
 msgstr ""
 
-#: includes/core/term-relationships.php:1533
+#: includes/core/term-relationships.php:1633
 msgid "Manage Term Relationships"
 msgstr ""
 
-#: includes/core/term-relationships.php:1546
+#. translators: %s: comma-separated list of missing capabilities
+#: includes/core/term-relationships.php:1646
 #, php-format
 msgid ""
 "You do not have the required permissions to edit term settings. Missing: %s"
 msgstr ""
 
-#: includes/core/term-relationships.php:1646
+#: includes/core/term-relationships.php:1749
 msgid "Invalid redirect: cannot redirect to self or empty target."
 msgstr ""
 
-#: includes/core/term-relationships.php:1651
+#: includes/core/term-relationships.php:1754
 msgid "Invalid redirect target."
 msgstr ""
 
-#: includes/core/term-relationships.php:1691
+#: includes/core/term-relationships.php:1804
 msgid "Redirect saved."
 msgstr ""
 
-#: includes/core/term-relationships.php:1698
+#: includes/core/term-relationships.php:1808
+msgid "This term is now hidden, because the term it redirects to is hidden."
+msgstr ""
+
+#. translators: %s: term name
+#: includes/core/term-relationships.php:1817
 #, php-format
 msgid ""
 "Circular redirect resolved: \"%s\" was previously redirecting here, so its "
 "redirect has been removed."
 msgstr ""
 
-#: includes/core/term-relationships.php:1712
+#. translators: 1: chosen target name, 2: ultimate target name
+#: includes/core/term-relationships.php:1831
 #, php-format
 msgid ""
 "\"%1$s\" is itself a redirect, so this term now redirects directly to "
 "\"%2$s\"."
 msgstr ""
 
-#: includes/core/term-relationships.php:1742
+#: includes/core/term-relationships.php:1862
 #, php-format
 msgid ""
 "%3$d other redirect updated: \"%1$s\" now redirects directly to \"%2$s\"."
@@ -4705,34 +4987,38 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/core/term-relationships.php:1756
+#: includes/core/term-relationships.php:1876
 msgid "Failed to save redirect. Check for circular redirects."
 msgstr ""
 
-#: includes/core/term-relationships.php:1770
+#: includes/core/term-relationships.php:1890
 msgid "Redirect removed successfully."
 msgstr ""
 
-#: includes/core/term-relationships.php:1842
+#. translators: %s: comma-separated list of reasons
+#: includes/core/term-relationships.php:1967
 #, php-format
 msgid "Some container groups were not added: %s"
 msgstr ""
 
-#: includes/core/term-relationships.php:1844
+#. translators: %s: comma-separated list of reasons
+#: includes/core/term-relationships.php:1969
 #, php-format
 msgid "Some included groups were not added: %s"
 msgstr ""
 
-#: includes/core/term-relationships.php:2335
+#: includes/core/term-relationships.php:2452
 msgid "Term relationships saved successfully."
 msgstr ""
 
-#: includes/core/term-relationships.php:2544
+#. translators: %1$d: term ID, %2$s: error message
+#: includes/core/term-relationships.php:2660
 #, php-format
 msgid "Database error saving relationships for term #%1$d: %2$s"
 msgstr ""
 
-#: includes/core/term-relationships.php:3221
+#. translators: %d: term ID
+#: includes/core/term-relationships.php:3369
 #, php-format
 msgid ""
 "HyperTaxonomy: Cleaned up conflicting relationships for term #%d due to "
@@ -4740,7 +5026,28 @@ msgid ""
 "ancestors or descendants."
 msgstr ""
 
-#: includes/hooks/actions.php:96
+#: includes/core/term-visibility.php:578
+msgid ""
+"Cannot make visible: a parent term is hidden. Make the parent term visible "
+"first."
+msgstr ""
+
+#: includes/core/term-visibility.php:580
+msgid ""
+"Cannot make visible: the term it redirects to is hidden. Make that term "
+"visible or remove the redirect first."
+msgstr ""
+
+#. translators: %d: number of terms
+#: includes/core/term-visibility.php:652
+#, php-format
+msgid "%d child term or redirect was also marked as hidden."
+msgid_plural "%d child terms and redirects were also marked as hidden."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: link to the comparison/migration documentation
+#: includes/hooks/actions.php:83
 #, php-format
 msgid ""
 "Both Tag Groups and HyperTaxonomy's Term Groups feature are active. They "
@@ -4748,157 +5055,161 @@ msgid ""
 "migrate."
 msgstr ""
 
-#: includes/hooks/actions.php:97
+#: includes/hooks/actions.php:84
 msgid "the comparison guide"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:163
+#: includes/integrations/class-atcf-integration.php:179
 msgid ""
 "The distance filter field requires the As the Crow Flies plugin to be active."
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:223
+#: includes/integrations/class-atcf-integration.php:260
 msgid "Within"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:227
+#: includes/integrations/class-atcf-integration.php:264
 msgid "Search radius"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:232
+#. translators: 1: radius, 2: unit
+#: includes/integrations/class-atcf-integration.php:269
 #, php-format
 msgid "%1$d %2$s"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:239
+#: includes/integrations/class-atcf-integration.php:276
 msgid "of"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:247
+#: includes/integrations/class-atcf-integration.php:284
 msgid "Postal code"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:248
+#: includes/integrations/class-atcf-integration.php:285
 msgid "Enter postal code"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:253
-#: includes/integrations/class-atcf-integration.php:254
-#: includes/integrations/class-atcf-integration.php:264
-#: includes/integrations/class-atcf-integration.php:265
+#: includes/integrations/class-atcf-integration.php:290
+#: includes/integrations/class-atcf-integration.php:291
+#: includes/integrations/class-atcf-integration.php:301
+#: includes/integrations/class-atcf-integration.php:302
 msgid "Share current location"
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:744
+#: includes/integrations/class-atcf-integration.php:800
 msgid ""
 "We couldn't determine your location, so the results aren't filtered by "
 "distance from you."
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:751
+#. translators: %s: place, postal code or term slug from a near: search operator
+#: includes/integrations/class-atcf-integration.php:807
 #, php-format
 msgid ""
 "No location found for \"%s\", so the results aren't filtered by distance "
 "from it."
 msgstr ""
 
-#: includes/integrations/class-atcf-integration.php:770
+#: includes/integrations/class-atcf-integration.php:828
 msgid ""
 "We couldn't determine your location, so the results are near the default "
 "location instead."
 msgstr ""
 
+#. translators: 1: taxonomy label (e.g. "Tags"), 2: link to HyperTaxonomy's own term-merge tool
 #: includes/integrations/class-taxopress-integration.php:101
 #, php-format
 msgid ""
 "HyperTaxonomy is enabled for %1$s. Merging terms here will not carry over "
 "HyperTaxonomy relationships, hidden-term status, icons, or data from "
-"connected plugins (TermConnect, As the Crow Flies, TermConnect Social) — use %2$s instead to preserve them."
+"connected plugins (TermConnect, As the Crow Flies, TermConnect Social) — use "
+"%2$s instead to preserve them."
 msgstr ""
 
 #: includes/integrations/class-taxopress-integration.php:103
 msgid "HyperTaxonomy's own merge tool"
 msgstr ""
 
-#: includes/shortcodes/class-filter-options.php:162
-#: includes/shortcodes/class-filter-options.php:1041
-#: includes/shortcodes/class-sort-order.php:40
+#: includes/shortcodes/class-filter-options.php:177
+#: includes/shortcodes/class-filter-options.php:1053
+#: includes/shortcodes/class-sort-order.php:42
 #: blocks/ht-sort-order-options/src/index.js:22
 msgid "Modified"
 msgstr ""
 
-#: includes/shortcodes/class-filter-options.php:1138
+#: includes/shortcodes/class-filter-options.php:1154
 msgid "Clear filters"
 msgstr ""
 
-#: includes/shortcodes/class-filter-options.php:1267
-#: includes/shortcodes/class-filter-options.php:1268
+#: includes/shortcodes/class-filter-options.php:1293
+#: includes/shortcodes/class-filter-options.php:1294
 msgid "From"
 msgstr ""
 
-#: includes/shortcodes/class-filter-options.php:1269
+#: includes/shortcodes/class-filter-options.php:1295
 msgid "–"
 msgstr ""
 
-#: includes/shortcodes/class-filter-options.php:1272
-#: includes/shortcodes/class-filter-options.php:1273
+#: includes/shortcodes/class-filter-options.php:1298
+#: includes/shortcodes/class-filter-options.php:1299
 msgid "To"
 msgstr ""
 
-#: includes/shortcodes/class-post-list.php:947
+#: includes/shortcodes/class-post-list.php:1006
 msgid "Post list navigation"
 msgstr ""
 
-#: includes/shortcodes/class-post-list.php:951
+#: includes/shortcodes/class-post-list.php:1010
 msgid "« Previous"
 msgstr ""
 
-#: includes/shortcodes/class-post-list.php:966
+#: includes/shortcodes/class-post-list.php:1025
 msgid "Next »"
 msgstr ""
 
-#: includes/shortcodes/class-post-list.php:997
+#: includes/shortcodes/class-post-list.php:1063
 msgid "No term IDs."
 msgstr ""
 
-#: includes/shortcodes/class-sort-order.php:44
+#: includes/shortcodes/class-sort-order.php:46
 #: blocks/ht-sort-order-options/src/index.js:26
 msgid "Latest Comment"
 msgstr ""
 
-#: includes/shortcodes/class-sort-order.php:45
+#: includes/shortcodes/class-sort-order.php:47
 #: blocks/ht-sort-order-options/src/index.js:27
 msgid "Latest Activity"
 msgstr ""
 
-#: includes/shortcodes/class-sort-order.php:46
+#: includes/shortcodes/class-sort-order.php:48
 #: blocks/ht-sort-order-options/src/index.js:28 blocks/shared/components.js:156
 msgid "Relevance"
 msgstr ""
 
-#: includes/shortcodes/class-sort-order.php:47
+#: includes/shortcodes/class-sort-order.php:49
 #: blocks/ht-sort-order-options/src/index.js:29 blocks/shared/components.js:155
 msgid "ID"
 msgstr ""
 
-#: includes/shortcodes/class-sort-order.php:132
+#: includes/shortcodes/class-sort-order.php:140
 msgid "Add sort field"
 msgstr ""
 
-#: includes/shortcodes/class-term-groups.php:74
-msgid "The Term Groups taxonomy is not registered."
-msgstr ""
-
-#: includes/shortcodes/class-term-groups.php:87
+#: includes/shortcodes/class-term-groups.php:109
 msgid "No valid taxonomies specified."
 msgstr ""
 
-#: admin/js/htax-group-admin.js:28
-msgid "Choose Group Icon"
+#: admin/js/htax-operation-check.js:77
+msgid "Needs a redirect stub."
 msgstr ""
 
-#: admin/js/htax-group-admin.js:30
-msgid "Use this icon"
+#: admin/js/htax-operation-check.js:78
+msgid "Not available with a redirect stub."
+msgstr ""
+
+#: admin/js/htax-operation-check.js:184
+msgid "Checking…"
 msgstr ""
 
 #: admin/js/htax-settings.js:141
@@ -4909,71 +5220,77 @@ msgstr ""
 msgid "Do you want to continue without saving?"
 msgstr ""
 
-#: admin/js/htax-tables.js:83
+#. translators: %d: number of selected term groups
+#: admin/js/htax-tables.js:79
 #, javascript-format
 msgid "%d group selected"
 msgid_plural "%d groups selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/js/htax-tables.js:93 admin/js/htax-tables.js:788
+#: admin/js/htax-tables.js:89 admin/js/htax-tables.js:784
 msgid "Search groups..."
 msgstr ""
 
-#: admin/js/htax-tables.js:116 admin/js/htax-tables.js:794
-#: admin/js/htax-tables.js:1114 admin/js/htax-tables.js:1119
+#: admin/js/htax-tables.js:112 admin/js/htax-tables.js:790
+#: admin/js/htax-tables.js:1101 admin/js/htax-tables.js:1106
 msgid "Apply"
 msgstr ""
 
-#: admin/js/htax-tables.js:620
+#: admin/js/htax-tables.js:616
 msgid "No groups defined."
 msgstr ""
 
-#: admin/js/htax-tables.js:681
+#: admin/js/htax-tables.js:677
 msgid "Please select a bulk action from the dropdown."
 msgstr ""
 
-#: admin/js/htax-tables.js:702
+#: admin/js/htax-tables.js:698
 msgid "Please select at least one term."
 msgstr ""
 
-#: admin/js/htax-tables.js:782
+#: admin/js/htax-tables.js:778
 msgid "Assign to Term Groups"
 msgstr ""
 
-#: admin/js/htax-tables.js:872
+#. translators: %d: number of terms selected in the list table
+#: admin/js/htax-tables.js:868
 #, javascript-format
 msgid "Select groups for %d term:"
 msgid_plural "Select groups for %d terms:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/js/htax-tables.js:1039
+#: admin/js/htax-tables.js:1026
 msgid "No, selected terms only"
 msgstr ""
 
-#: admin/js/htax-tables.js:1040 admin/js/htax-term-edit.js:1224
-msgid "Yes, also make descendants visible"
+#: admin/js/htax-tables.js:1027 admin/js/htax-term-edit.js:1226
+msgid "Yes, make them visible too"
 msgstr ""
 
-#: admin/js/htax-tables.js:1048 admin/js/htax-term-edit.js:1200
+#. translators: %d: number of terms
+#: admin/js/htax-tables.js:1035 admin/js/htax-term-edit.js:1202
 #, javascript-format
-msgid "%d descendant term is also hidden. Make it visible too?"
-msgid_plural "%d descendant terms are also hidden. Make them visible too?"
+msgid ""
+"%d child term or redirect is also marked as hidden. Make it visible too?"
+msgid_plural ""
+"%d child terms and redirects are also marked as hidden. Make them visible "
+"too?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/js/htax-tables.js:1092
+#: admin/js/htax-tables.js:1079
 msgid "Applying..."
 msgstr ""
 
-#: admin/js/htax-tables.js:1133 admin/js/htax-term-edit.js:1582
+#: admin/js/htax-tables.js:1120 admin/js/htax-term-edit.js:1575
 msgid ""
 "The term description can be used for autocomplete suggestions and "
 "PowerSearch relevance matching, supplementing term names."
 msgstr ""
 
-#: admin/js/htax-tables.js:1167 admin/js/htax-term-edit.js:1642
+#: admin/js/htax-tables.js:1154 admin/js/htax-term-edit.js:1635
 msgid "Fewer options"
 msgstr ""
 
@@ -4981,20 +5298,21 @@ msgstr ""
 msgid "No content-based suggestions."
 msgstr ""
 
+#. translators: %s: taxonomy name, such as Tags
 #: admin/js/htax-tag-suggestions.js:133
 #, javascript-format
 msgid "Suggested %s"
 msgstr ""
 
-#: admin/js/htax-term-edit.js:632
+#: admin/js/htax-term-edit.js:637
 msgid "Remove group"
 msgstr ""
 
-#: admin/js/htax-term-edit.js:1105
+#: admin/js/htax-term-edit.js:1108
 msgid "Synonym (bidirectional)"
 msgstr ""
 
-#: admin/js/htax-term-edit.js:1223
+#: admin/js/htax-term-edit.js:1225
 msgid "No, this term only"
 msgstr ""
 
@@ -5081,7 +5399,7 @@ msgstr ""
 #: blocks/ht-power-search/src/index.js:119
 msgid ""
 "Display options (thumbnail, columns, format, etc.) are configured on the "
-"[ht_search_results] shortcode placed separately on the page."
+"[htax_search_results] shortcode placed separately on the page."
 msgstr ""
 
 #: blocks/ht-power-search/src/index.js:122
@@ -5095,7 +5413,7 @@ msgstr ""
 #: blocks/ht-power-search/src/index.js:125
 msgid ""
 "If set, results load via AJAX into this container ID. Place a "
-"[ht_search_results id=\"…\"] shortcode with the same ID elsewhere on the "
+"[htax_search_results id=\"…\"] shortcode with the same ID elsewhere on the "
 "page. Leave empty for POST mode (results appear inline below the form)."
 msgstr ""
 
@@ -5111,8 +5429,8 @@ msgstr ""
 
 #: blocks/ht-power-search/src/index.js:144
 #: blocks/ht-sort-order-options/src/index.js:179
-#: blocks/ht-term-groups/src/index.js:65 blocks/shared/post-list-edit.js:506
-#: blocks/shared/term-display-edit.js:77
+#: blocks/ht-term-groups/src/index.js:53 blocks/shared/post-list-edit.js:506
+#: blocks/shared/term-display-edit.js:78
 msgid "Additional CSS class"
 msgstr ""
 
@@ -5187,50 +5505,32 @@ msgstr ""
 msgid "Supports {term_count}, {total_count}, and {group_names} placeholders."
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:23 blocks/ht-term-list/src/index.js:75
+#: blocks/ht-term-groups/src/index.js:22 blocks/ht-term-list/src/index.js:75
 msgid "Collapsible"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:27 blocks/ht-term-list/src/index.js:79
+#: blocks/ht-term-groups/src/index.js:26 blocks/ht-term-list/src/index.js:79
 msgid "Yes (expanded)"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:28 blocks/ht-term-list/src/index.js:80
+#: blocks/ht-term-groups/src/index.js:27 blocks/ht-term-list/src/index.js:80
 msgid "Yes (collapsed)"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:34
+#: blocks/ht-term-groups/src/index.js:33
 msgid "Auto-collapse siblings"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:39
+#: blocks/ht-term-groups/src/index.js:38
 msgid "Show empty groups"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:44
+#: blocks/ht-term-groups/src/index.js:43
 msgid "Show group term count"
 msgstr ""
 
-#: blocks/ht-term-groups/src/index.js:49
+#: blocks/ht-term-groups/src/index.js:48
 msgid "Show term post count"
-msgstr ""
-
-#: blocks/ht-term-groups/src/index.js:54
-msgid "Term icons"
-msgstr ""
-
-#: blocks/ht-term-groups/src/index.js:55
-msgid ""
-"Use uploaded icons for each term; falls back to the term icon emoji when no "
-"icon is set."
-msgstr ""
-
-#: blocks/ht-term-groups/src/index.js:58
-msgid "Emoji / text only"
-msgstr ""
-
-#: blocks/ht-term-groups/src/index.js:59
-msgid "Icons, with emoji fallback"
 msgstr ""
 
 #: blocks/ht-term-index/src/index.js:19
@@ -5362,27 +5662,61 @@ msgstr ""
 msgid "+ Add sort field"
 msgstr ""
 
+#: blocks/shared/components.js:395 blocks/shared/components.js:418
+msgid "Emoji"
+msgstr ""
+
+#: blocks/shared/components.js:403
+msgid "Placeholders"
+msgstr ""
+
+#: blocks/shared/components.js:404
+msgid ""
+"For terms without an uploaded icon. Taxonomy default follows the Icon "
+"Display setting in Settings › HyperTaxonomy › Icons."
+msgstr ""
+
+#: blocks/shared/components.js:407
+msgid "Taxonomy default"
+msgstr ""
+
+#: blocks/shared/components.js:408
+msgid "Show placeholders"
+msgstr ""
+
+#: blocks/shared/components.js:421
+msgid ""
+"Type or paste any emoji or text, or open your system's emoji picker: Windows "
+"key + period on Windows, Control + Command + Space on a Mac."
+msgstr ""
+
+#. translators: %s: an emoji
+#: blocks/shared/components.js:433
+#, javascript-format
+msgid "Use %s"
+msgstr ""
+
 #: blocks/shared/post-list-edit.js:119
 msgid "— All taxonomies —"
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:166 blocks/shared/term-display-edit.js:141
+#: blocks/shared/post-list-edit.js:166 blocks/shared/term-display-edit.js:143
 msgid "Term Source"
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:178 blocks/shared/term-display-edit.js:178
+#: blocks/shared/post-list-edit.js:178 blocks/shared/term-display-edit.js:180
 msgid "Include terms"
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:184 blocks/shared/term-display-edit.js:184
+#: blocks/shared/post-list-edit.js:184 blocks/shared/term-display-edit.js:186
 msgid "Exclude terms"
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:190 blocks/shared/term-display-edit.js:193
+#: blocks/shared/post-list-edit.js:190 blocks/shared/term-display-edit.js:195
 msgid "Include groups"
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:195 blocks/shared/term-display-edit.js:198
+#: blocks/shared/post-list-edit.js:195 blocks/shared/term-display-edit.js:200
 msgid "Exclude groups"
 msgstr ""
 
@@ -5567,7 +5901,7 @@ msgstr ""
 msgid "Number of columns (div: CSS grid; ul/ol: multi-column text flow)."
 msgstr ""
 
-#: blocks/shared/post-list-edit.js:431 blocks/shared/term-display-edit.js:212
+#: blocks/shared/post-list-edit.js:431 blocks/shared/term-display-edit.js:235
 msgid "Template"
 msgstr ""
 
@@ -5638,56 +5972,60 @@ msgstr ""
 msgid "HTML inserted after each post item. Same placeholders as prepend."
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:61
+#: blocks/shared/term-display-edit.js:62
 msgid "Min post count (0 = show all)"
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:69
+#: blocks/shared/term-display-edit.js:70
 msgid "Header text"
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:148
+#: blocks/shared/term-display-edit.js:150
 msgid "One or more taxonomy slugs. Terms from all listed taxonomies are shown."
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:168
+#: blocks/shared/term-display-edit.js:170
 msgid "Hide empty terms"
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:216
+#: blocks/shared/term-display-edit.js:214
+msgid "Marker"
+msgstr ""
+
+#: blocks/shared/term-display-edit.js:219
+msgid "Group marker"
+msgstr ""
+
+#: blocks/shared/term-display-edit.js:221
+msgid "Leave empty for 📁."
+msgstr ""
+
+#: blocks/shared/term-display-edit.js:226
+msgid "Term marker"
+msgstr ""
+
+#: blocks/shared/term-display-edit.js:228
+msgid ""
+"Leave empty for 🏷️ in flat taxonomies, such as tags, and 📁 in hierarchical "
+"ones, such as categories."
+msgstr ""
+
+#: blocks/shared/term-display-edit.js:239
 msgid "Prepend"
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:217
+#: blocks/shared/term-display-edit.js:240
 msgid ""
-"HTML/text before each term. Supports {icon}, {count}, {depth_level}, "
+"HTML/text before each term. Supports {icon_src}, {count}, {depth_level}, "
 "{is_redirect}, {target}."
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:224
+#: blocks/shared/term-display-edit.js:247
 msgid "Append"
 msgstr ""
 
-#: blocks/shared/term-display-edit.js:225
+#: blocks/shared/term-display-edit.js:248
 msgid "HTML/text after each term. Same placeholders as Prepend."
-msgstr ""
-
-#: blocks/shared/term-display-edit.js:232
-msgid "Icon fallback"
-msgstr ""
-
-#: blocks/shared/term-display-edit.js:233
-msgid ""
-"Controls {icon}: whether to show a colored square when no icon is uploaded "
-"for a term."
-msgstr ""
-
-#: blocks/shared/term-display-edit.js:236
-msgid "Empty when no icon"
-msgstr ""
-
-#: blocks/shared/term-display-edit.js:237
-msgid "Colored placeholder"
 msgstr ""
 
 #: blocks/ht-post-list/block.json

@@ -15,7 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Sort an enabled-taxonomies array: post_tag first, category second, rest alphabetically.
  *
- * @param array $taxonomies Associative array of taxonomy_slug => label
+ * @since 1.0.0
+ *
+ * @param array $taxonomies Associative array of taxonomy_slug => label.
  * @return array Sorted array
  */
 function htax_sort_enabled_taxonomies( $taxonomies ) {
@@ -36,7 +38,7 @@ function htax_sort_enabled_taxonomies( $taxonomies ) {
 }
 
 /**
- * Prevent 'group' taxonomy from being assigned to posts
+ * Prevent the Term Groups taxonomy from being assigned to posts
  *
  * Groups are only for organizing terms, not posts. This removes the group
  * taxonomy meta box from post edit screens.
@@ -48,7 +50,7 @@ function htax_prevent_group_post_assignment() {
     $post_types = get_post_types( array( 'public' => true ), 'names' );
 
     foreach ( $post_types as $post_type ) {
-        unregister_taxonomy_for_object_type( 'group', $post_type );
+        unregister_taxonomy_for_object_type( HTAX_GROUP_TAXONOMY, $post_type );
     }
 }
 add_action( 'init', 'htax_prevent_group_post_assignment', 999 );
@@ -74,7 +76,7 @@ function htax_group_custom_columns( $columns ) {
 
     return $columns;
 }
-add_filter( 'manage_edit-group_columns', 'htax_group_custom_columns' );
+add_filter( 'manage_edit-' . HTAX_GROUP_TAXONOMY . '_columns', 'htax_group_custom_columns' );
 
 /**
  * Populate custom columns in group list table
@@ -99,19 +101,23 @@ function htax_group_custom_column_content( $content, $column_name, $term_id ) {
                 "SELECT source_term_id, source_taxonomy
                 FROM {$table_name}
                 WHERE target_term_id = %d
-                AND target_taxonomy = 'group'
+                AND target_taxonomy = %s
                 AND relationship_type = 'member_of'",
-                $term_id
+                $term_id,
+                HTAX_GROUP_TAXONOMY
             )
         );
 
+        // Members in taxonomies without Group Assignment are kept but ignored, as in the group's
+        // stored count (htax_update_group_term_count()) and on its edit screen.
+        $rows       = array_filter( (array) $rows, static fn( $row ) => htax_taxonomy_has_feature( $row->source_taxonomy, 'group_assignment' ) );
         $taxonomies = array();
-        foreach ( (array) $rows as $row ) {
+        foreach ( $rows as $row ) {
             $taxonomies[ $row->source_taxonomy ] = true;
         }
 
         $cache[ $term_id ] = array(
-            'count'      => count( (array) $rows ),
+            'count'      => count( $rows ),
             'taxonomies' => array_keys( $taxonomies ),
         );
     }
@@ -143,10 +149,12 @@ function htax_group_custom_column_content( $content, $column_name, $term_id ) {
 
     return $content;
 }
-add_filter( 'manage_group_custom_column', 'htax_group_custom_column_content', 10, 3 );
+add_filter( 'manage_' . HTAX_GROUP_TAXONOMY . '_custom_column', 'htax_group_custom_column_content', 10, 3 );
 
 /**
  * Render the taxonomy-looped term-pill section shared by the three group edit fields.
+ *
+ * @since 1.0.0
  *
  * @param array  $enabled_taxonomies slug => label pairs (already sorted).
  * @param array  $terms_by_taxonomy  slug => WP_Term[] of current relationship terms.
@@ -202,11 +210,13 @@ function htax_render_group_term_section( $enabled_taxonomies, $terms_by_taxonomy
                            data-target="<?php echo esc_attr( $data_target ); ?>"
                            placeholder="<?php /* translators: %s: taxonomy name, lowercase */ echo esc_attr( sprintf( __( 'Add %s...', 'hypertaxonomy' ), $taxonomy_name ) ); ?>" />
                 <?php endif; ?>
-                <input type="hidden" name="<?php echo esc_attr( $field_name ); ?>[<?php echo esc_attr( $tax_slug ); ?>]" value="<?php
-                    if ( isset( $terms_by_taxonomy[ $tax_slug ] ) ) {
-                        echo esc_attr( implode( ',', wp_list_pluck( $terms_by_taxonomy[ $tax_slug ], 'term_id' ) ) );
-                    }
-                ?>" <?php echo $is_locked ? 'disabled' : ''; ?> />
+                <input type="hidden" name="<?php echo esc_attr( $field_name ); ?>[<?php echo esc_attr( $tax_slug ); ?>]" value="
+                <?php
+                if ( isset( $terms_by_taxonomy[ $tax_slug ] ) ) {
+                    echo esc_attr( implode( ',', wp_list_pluck( $terms_by_taxonomy[ $tax_slug ], 'term_id' ) ) );
+                }
+                ?>
+                " <?php echo $is_locked ? 'disabled' : ''; ?> />
             </div>
         </div>
         <?php
@@ -225,7 +235,7 @@ function htax_render_group_term_section( $enabled_taxonomies, $terms_by_taxonomy
  * @param WP_Term $term Current taxonomy term object.
  */
 function htax_group_tag_groups_mapping_notice( WP_Term $term ): void {
-    if ( 'group' !== $term->taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY !== $term->taxonomy ) {
         return;
     }
     if ( ! get_term_meta( $term->term_id, '_htax_tag_groups_source_id', true ) ) {
@@ -259,7 +269,7 @@ function htax_group_tag_groups_mapping_notice( WP_Term $term ): void {
     </tr>
     <?php
 }
-add_action( 'group_edit_form_fields', 'htax_group_tag_groups_mapping_notice', 5 );
+add_action( HTAX_GROUP_TAXONOMY . '_edit_form_fields', 'htax_group_tag_groups_mapping_notice', 5 );
 
 /**
  * The term fields on the group edit screen: Group Members, Container For and Included By.
@@ -325,7 +335,7 @@ function htax_get_group_screen_fields(): array {
 /**
  * Get the taxonomies whose terms a group-screen field shows.
  *
- * Public taxonomies other than 'group' that have the field's feature. Inclusion
+ * Public taxonomies other than Term Groups that have the field's feature. Inclusion
  * fields also require the taxonomy to be enabled, as the term screen's
  * relationship fields do.
  *
@@ -337,7 +347,7 @@ function htax_get_group_screen_fields(): array {
 function htax_get_group_screen_taxonomies( string $feature ): array {
     $taxonomies = array();
     foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $tax_slug => $tax_obj ) {
-        if ( 'group' === $tax_slug || ! htax_taxonomy_has_feature( $tax_slug, $feature ) ) {
+        if ( HTAX_GROUP_TAXONOMY === $tax_slug || ! htax_taxonomy_has_feature( $tax_slug, $feature ) ) {
             continue;
         }
         if ( 'term_relationships' === $feature && ! htax_is_taxonomy_enabled( $tax_slug ) ) {
@@ -363,9 +373,7 @@ function htax_get_group_screen_taxonomies( string $feature ): array {
  * @return string[] The locked taxonomy slugs.
  */
 function htax_get_group_locked_taxonomies( int $group_id, array $taxonomies ): array {
-    if ( ! function_exists( 'htax_tag_groups_taxonomy_is_managed' )
-        || ! get_term_meta( $group_id, '_htax_tag_groups_source_id', true )
-    ) {
+    if ( ! get_term_meta( $group_id, '_htax_tag_groups_source_id', true ) ) {
         return array();
     }
     return array_values( array_filter( $taxonomies, 'htax_tag_groups_taxonomy_is_managed' ) );
@@ -379,7 +387,7 @@ function htax_get_group_locked_taxonomies( int $group_id, array $taxonomies ): a
  * @param WP_Term $term Current taxonomy term object.
  */
 function htax_add_group_screen_fields( $term ) {
-    if ( 'group' !== $term->taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY !== $term->taxonomy ) {
         return;
     }
 
@@ -428,7 +436,7 @@ function htax_add_group_screen_fields( $term ) {
         <?php
     }
 }
-add_action( 'group_edit_form_fields', 'htax_add_group_screen_fields', 16 );
+add_action( HTAX_GROUP_TAXONOMY . '_edit_form_fields', 'htax_add_group_screen_fields', 16 );
 
 /**
  * Batch-fetch taxonomy slugs for a list of term IDs.
@@ -554,10 +562,13 @@ function htax_get_group_screen_term_ids( int $group_id, string $type, bool $grou
     $type_sql = htax_group_screen_type_sql( $type );
 
     $sql = $group_is_source
-        ? "SELECT target_term_id FROM {$table} WHERE source_term_id = %d AND source_taxonomy = 'group' AND {$type_sql} AND target_taxonomy != 'group'"
-        : "SELECT source_term_id FROM {$table} WHERE target_term_id = %d AND target_taxonomy = 'group' AND {$type_sql}";
+        ? "SELECT target_term_id FROM {$table} WHERE source_term_id = %d AND source_taxonomy = %s AND {$type_sql} AND target_taxonomy != %s"
+        : "SELECT source_term_id FROM {$table} WHERE target_term_id = %d AND target_taxonomy = %s AND {$type_sql}";
+    $args = $group_is_source
+        ? array( $group_id, HTAX_GROUP_TAXONOMY, HTAX_GROUP_TAXONOMY )
+        : array( $group_id, HTAX_GROUP_TAXONOMY );
 
-    return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, $group_id ) ) );
+    return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, $args ) ) );
 }
 
 /**
@@ -591,11 +602,11 @@ function htax_replace_group_screen_rows( int $group_id, string $type, bool $grou
         if ( ! empty( $terms_to_remove ) ) {
             $placeholders = htax_sql_placeholders( count( $terms_to_remove ) );
             if ( $group_is_source ) {
-                $sql  = "DELETE FROM `{$table}` WHERE source_term_id = %d AND target_term_id IN ({$placeholders}) AND {$type_sql} AND source_taxonomy = 'group'";
-                $args = array_merge( array( $group_id ), $terms_to_remove );
+                $sql  = "DELETE FROM `{$table}` WHERE source_term_id = %d AND target_term_id IN ({$placeholders}) AND {$type_sql} AND source_taxonomy = %s";
+                $args = array_merge( array( $group_id ), $terms_to_remove, array( HTAX_GROUP_TAXONOMY ) );
             } else {
-                $sql  = "DELETE FROM `{$table}` WHERE source_term_id IN ({$placeholders}) AND target_term_id = %d AND {$type_sql} AND target_taxonomy = 'group'";
-                $args = array_merge( $terms_to_remove, array( $group_id ) );
+                $sql  = "DELETE FROM `{$table}` WHERE source_term_id IN ({$placeholders}) AND target_term_id = %d AND {$type_sql} AND target_taxonomy = %s";
+                $args = array_merge( $terms_to_remove, array( $group_id, HTAX_GROUP_TAXONOMY ) );
             }
             $wpdb->query( $wpdb->prepare( $sql, $args ) );
             htax_throw_on_db_error( __FUNCTION__ );
@@ -612,8 +623,8 @@ function htax_replace_group_screen_rows( int $group_id, string $type, bool $grou
                     'source_term_id'    => $group_is_source ? $group_id : $term_to_add,
                     'target_term_id'    => $group_is_source ? $term_to_add : $group_id,
                     'relationship_type' => $type,
-                    'source_taxonomy'   => $group_is_source ? 'group' : $term_taxonomy_map[ $term_to_add ],
-                    'target_taxonomy'   => $group_is_source ? $term_taxonomy_map[ $term_to_add ] : 'group',
+                    'source_taxonomy'   => $group_is_source ? HTAX_GROUP_TAXONOMY : $term_taxonomy_map[ $term_to_add ],
+                    'target_taxonomy'   => $group_is_source ? $term_taxonomy_map[ $term_to_add ] : HTAX_GROUP_TAXONOMY,
                 ),
                 array( '%d', '%d', '%s', '%s', '%s' )
             );
@@ -647,8 +658,9 @@ function htax_replace_group_screen_rows( int $group_id, string $type, bool $grou
  * @param int $term_id Group term ID.
  */
 function htax_save_group_screen_fields( $term_id ) {
-    // Only for the term edit, add-term and Quick Edit forms, verified by their nonces.
-    if ( ! htax_verify_term_nonce( (int) $term_id ) ) {
+    // Only for the term edit, add-term and Quick Edit forms, verified by their nonces,
+    // by users who can edit the group.
+    if ( ! htax_verify_term_nonce( (int) $term_id ) || ! current_user_can( 'edit_term', (int) $term_id ) ) {
         return;
     }
     $group_id = (int) $term_id;
@@ -685,7 +697,7 @@ function htax_save_group_screen_fields( $term_id ) {
             continue;
         }
         list( $terms_to_add, $terms_to_remove ) = $changes;
-        $changed_terms = array_unique( array_merge( $terms_to_add, $terms_to_remove ) );
+        $changed_terms                          = array_unique( array_merge( $terms_to_add, $terms_to_remove ) );
         if ( empty( $changed_terms ) ) {
             continue;
         }
@@ -751,7 +763,7 @@ function htax_save_group_screen_fields( $term_id ) {
         }
     }
 }
-add_action( 'edited_group', 'htax_save_group_screen_fields' );
+add_action( 'edited_' . HTAX_GROUP_TAXONOMY, 'htax_save_group_screen_fields' );
 
 // ============================================================================
 // CUSTOM RELATIONSHIP TYPES ON GROUP EDIT SCREEN
@@ -765,11 +777,13 @@ add_action( 'edited_group', 'htax_save_group_screen_fields' );
  *
  * @since 1.0.0
  * @param array $args {
- *   int      term_id          Group term ID (the term being edited).
- *   string   field_terms      Hidden input name for the comma-separated term IDs.
- *   int[]    direct_term_ids  Current direct term IDs for this direction.
- *   string[] target_taxonomies Optional taxonomy slugs to restrict the autocomplete search.
- *   string   placeholder      Input placeholder text.
+ *     Pill container settings.
+ *
+ *     @type int      $term_id           Group term ID (the term being edited).
+ *     @type string   $field_terms       Hidden input name for the comma-separated term IDs.
+ *     @type int[]    $direct_term_ids   Current direct term IDs for this direction.
+ *     @type string[] $target_taxonomies Optional taxonomy slugs to restrict the autocomplete search.
+ *     @type string   $placeholder       Input placeholder text.
  * }
  */
 function htax_render_group_crel_pill_container( array $args ): void {
@@ -780,7 +794,7 @@ function htax_render_group_crel_pill_container( array $args ): void {
     $target_taxes    = $args['target_taxonomies'] ?? array();
 
     // Determine which taxonomies the autocomplete should search.
-    $all_non_group = array_values( array_diff( htax_get_enabled_taxonomies(), array( 'group' ) ) );
+    $all_non_group = array_values( array_diff( htax_get_enabled_taxonomies(), array( HTAX_GROUP_TAXONOMY ) ) );
     $search_taxes  = ! empty( $target_taxes )
         ? array_values( array_intersect( $all_non_group, $target_taxes ) )
         : $all_non_group;
@@ -805,15 +819,18 @@ function htax_render_group_crel_pill_container( array $args ): void {
     ?>
     <div class="htax-tag-container htax-merged-container"
          data-current="<?php echo esc_attr( $term_id ); ?>"
-         data-taxonomy="group"
+         data-taxonomy="<?php echo esc_attr( HTAX_GROUP_TAXONOMY ); ?>"
          data-taxonomies="<?php echo esc_attr( implode( ',', array_map( 'sanitize_key', $search_taxes ) ) ); ?>"
          data-action="htax_search_terms">
-        <?php foreach ( $direct_term_ids as $tid ) :
+        <?php
+        foreach ( $direct_term_ids as $tid ) :
             $t = $term_objects[ $tid ] ?? null;
-            if ( ! $t ) { continue; }
+            if ( ! $t ) {
+                continue;
+            }
             $tax_obj   = get_taxonomy( $t->taxonomy );
             $tax_label = $tax_obj ? strtolower( $tax_obj->labels->singular_name ) : $t->taxonomy;
-        ?>
+            ?>
             <span class="htax-pill" data-id="<?php echo esc_attr( $tid ); ?>" tabindex="0">
                 <?php echo esc_html( $t->name ); ?>
                 <span style="color:#999;font-size:11px;">(<?php echo esc_html( $tax_label ); ?>)</span>
@@ -838,7 +855,8 @@ function htax_render_group_crel_pill_container( array $args ): void {
 /**
  * Add custom relationship type tabs to the group edit form.
  *
- * Shows one tab per registered non-core relationship type. Each tab has a forward
+ * Shows one tab per inclusion-based custom relationship type: storage-only types don't take
+ * groups (htax_validate_term_relationship()). Each tab has a forward
  * panel (this group is the source) and a reverse panel (this group is the target).
  * Groups cannot appear as the other side because group+group rows are always invalid.
  *
@@ -846,7 +864,7 @@ function htax_render_group_crel_pill_container( array $args ): void {
  * @param WP_Term $term Group term being edited.
  */
 function htax_add_group_custom_relationships_field( WP_Term $term ): void {
-    if ( 'group' !== $term->taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY !== $term->taxonomy ) {
         return;
     }
 
@@ -854,10 +872,10 @@ function htax_add_group_custom_relationships_field( WP_Term $term ): void {
         return;
     }
 
-    // Collect all non-core registered relationship types.
+    // Inclusion-based custom types: the only custom types a group can take part in.
     $custom_types = array();
     foreach ( htax_get_registered_relationship_types() as $slug => $def ) {
-        if ( empty( $def['is_core'] ) ) {
+        if ( empty( $def['is_core'] ) && 'includes' === ( $def['core_type'] ?? null ) ) {
             $custom_types[ $slug ] = $def;
         }
     }
@@ -866,8 +884,8 @@ function htax_add_group_custom_relationships_field( WP_Term $term ): void {
         return;
     }
 
-    $term_id   = (int) $term->term_id;
-    $use_tabs  = count( $custom_types ) > 1;
+    $term_id  = (int) $term->term_id;
+    $use_tabs = count( $custom_types ) > 1;
 
     // Pre-load direct IDs for all types in one pass.
     $type_data = array();
@@ -892,20 +910,24 @@ function htax_add_group_custom_relationships_field( WP_Term $term ): void {
                     data-tab="gcrel-<?php echo esc_attr( $slug ); ?>">
                 <?php echo esc_html( $def['label'] ); ?> / <?php echo esc_html( $def['inverse_label'] ); ?>
             </button>
-            <?php $first = false; endforeach; ?>
+                <?php
+                $first = false;
+endforeach;
+            ?>
         </nav>
         <?php endif; ?>
 
-        <?php $first = true; foreach ( $custom_types as $slug => $def ) :
-            $cd            = $type_data[ $slug ];
-            $fwd_taxes     = ! empty( $def['target_taxonomies'] ) ? $def['target_taxonomies'] : array();
-            $rev_taxes     = ! empty( $def['source_taxonomies'] ) ? $def['source_taxonomies'] : array();
+        <?php
+        $first = true; foreach ( $custom_types as $slug => $def ) :
+            $cd        = $type_data[ $slug ];
+            $fwd_taxes = ! empty( $def['target_taxonomies'] ) ? $def['target_taxonomies'] : array();
+            $rev_taxes = ! empty( $def['source_taxonomies'] ) ? $def['source_taxonomies'] : array();
             /* translators: %s: relationship type label, lowercase */
-            $fwd_ph        = sprintf( __( 'Add %s…', 'hypertaxonomy' ), strtolower( $def['label'] ) );
+            $fwd_ph = sprintf( __( 'Add %s…', 'hypertaxonomy' ), strtolower( $def['label'] ) );
             /* translators: %s: relationship type inverse label, lowercase */
-            $rev_ph        = sprintf( __( 'Add %s…', 'hypertaxonomy' ), strtolower( $def['inverse_label'] ) );
-            $panel_hidden  = $use_tabs && ! $first;
-        ?>
+            $rev_ph       = sprintf( __( 'Add %s…', 'hypertaxonomy' ), strtolower( $def['inverse_label'] ) );
+            $panel_hidden = $use_tabs && ! $first;
+            ?>
         <div class="htax-rel-tab-panel<?php echo $use_tabs ? '' : ' htax-no-tabs'; ?>"
              data-panel="gcrel-<?php echo esc_attr( $slug ); ?>"
              <?php echo $use_tabs ? 'role="tabpanel"' : ''; ?>
@@ -916,13 +938,15 @@ function htax_add_group_custom_relationships_field( WP_Term $term ): void {
                 <p class="description" style="margin-top:0;">
                     <?php esc_html_e( 'Terms this group has this relationship with (this group is the source).', 'hypertaxonomy' ); ?>
                 </p>
-                <?php htax_render_group_crel_pill_container( array(
+                <?php
+                htax_render_group_crel_pill_container( array(
                     'term_id'           => $term_id,
                     'field_terms'       => 'htax_cust_' . $slug . '_fwd_terms',
                     'direct_term_ids'   => $cd['fwd'],
                     'target_taxonomies' => $fwd_taxes,
                     'placeholder'       => $fwd_ph,
-                ) ); ?>
+                ) );
+                ?>
             </div>
 
             <div class="htax-inclusions-panel">
@@ -930,23 +954,29 @@ function htax_add_group_custom_relationships_field( WP_Term $term ): void {
                 <p class="description" style="margin-top:0;">
                     <?php esc_html_e( 'Terms that have this relationship with this group (this group is the target).', 'hypertaxonomy' ); ?>
                 </p>
-                <?php htax_render_group_crel_pill_container( array(
+                <?php
+                htax_render_group_crel_pill_container( array(
                     'term_id'           => $term_id,
                     'field_terms'       => 'htax_cust_' . $slug . '_rev_terms',
                     'direct_term_ids'   => $cd['rev'],
                     'target_taxonomies' => $rev_taxes,
                     'placeholder'       => $rev_ph,
-                ) ); ?>
+                ) );
+                ?>
             </div>
 
-        </div><?php /* end panel */
-        $first = false; endforeach; ?>
+        </div>
+            <?php
+            /* end panel */
+            $first = false;
+endforeach;
+        ?>
 
         </td>
     </tr>
     <?php
 }
-add_action( 'group_edit_form_fields', 'htax_add_group_custom_relationships_field', 19 );
+add_action( HTAX_GROUP_TAXONOMY . '_edit_form_fields', 'htax_add_group_custom_relationships_field', 19 );
 
 /**
  * Show a context info panel when the group edit page is reached via a term-pill tooltip link.
@@ -964,7 +994,7 @@ add_action( 'group_edit_form_fields', 'htax_add_group_custom_relationships_field
  * @param WP_Term $term The group term being edited.
  */
 function htax_group_context_panel( WP_Term $term ): void {
-    if ( 'group' !== $term->taxonomy ) {
+    if ( HTAX_GROUP_TAXONOMY !== $term->taxonomy ) {
         return;
     }
     $context_id = isset( $_GET['term_context'] ) ? (int) $_GET['term_context'] : 0;
@@ -984,8 +1014,12 @@ function htax_group_context_panel( WP_Term $term ): void {
     // Build context-preserving URL for navigating to a related group.
     $make_group_url = function ( int $gid ) use ( $context_id, $context_dir, $context_rel ): string {
         return esc_url( add_query_arg(
-            array( 'term_context' => $context_id, 'context_dir' => $context_dir, 'context_rel' => $context_rel ),
-            get_edit_term_link( $gid, 'group' )
+            array(
+                'term_context' => $context_id,
+                'context_dir' => $context_dir,
+                'context_rel' => $context_rel,
+            ),
+            get_edit_term_link( $gid, HTAX_GROUP_TAXONOMY )
         ) );
     };
 
@@ -1008,12 +1042,12 @@ function htax_group_context_panel( WP_Term $term ): void {
         $is_direct  = isset( $member_set[ $group_id ] );
 
         if ( 'descendants' === $context_dir ) {
-            $candidates     = get_term_children( $group_id, 'group' );
+            $candidates     = get_term_children( $group_id, HTAX_GROUP_TAXONOMY );
             $related_groups = ( ! is_wp_error( $candidates ) )
                 ? array_values( array_intersect( $candidates, $member_groups ) )
                 : array();
         } else {
-            $candidates     = get_ancestors( $group_id, 'group', 'taxonomy' );
+            $candidates     = get_ancestors( $group_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
             $related_groups = array_values( array_intersect( $candidates, $member_groups ) );
         }
     } elseif ( 'includes_fwd' === $context_rel ) {
@@ -1022,7 +1056,7 @@ function htax_group_context_panel( WP_Term $term ): void {
         $incl_fwd  = htax_get_direct_rel_term_ids( $group_id, 'includes' );
         $is_direct = in_array( $context_id, $incl_fwd, true );
 
-        $ancestors = get_ancestors( $group_id, 'group', 'taxonomy' );
+        $ancestors = get_ancestors( $group_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
         foreach ( $ancestors as $ancestor_gid ) {
             $anc_fwd = htax_get_direct_rel_term_ids( (int) $ancestor_gid, 'includes' );
             if ( in_array( $context_id, $anc_fwd, true ) ) {
@@ -1035,7 +1069,7 @@ function htax_group_context_panel( WP_Term $term ): void {
         $incl_rev  = htax_get_reverse_rel_term_ids( $group_id, 'includes' );
         $is_direct = in_array( $context_id, $incl_rev, true );
 
-        $ancestors = get_ancestors( $group_id, 'group', 'taxonomy' );
+        $ancestors = get_ancestors( $group_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
         foreach ( $ancestors as $ancestor_gid ) {
             $anc_rev = htax_get_reverse_rel_term_ids( (int) $ancestor_gid, 'includes' );
             if ( in_array( $context_id, $anc_rev, true ) ) {
@@ -1064,21 +1098,21 @@ function htax_group_context_panel( WP_Term $term ): void {
             $pill_selector    = '.htax-terms-with-included-group-field .htax-pill[data-id="' . $context_id . '"]';
             $section_selector = '.htax-terms-with-included-group-field';
         }
-        printf(
-            '<script>document.addEventListener("DOMContentLoaded",function(){' .
+        htax_add_inline_script( 'group-context', sprintf(
+            'document.addEventListener("DOMContentLoaded",function(){' .
             'document.querySelectorAll(%s).forEach(function(el){el.classList.add("htax-context-direct");});' .
             'var s=document.querySelector(%s);' .
             'if(s){var t=s.getBoundingClientRect().top+window.pageYOffset-60;window.scrollTo({top:Math.max(0,t),behavior:"smooth"});}' .
-            '});</script>',
+            '});',
             wp_json_encode( $pill_selector ),
             wp_json_encode( $section_selector )
-        );
+        ), array() );
         return;
     }
 
     $links = array();
     foreach ( $related_groups as $gid ) {
-        $g = get_term( (int) $gid, 'group' );
+        $g = get_term( (int) $gid, HTAX_GROUP_TAXONOMY );
         if ( $g && ! is_wp_error( $g ) ) {
             $links[] = '<a href="' . $make_group_url( (int) $gid ) . '">' . esc_html( $g->name ) . '</a>';
         }
@@ -1103,18 +1137,19 @@ function htax_group_context_panel( WP_Term $term ): void {
     esc_html_e( 'appears here because:', 'hypertaxonomy' );
     echo ' ' . esc_html( $label ) . ' ' . wp_kses_post( implode( ', ', $links ) ) . '.';
     echo '</p></div></td></tr>';
-    echo '<script>document.addEventListener("DOMContentLoaded",function(){' .
-         'var p=document.getElementById("htax-context-panel");' .
-         'if(p){var t=p.getBoundingClientRect().top+window.pageYOffset-60;window.scrollTo({top:Math.max(0,t),behavior:"smooth"});}' .
-         '});</script>';
+    htax_add_inline_script( 'group-context',
+        'document.addEventListener("DOMContentLoaded",function(){' .
+        'var p=document.getElementById("htax-context-panel");' .
+        'if(p){var t=p.getBoundingClientRect().top+window.pageYOffset-60;window.scrollTo({top:Math.max(0,t),behavior:"smooth"});}' .
+        '});', array() );
 }
-add_action( 'group_edit_form_fields', 'htax_group_context_panel', 15 );
+add_action( HTAX_GROUP_TAXONOMY . '_edit_form_fields', 'htax_group_context_panel', 15 );
 
 /**
  * Save custom relationship type rows submitted from the group edit form.
  *
  * Processes htax_cust_{slug}_fwd_terms and htax_cust_{slug}_rev_terms fields for
- * every non-core registered type. Groups cannot be on the other side (group+group
+ * every inclusion-based custom type. Groups cannot be on the other side (group+group
  * rows are always invalid), so only term IDs are handled here.
  *
  * @since 1.0.0
@@ -1130,7 +1165,7 @@ function htax_save_group_custom_type_relationships( int $term_id ): void {
         return;
     }
 
-    $parse_ids = function( string $key ): array {
+    $parse_ids = function ( string $key ): array {
         if ( ! isset( $_POST[ $key ] ) ) {
             return array();
         }
@@ -1139,7 +1174,7 @@ function htax_save_group_custom_type_relationships( int $term_id ): void {
     };
 
     foreach ( htax_get_registered_relationship_types() as $slug => $def ) {
-        if ( ! empty( $def['is_core'] ) ) {
+        if ( ! empty( $def['is_core'] ) || 'includes' !== ( $def['core_type'] ?? null ) ) {
             continue;
         }
 
@@ -1171,29 +1206,23 @@ function htax_save_group_custom_type_relationships( int $term_id ): void {
         }
     }
 }
-add_action( 'edited_group', 'htax_save_group_custom_type_relationships' );
+add_action( 'edited_' . HTAX_GROUP_TAXONOMY, 'htax_save_group_custom_type_relationships' );
 
 /**
- * Note: AJAX column display fix for new group terms is handled client-side
- * in admin/js/htax-group-admin.js lines 78-102 via ajaxSuccess handler.
+ * Enqueue the group screens' script: it hides the cells of hidden columns in a group row
+ * added by the Add New Group form. The group icon field is the shared term icon field
+ * (term-icons.php), which loads its own scripts.
  *
  * @since 1.0
- */
-
-/**
- * Enqueue media uploader for group icon
- *
- * @since 1.0
+ * @param string $hook Admin page hook suffix.
  */
 function htax_enqueue_group_admin_scripts( $hook ) {
     global $taxnow;
 
     // Only load on group taxonomy edit pages
-    if ( ! in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) || 'group' !== $taxnow ) {
+    if ( ! in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) || HTAX_GROUP_TAXONOMY !== $taxnow ) {
         return;
     }
-
-    wp_enqueue_media();
 
     // Enqueue jQuery UI autocomplete for term member search
     wp_enqueue_script( 'jquery-ui-autocomplete' );
@@ -1202,11 +1231,10 @@ function htax_enqueue_group_admin_scripts( $hook ) {
     wp_enqueue_script(
         'htax-group-admin',
         HTAX_PLUGIN_URL . 'admin/js/htax-group-admin.js',
-        array( 'jquery', 'jquery-ui-autocomplete', 'wp-i18n' ),
+        array( 'jquery', 'jquery-ui-autocomplete' ),
         HTAX_VERSION,
         true
     );
-    wp_set_script_translations( 'htax-group-admin', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
 }
 add_action( 'admin_enqueue_scripts', 'htax_enqueue_group_admin_scripts' );
 
@@ -1218,7 +1246,7 @@ add_action( 'admin_enqueue_scripts', 'htax_enqueue_group_admin_scripts' );
 function htax_group_admin_help() {
     $screen = get_current_screen();
 
-    if ( ! $screen || 'edit-group' !== $screen->id ) {
+    if ( ! $screen || ( 'edit-' . HTAX_GROUP_TAXONOMY ) !== $screen->id ) {
         return;
     }
 

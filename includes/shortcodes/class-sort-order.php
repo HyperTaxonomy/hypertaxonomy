@@ -2,7 +2,7 @@
 /**
  * Sort Order Options Shortcode
  *
- * [ht_sort_order_options] — Standalone sort order picker, primarily used on
+ * [htax_sort_order_options] — Standalone sort order picker, primarily used on
  * archive pages (action="navigate") or inside [htax_search_form] (action="submit").
  *
  * Also provides htax_render_sort_order_picker() used by other shortcodes to embed
@@ -32,6 +32,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Human-readable labels for every supported sort field.
  *
+ * @since 1.0.0
+ *
  * @return array  field_slug => translated label
  */
 function htax_sort_field_labels() {
@@ -52,6 +54,8 @@ function htax_sort_field_labels() {
  * Enqueue sort order picker frontend assets.
  *
  * Safe to call multiple times; skips if already enqueued.
+ *
+ * @since 1.0.0
  */
 function htax_enqueue_sort_order_assets() {
     if ( ! wp_style_is( 'htax-sort-order', 'enqueued' ) && ! wp_style_is( 'htax-sort-order', 'done' ) ) {
@@ -76,7 +80,11 @@ function htax_enqueue_sort_order_assets() {
 /**
  * Render a sort order picker component.
  *
+ * @since 1.0.0
+ *
  * @param array $args {
+ *   Picker settings.
+ *
  *   @type string[]|string $fields         Field slugs to offer, in display order.
  *                                         Accepts array or comma-separated string.
  *   @type string          $state          'expanded' | 'collapsed'. Default 'expanded'.
@@ -108,8 +116,8 @@ function htax_render_sort_order_picker( array $args ) {
         $args['fields'] = array_filter( array_map( 'trim', explode( ',', (string) $args['fields'] ) ) );
     }
 
-    $labels     = htax_sort_field_labels();
-    $fields     = array();
+    $labels = htax_sort_field_labels();
+    $fields = array();
     foreach ( $args['fields'] as $slug ) {
         if ( isset( $labels[ $slug ] ) ) {
             $fields[ $slug ] = $labels[ $slug ];
@@ -126,7 +134,7 @@ function htax_render_sort_order_picker( array $args ) {
     $input_name = sanitize_key( $args['input_name'] ) ?: 'htax_orderby';
     $extra      = ! empty( $args['class'] ) ? ' ' . esc_attr( $args['class'] ) : '';
 
-    $label_asc    = __( 'Ascending — click to toggle',  'hypertaxonomy' );
+    $label_asc    = __( 'Ascending — click to toggle', 'hypertaxonomy' );
     $label_desc   = __( 'Descending — click to toggle', 'hypertaxonomy' );
     $label_remove = __( 'Remove', 'hypertaxonomy' );
     $label_add    = __( 'Add sort field', 'hypertaxonomy' );
@@ -146,8 +154,8 @@ function htax_render_sort_order_picker( array $args ) {
 
     // Container (active pills + add button)
     $out .= '<div data-htax-sort-container class="htax-sort-order-container"';
-    $out .= ' data-label-asc="'    . esc_attr( $label_asc )    . '"';
-    $out .= ' data-label-desc="'   . esc_attr( $label_desc )   . '"';
+    $out .= ' data-label-asc="' . esc_attr( $label_asc ) . '"';
+    $out .= ' data-label-desc="' . esc_attr( $label_desc ) . '"';
     $out .= ' data-label-remove="' . esc_attr( $label_remove ) . '">';
     $out .= '<button type="button" class="htax-sort-order-add" data-htax-sort-add';
     $out .= ' aria-label="' . esc_attr( $label_add ) . '">+</button>';
@@ -175,10 +183,13 @@ function htax_render_sort_order_picker( array $args ) {
 }
 
 /**
- * [ht_sort_order_options] shortcode handler.
+ * [htax_sort_order_options] shortcode handler.
  *
  * Standalone sort order picker. Defaults to action="navigate" for archives.
  * Place inside [htax_search_form] with action="submit" for search form use.
+ *
+ * @since 1.0.0
+ * @param array|string $atts Shortcode attributes.
  */
 function htax_sort_order_options_shortcode( $atts ) {
     $atts = shortcode_atts( array(
@@ -190,7 +201,7 @@ function htax_sort_order_options_shortcode( $atts ) {
         'text_collapsed' => __( 'Sort', 'hypertaxonomy' ),
         'text_expanded'  => __( 'Sort', 'hypertaxonomy' ),
         'class'          => '',
-    ), $atts, 'ht_sort_order_options' );
+    ), $atts, 'htax_sort_order_options' );
 
     $default_value = $atts['default'];
 
@@ -211,4 +222,4 @@ function htax_sort_order_options_shortcode( $atts ) {
     ) );
 }
 
-add_shortcode( 'ht_sort_order_options', 'htax_sort_order_options_shortcode' );
+add_shortcode( 'htax_sort_order_options', 'htax_sort_order_options_shortcode' );

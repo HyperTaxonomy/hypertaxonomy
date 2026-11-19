@@ -29,6 +29,8 @@ class HyperTaxonomy_Power_Search {
 
     /**
      * Get singleton instance
+     *
+     * @since 1.0.0
      */
     public static function get_instance() {
         if ( null === self::$instance ) {
@@ -39,10 +41,12 @@ class HyperTaxonomy_Power_Search {
 
     /**
      * Initialize the widget (private constructor for singleton)
+     *
+     * @since 1.0.0
      */
     private function __construct() {
         // Register shortcodes
-        add_shortcode( 'ht_power_search', array( $this, 'search_form_shortcode' ) );
+        add_shortcode( 'htax_power_search', array( $this, 'search_form_shortcode' ) );
 
         // AJAX handler
         add_action( 'wp_ajax_htax_power_search_posts', array( $this, 'ajax_search_posts' ) );
@@ -59,6 +63,8 @@ class HyperTaxonomy_Power_Search {
 
     /**
      * Called by each shortcode at render time to request asset enqueue.
+     *
+     * @since 1.0.0
      */
     public static function request_scripts() {
         self::$scripts_needed = true;
@@ -71,6 +77,8 @@ class HyperTaxonomy_Power_Search {
      * render — by the time a shortcode sets $scripts_needed, wp_head has already run and
      * it's too late to inject a <link> tag. The JS is conditional because it's larger and
      * can safely be deferred until shortcodes have run (it loads in the footer).
+     *
+     * @since 1.0.0
      */
     public function enqueue_scripts() {
         wp_enqueue_style(
@@ -86,10 +94,11 @@ class HyperTaxonomy_Power_Search {
 
         // near:me uses As the Crow Flies' browser-location helpers when ATCF is active.
         wp_enqueue_script( 'htax-geo', HTAX_PLUGIN_URL . 'assets/js/htax-geo.js', function_exists( 'atcf_get_visitor_location' ) ? array( 'atcf-frontend' ) : array(), HTAX_VERSION, true );
+        wp_enqueue_script( 'htax-search-results', HTAX_PLUGIN_URL . 'assets/js/htax-search-results.js', array(), HTAX_VERSION, true );
         wp_enqueue_script(
             'htax-power-search',
             HTAX_PLUGIN_URL . 'assets/js/htax-power-search.js',
-            array( 'jquery', 'htax-geo' ),
+            array( 'jquery', 'htax-geo', 'htax-search-results' ),
             HTAX_VERSION,
             true
         );
@@ -115,7 +124,9 @@ class HyperTaxonomy_Power_Search {
      *
      * Renders a PowerSearch form with a single input field.
      *
-     * @param array $atts Shortcode attributes
+     * @since 1.0.0
+     *
+     * @param array $atts Shortcode attributes.
      * @return string HTML output
      */
     public function search_form_shortcode( $atts ) {
@@ -133,7 +144,7 @@ class HyperTaxonomy_Power_Search {
             'min_tags_score' => '0',
             'min_categories_score' => '0',
             'min_terms_score' => '0',
-            'orderby' => 'relevance:desc,date:desc',
+            'orderby' => HTAX_DEFAULT_ORDERBY,
             'posts_per_page' => (string) htax_get_search_results_per_page(),
             'max_results' => '0',
             'near_country' => 'US', // ISO country code used to validate near:postal_code tokens
@@ -146,7 +157,7 @@ class HyperTaxonomy_Power_Search {
         self::request_scripts();
 
         // Determine if AJAX mode
-        $is_ajax = ! empty( $atts['ajax'] );
+        $is_ajax    = ! empty( $atts['ajax'] );
         $results_id = $is_ajax ? $atts['ajax'] : '';
 
         $classes = array( 'htax-power-search-form' );
@@ -166,30 +177,27 @@ class HyperTaxonomy_Power_Search {
             $output .= 'data-results="' . esc_attr( $results_id ) . '" ';
         }
 
-        // For non-AJAX forms, set method to POST
-        if ( ! $is_ajax ) {
-            $output .= 'method="post" ';
-        }
+        // Every form posts: in AJAX mode the script intercepts the submission, and
+        // without JavaScript the search falls back to POST mode.
+        $output .= 'method="post" ';
 
         $output .= '>';
-        $output .= wp_nonce_field( 'htax-power-search', 'htax_power_search_nonce', true, false );
+        $output .= wp_nonce_field( 'htax_power_search', 'htax_power_search_nonce', true, false );
 
-        // Add hidden fields for POST submissions
-        if ( ! $is_ajax ) {
-            $output .= '<input type="hidden" name="htax_power_post_search" value="1" />';
-            $output .= '<input type="hidden" name="htax_orderby" value="' . esc_attr( $atts['orderby'] ) . '" />';
-            $output .= '<input type="hidden" name="htax_posts_per_page" value="' . max( 1, intval( $atts['posts_per_page'] ) ) . '" />';
-            $output .= '<input type="hidden" name="htax_max_results" value="' . max( 0, intval( $atts['max_results'] ) ) . '" />';
-            $output .= '<input type="hidden" name="htax_min_length" value="' . intval( $atts['min_length'] ) . '" />';
-            $output .= '<input type="hidden" name="htax_match" value="' . esc_attr( $atts['match'] ) . '" />';
-            $output .= '<input type="hidden" name="htax_search_in" value="' . esc_attr( $atts['search_in'] ) . '" />';
-            if ( 'US' !== strtoupper( $atts['near_country'] ) ) {
-                $output .= '<input type="hidden" name="htax_near_country" value="' . esc_attr( strtoupper( $atts['near_country'] ) ) . '" />';
-            }
-            foreach ( self::MIN_SCORE_ATTS as $score_key ) {
-                if ( floatval( $atts[ $score_key ] ) > 0 ) {
-                    $output .= '<input type="hidden" name="htax_' . $score_key . '" value="' . esc_attr( $atts[ $score_key ] ) . '" />';
-                }
+        // Hidden fields for POST submissions (AJAX mode too: see the method above).
+        $output .= '<input type="hidden" name="htax_power_post_search" value="1" />';
+        $output .= '<input type="hidden" name="htax_orderby" value="' . esc_attr( $atts['orderby'] ) . '" />';
+        $output .= '<input type="hidden" name="htax_posts_per_page" value="' . max( 1, intval( $atts['posts_per_page'] ) ) . '" />';
+        $output .= '<input type="hidden" name="htax_max_results" value="' . max( 0, intval( $atts['max_results'] ) ) . '" />';
+        $output .= '<input type="hidden" name="htax_min_length" value="' . intval( $atts['min_length'] ) . '" />';
+        $output .= '<input type="hidden" name="htax_match" value="' . esc_attr( $atts['match'] ) . '" />';
+        $output .= '<input type="hidden" name="htax_search_in" value="' . esc_attr( $atts['search_in'] ) . '" />';
+        if ( 'US' !== strtoupper( $atts['near_country'] ) ) {
+            $output .= '<input type="hidden" name="htax_near_country" value="' . esc_attr( strtoupper( $atts['near_country'] ) ) . '" />';
+        }
+        foreach ( self::MIN_SCORE_ATTS as $score_key ) {
+            if ( floatval( $atts[ $score_key ] ) > 0 ) {
+                $output .= '<input type="hidden" name="htax_' . $score_key . '" value="' . esc_attr( $atts[ $score_key ] ) . '" />';
             }
         }
 
@@ -233,6 +241,8 @@ class HyperTaxonomy_Power_Search {
     /**
      * Apply minimum score thresholds from a source array into a search config array.
      *
+     * @since 1.0.0
+     *
      * @param array  $config  Search config array (modified in place).
      * @param array  $source  Source data array (e.g. $_POST or $post_data).
      * @param string $prefix  Key prefix used in $source ('htax_' for POST-mode form fields,
@@ -249,9 +259,11 @@ class HyperTaxonomy_Power_Search {
 
     /**
      * AJAX handler for PowerSearch
+     *
+     * @since 1.0.0
      */
     public function ajax_search_posts() {
-        if ( ! check_ajax_referer( 'htax-power-search', 'nonce', false ) ) {
+        if ( ! check_ajax_referer( 'htax_power_search', 'nonce', false ) ) {
             wp_send_json_error( array( 'message' => __( 'Security check failed.', 'hypertaxonomy' ) ), 403 );
             return;
         }
@@ -261,11 +273,13 @@ class HyperTaxonomy_Power_Search {
             return;
         }
 
-        $query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
-        $page = isset( $_POST['page'] ) ? intval( wp_unslash( $_POST['page'] ) ) : 1;
-        $posts_per_page = isset( $_POST['posts_per_page'] ) ? intval( wp_unslash( $_POST['posts_per_page'] ) ) : 10;
-        $max_results = isset( $_POST['max_results'] ) ? max( 0, intval( wp_unslash( $_POST['max_results'] ) ) ) : 0;
-        $orderby_string = isset( $_POST['orderby'] ) ? sanitize_text_field( wp_unslash( $_POST['orderby'] ) ) : 'relevance:desc,date:desc';
+        $query          = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
+        // Visitors' values: a page below 1 or a negative count would make LIMIT/OFFSET
+        // invalid SQL, and a huge count would return every indexed post at once.
+        $page           = isset( $_POST['page'] ) ? max( 1, intval( wp_unslash( $_POST['page'] ) ) ) : 1;
+        $posts_per_page = isset( $_POST['posts_per_page'] ) ? htax_clamp_search_page_size( intval( wp_unslash( $_POST['posts_per_page'] ) ) ) : 10;
+        $max_results    = isset( $_POST['max_results'] ) ? max( 0, intval( wp_unslash( $_POST['max_results'] ) ) ) : 0;
+        $orderby_string = isset( $_POST['orderby'] ) ? sanitize_text_field( wp_unslash( $_POST['orderby'] ) ) : HTAX_DEFAULT_ORDERBY;
 
         // Validate minimum length
         $min_length = isset( $_POST['min_length'] ) ? intval( wp_unslash( $_POST['min_length'] ) ) : 3;
@@ -286,8 +300,8 @@ class HyperTaxonomy_Power_Search {
 
         // Build extra WHERE from filter state
         $extra_where = '';
-        $raw_filter = isset( $_POST['htax_filter'] ) ? wp_unslash( $_POST['htax_filter'] ) : '';
-        if ( '' !== $raw_filter ) {
+        $raw_filter  = isset( $_POST['htax_filter'] ) ? htax_decode_json_request( wp_unslash( $_POST['htax_filter'] ) ) : null;
+        if ( null !== $raw_filter ) {
             $filter_state = htax_parse_filter_state_ajax( $raw_filter );
             if ( ! empty( $filter_state ) ) {
                 $extra_where = htax_build_filter_sql( $filter_state );
@@ -318,7 +332,7 @@ class HyperTaxonomy_Power_Search {
         if ( ! is_array( $search_result ) || ! isset( $search_result['results'] ) || ! isset( $search_result['total'] ) ) {
             htax_log_error( 'PowerSearch returned invalid structure', array(
                 'search_result' => $search_result,
-                'query' => $query
+                'query' => $query,
             ) );
             wp_send_json_success( array(
                 'posts' => array(),
@@ -329,7 +343,7 @@ class HyperTaxonomy_Power_Search {
             return;
         }
 
-        $results = $search_result['results'];
+        $results     = $search_result['results'];
         $total_found = $search_result['total'];
 
         if ( empty( $results ) ) {
@@ -345,7 +359,7 @@ class HyperTaxonomy_Power_Search {
         // Validate results array structure
         if ( ! is_array( $results ) ) {
             htax_log_error( 'PowerSearch results is not an array', array(
-                'results' => $results
+                'results' => $results,
             ) );
             wp_send_json_success( array(
                 'posts' => array(),
@@ -363,7 +377,7 @@ class HyperTaxonomy_Power_Search {
             if ( ! is_array( $result ) || ! isset( $result['post_id'] ) ) {
                 htax_log_error( 'PowerSearch result element missing post_id', array(
                     'index' => $index,
-                    'result' => $result
+                    'result' => $result,
                 ) );
                 continue;
             }
@@ -409,25 +423,27 @@ class HyperTaxonomy_Power_Search {
      * Supports operators: title:, content:, excerpt:, tags:, categories:, terms:, {taxonomy_plural}:
      * Example: title:wordpress photography categories:news colors:blue
      *
-     * @param string $query Search query with optional field operators
-     * @param array $config Configuration array with keys:
-     *                      - orderby: Parsed orderby array
-     *                      - posts_per_page: Number of results per page
-     *                      - page: Current page number
-     *                      - min_score: Minimum overall relevance score (0-1, default: 0)
-     *                        Posts must achieve at least this total score to be included in results.
-     *                        Uses same 0-1 scale as relevance multipliers in settings.
-     *                      - min_title_score: Minimum score from title matches (0-1, default: 0)
-     *                        If >0, post must score at least this from title matches to be included.
-     *                      - min_content_score: Minimum score from content matches (0-1, default: 0)
-     *                      - min_excerpt_score: Minimum score from excerpt matches (0-1, default: 0)
-     *                      - min_tags_score: Minimum score from tag matches (0-1, default: 0)
-     *                      - min_categories_score: Minimum score from category matches (0-1, default: 0)
-     *                      - min_terms_score: Minimum score from term matches (0-1, default: 0)
-     *                      Note: Setting field min_score to 0 means that field is not required; >0 means
-     *                      the post MUST score at least that amount from that specific field type.
-     *                      All scores use the same 0-1 scale as relevance multipliers in settings.
-     *                      - near_country: ISO 3166-1 code for near: postal codes (default 'US')
+     * @since 1.0.0
+     *
+     * @param string $query  Search query with optional field operators.
+     * @param array  $config Configuration array with keys:
+     *                       - orderby: Parsed orderby array
+     *                       - posts_per_page: Number of results per page
+     *                       - page: Current page number
+     *                       - min_score: Minimum overall relevance score (0-1, default: 0)
+     *                       Posts must achieve at least this total score to be included in results.
+     *                       Uses same 0-1 scale as relevance multipliers in settings.
+     *                       - min_title_score: Minimum score from title matches (0-1, default: 0)
+     *                       If >0, post must score at least this from title matches to be included.
+     *                       - min_content_score: Minimum score from content matches (0-1, default: 0)
+     *                       - min_excerpt_score: Minimum score from excerpt matches (0-1, default: 0)
+     *                       - min_tags_score: Minimum score from tag matches (0-1, default: 0)
+     *                       - min_categories_score: Minimum score from category matches (0-1, default: 0)
+     *                       - min_terms_score: Minimum score from term matches (0-1, default: 0)
+     *                       Note: Setting field min_score to 0 means that field is not required; >0 means
+     *                       the post MUST score at least that amount from that specific field type.
+     *                       All scores use the same 0-1 scale as relevance multipliers in settings.
+     *                       - near_country: ISO 3166-1 code for near: postal codes (default 'US').
      * @return array{results: array<array{post_id: int, relevance: float}>, total: int}
      */
     public function perform_indexed_text_search( $query, $config = array() ) {
@@ -447,7 +463,7 @@ class HyperTaxonomy_Power_Search {
         // Parse search_in parameter to determine which fields are searchable
         // Default: 'all' (everything: title, content, excerpt, tags, categories, all configured taxonomies)
         // Valid values: 'all', 'title', 'content', 'excerpt', 'tags', 'categories', 'terms', or specific taxonomy slugs
-        $search_in_raw = isset( $config['search_in'] ) ? $config['search_in'] : 'all';
+        $search_in_raw    = isset( $config['search_in'] ) ? $config['search_in'] : 'all';
         $search_in_values = is_array( $search_in_raw ) ? $search_in_raw : array_map( 'trim', explode( ',', $search_in_raw ) );
 
         // Get enabled taxonomies with search enhancement
@@ -458,12 +474,12 @@ class HyperTaxonomy_Power_Search {
 
         if ( in_array( 'all', $search_in_values, true ) ) {
             // Search everything
-            $allowed_fields['title'] = true;
-            $allowed_fields['content'] = true;
-            $allowed_fields['excerpt'] = true;
-            $allowed_fields['tags'] = in_array( 'post_tag', $enabled_taxonomies, true );
+            $allowed_fields['title']      = true;
+            $allowed_fields['content']    = true;
+            $allowed_fields['excerpt']    = true;
+            $allowed_fields['tags']       = in_array( 'post_tag', $enabled_taxonomies, true );
             $allowed_fields['categories'] = in_array( 'category', $enabled_taxonomies, true );
-            $allowed_fields['terms'] = ! empty( $enabled_taxonomies );
+            $allowed_fields['terms']      = ! empty( $enabled_taxonomies );
             foreach ( $enabled_taxonomies as $taxonomy ) {
                 $allowed_fields[ $taxonomy ] = true;
             }
@@ -583,114 +599,26 @@ class HyperTaxonomy_Power_Search {
             unset( $terms, $term_data ); // Break references
         }
 
-        // Get relevance multipliers from settings or use defaults
-        $multipliers = htax_get_setting( 'relevance_multipliers', array() );
-
-        // Default weights (compatible with existing settings structure)
-        // Note: container_group uses container's weight
-        $default_multipliers = array(
-            'taxonomies' => array(
-                'post_tag' => array(
-                    'use_description' => false,
-                    'direct'    => array( 'text' => 0.6,  'description' => 0.4  ),
-                    'container' => array( 'text' => 0.5,  'description' => 0.35 ),
-                    'redirect'  => array( 'text' => 0.35, 'description' => 0.25 ),
-                ),
-                'category' => array(
-                    'use_description' => false,
-                    'direct'    => array( 'text' => 0.5,  'description' => 0.35 ),
-                    'hierarchy' => array( 'text' => 0.4,  'description' => 0.3  ),
-                    'container' => array( 'text' => 0.35, 'description' => 0.25 ),
-                    'redirect'  => array( 'text' => 0.3,  'description' => 0.2  ),
-                ),
-            ),
-            'custom_taxonomies_text' => array(
-                'flat' => array(
-                    'use_description' => false,
-                    'direct'      => 0.6,
-                    'container'   => 0.5,
-                    'redirect'    => 0.35,
-                    'description' => array(
-                        'direct'    => 0.4,
-                        'container' => 0.35,
-                        'redirect'  => 0.25,
-                    ),
-                ),
-                'hierarchical' => array(
-                    'use_description' => false,
-                    'direct'      => 0.5,
-                    'hierarchy'   => 0.4,
-                    'container'   => 0.35,
-                    'redirect'    => 0.3,
-                    'description' => array(
-                        'direct'    => 0.35,
-                        'hierarchy' => 0.3,
-                        'container' => 0.25,
-                        'redirect'  => 0.2,
-                    ),
-                ),
-            ),
-        );
-
-        $multipliers = array_replace_recursive( htax_get_default_text_weights(), $default_multipliers, $multipliers );
-
-        // Auto-populate per-taxonomy defaults for any enabled custom taxonomy that has no
-        // individual entry yet (e.g. newly added taxonomy, settings never saved for it).
-        // Uses the flat/hierarchical template from custom_taxonomies_text, which is itself
-        // user-configurable, so custom taxonomies behave identically to post_tag/category:
-        // defaults are always present and individual saved values overlay them.
-        foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
-            if ( in_array( $taxonomy, array( 'post_tag', 'category', 'group' ), true ) ) {
-                continue;
+        // Keyword weights per post field, and per taxonomy and relationship kind.
+        $multipliers      = htax_get_setting( 'relevance_multipliers' );
+        $weights_cache    = array();
+        $get_term_weights = static function ( $taxonomy, $rel_type ) use ( &$weights_cache ) {
+            if ( ! isset( $weights_cache[ $taxonomy ] ) ) {
+                $weights_cache[ $taxonomy ] = htax_get_relevance_weights( $taxonomy );
             }
-            if ( isset( $multipliers['taxonomies'][ $taxonomy ] ) ) {
-                continue; // Already has individual configuration
-            }
-            $template     = is_taxonomy_hierarchical( $taxonomy )
-                ? $multipliers['custom_taxonomies_text']['hierarchical']
-                : $multipliers['custom_taxonomies_text']['flat'];
-            $tax_defaults = array(
-                'use_description' => ! empty( $template['use_description'] ),
-            );
-            foreach ( array( 'direct', 'container', 'hierarchy', 'redirect' ) as $rel_type ) {
-                if ( ! isset( $template[ $rel_type ] ) ) {
-                    continue;
-                }
-                $tax_defaults[ $rel_type ] = array(
-                    'text'        => $template[ $rel_type ],
-                    'description' => isset( $template['description'][ $rel_type ] )
-                        ? $template['description'][ $rel_type ]
-                        : round( (float) $template[ $rel_type ] * 0.7, 2 ),
-                );
-            }
-            $multipliers['taxonomies'][ $taxonomy ] = $tax_defaults;
-        }
-
-        // Helper function to get name/description weights for a taxonomy/relationship pair.
-        // Every enabled taxonomy now has an entry in taxonomies[] (either user-saved or
-        // auto-populated above), so the lookup always succeeds for known taxonomies.
-        $defaults_cache   = array();
-        $get_term_weights = function( $taxonomy, $rel_type ) use ( $multipliers, &$defaults_cache ) {
-            if ( ! isset( $defaults_cache[ $taxonomy ] ) ) {
-                $defaults_cache[ $taxonomy ] = htax_get_default_relevance_weights( $taxonomy );
-            }
-            $defaults     = $defaults_cache[ $taxonomy ];
-            $tax_data     = $multipliers['taxonomies'][ $taxonomy ] ?? array();
-            $text_weight  = floatval( $tax_data[ $rel_type ]['text']        ?? $defaults[ $rel_type ]['text']     ?? 0.5 );
-            $desc_weight  = floatval( $tax_data[ $rel_type ]['description'] ?? round( $text_weight * 0.7, 2 ) );
-            $expl_weight  = floatval( $tax_data[ $rel_type ]['explicit']    ?? $defaults[ $rel_type ]['explicit'] ?? 1.0 );
+            $weights = $weights_cache[ $taxonomy ][ $rel_type ] ?? array();
             return array(
-                'name'            => $text_weight,
-                'explicit'        => $expl_weight,
-                'description'     => $desc_weight,
-                'use_description' => (bool) ( $tax_data['use_description'] ?? false ),
+                'name'            => (float) ( $weights['text'] ?? 0 ),
+                'explicit'        => (float) ( $weights['explicit'] ?? 0 ),
+                'description'     => (float) ( $weights['description'] ?? 0 ),
+                'use_description' => $weights_cache[ $taxonomy ]['use_description'],
             );
         };
 
         // Extract and validate minimum score thresholds
         // Valid range: 0.0 to 1.0 (exact same scale as relevance multipliers in settings)
         // 0 = field not required, >0 = minimum points required from that field
-        $min_score = isset( $config['min_score'] ) ? floatval( $config['min_score'] ) : 0;
+        $min_score  = isset( $config['min_score'] ) ? floatval( $config['min_score'] ) : 0;
         $min_scores = array(
             'title' => isset( $config['min_title_score'] ) ? floatval( $config['min_title_score'] ) : 0,
             'content' => isset( $config['min_content_score'] ) ? floatval( $config['min_content_score'] ) : 0,
@@ -703,12 +631,21 @@ class HyperTaxonomy_Power_Search {
         // Validate score ranges (0-1, same as relevance multiplier settings)
         if ( $min_score < 0 || $min_score > 1 ) {
             htax_log_error( 'Invalid min_score value', array( 'min_score' => $min_score ) );
-            return array( 'results' => array(), 'total' => 0 );
+            return array(
+                'results' => array(),
+                'total' => 0,
+            );
         }
         foreach ( $min_scores as $field => $score ) {
             if ( $score < 0 || $score > 1 ) {
-                htax_log_error( 'Invalid minimum score threshold', array( 'field' => $field, 'score' => $score ) );
-                return array( 'results' => array(), 'total' => 0 );
+                htax_log_error( 'Invalid minimum score threshold', array(
+                    'field' => $field,
+                    'score' => $score,
+                ) );
+                return array(
+                    'results' => array(),
+                    'total' => 0,
+                );
             }
         }
 
@@ -720,8 +657,8 @@ class HyperTaxonomy_Power_Search {
         $query_params = array();
 
         // Process wp_posts fields - calculate weighted scores for each field
-        $has_title   = ! empty( $parsed_query['title'] )   || ( ! empty( $parsed_query['general'] ) && ! empty( $allowed_fields['title'] ) );
-        $has_content = ! empty( $parsed_query['body'] )    || ( ! empty( $parsed_query['general'] ) && ! empty( $allowed_fields['content'] ) );
+        $has_title   = ! empty( $parsed_query['title'] ) || ( ! empty( $parsed_query['general'] ) && ! empty( $allowed_fields['title'] ) );
+        $has_content = ! empty( $parsed_query['body'] ) || ( ! empty( $parsed_query['general'] ) && ! empty( $allowed_fields['content'] ) );
         $has_excerpt = ! empty( $parsed_query['excerpt'] ) || ( ! empty( $parsed_query['general'] ) && ! empty( $allowed_fields['excerpt'] ) );
 
         // Post text fields score with NATURAL LANGUAGE MODE so that IDF and document-length
@@ -733,13 +670,13 @@ class HyperTaxonomy_Power_Search {
                 array_merge( $parsed_query['title'] ?? array(), $parsed_query['general'] ?? array() )
             );
             if ( '' !== $title_nl ) {
-                $select_parts['title_score'] = sprintf( 'COALESCE(MATCH(pt.title) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %f, 0)', $multipliers['title'] );
+                $select_parts['title_score'] = sprintf( 'COALESCE(MATCH(pt.title) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %F, 0)', $multipliers['title'] );
                 $query_params[]              = $title_nl;
             } else {
                 $select_parts['title_score'] = '0';
             }
             if ( $min_scores['title'] > 0 ) {
-                $having_parts[] = sprintf( 'title_score >= %f', $min_scores['title'] );
+                $having_parts[] = sprintf( 'title_score >= %F', $min_scores['title'] );
             }
         } else {
             $select_parts['title_score'] = '0';
@@ -750,13 +687,13 @@ class HyperTaxonomy_Power_Search {
                 array_merge( $parsed_query['body'] ?? array(), $parsed_query['general'] ?? array() )
             );
             if ( '' !== $content_nl ) {
-                $select_parts['content_score'] = sprintf( 'COALESCE(MATCH(pt.body) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %f, 0)', $multipliers['content'] );
+                $select_parts['content_score'] = sprintf( 'COALESCE(MATCH(pt.body) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %F, 0)', $multipliers['content'] );
                 $query_params[]                = $content_nl;
             } else {
                 $select_parts['content_score'] = '0';
             }
             if ( $min_scores['content'] > 0 ) {
-                $having_parts[] = sprintf( 'content_score >= %f', $min_scores['content'] );
+                $having_parts[] = sprintf( 'content_score >= %F', $min_scores['content'] );
             }
         } else {
             $select_parts['content_score'] = '0';
@@ -767,37 +704,45 @@ class HyperTaxonomy_Power_Search {
                 array_merge( $parsed_query['excerpt'] ?? array(), $parsed_query['general'] ?? array() )
             );
             if ( '' !== $excerpt_nl ) {
-                $select_parts['excerpt_score'] = sprintf( 'COALESCE(MATCH(pt.excerpt) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %f, 0)', $multipliers['excerpt'] );
+                $select_parts['excerpt_score'] = sprintf( 'COALESCE(MATCH(pt.excerpt) AGAINST(%%s IN NATURAL LANGUAGE MODE) * %F, 0)', $multipliers['excerpt'] );
                 $query_params[]                = $excerpt_nl;
             } else {
                 $select_parts['excerpt_score'] = '0';
             }
             if ( $min_scores['excerpt'] > 0 ) {
-                $having_parts[] = sprintf( 'excerpt_score >= %f', $min_scores['excerpt'] );
+                $having_parts[] = sprintf( 'excerpt_score >= %F', $min_scores['excerpt'] );
             }
         } else {
             $select_parts['excerpt_score'] = '0';
         }
 
         // Process term fields - build separate subqueries for tags, categories, and all terms
-        $tags_subqueries = array();
-        $cats_subqueries = array();
+        $tags_subqueries      = array();
+        $cats_subqueries      = array();
         $all_terms_subqueries = array();
 
         // Check what term queries we have
-        $has_tags_query = ! empty( $parsed_query['tags'] );
-        $has_cats_query = ! empty( $parsed_query['categories'] );
+        $has_tags_query  = ! empty( $parsed_query['tags'] );
+        $has_cats_query  = ! empty( $parsed_query['categories'] );
         $has_terms_query = ! empty( $parsed_query['terms'] );
-        $has_general = ! empty( $parsed_query['general'] );
+        $has_general     = ! empty( $parsed_query['general'] );
 
         // Build WHERE clause early so the closures below can append required/excluded term
         // conditions to it during the field-specific path. Initializing here (before any
         // of the taxonomy-scoring closures run) prevents the appended conditions from being
         // discarded when the variable is later assigned.
         $indexed_post_types = htax_get_indexed_post_types();
-        $post_type_list     = implode( "','", array_map( 'esc_sql', $indexed_post_types ) );
-        $where_clause = "pt.post_type IN ('$post_type_list') AND pt.post_status = 'publish'";
-        $extra_where        = isset( $config['extra_where'] ) ? $config['extra_where'] : '';
+        if ( empty( $indexed_post_types ) ) {
+            $indexed_post_types = array( '' );
+        }
+        // The status placeholder is filled last, after the SELECT and JOIN values, so both
+        // queries below always have a value to prepare; everything else in the WHERE clause is
+        // prepared where it is built.
+        $where_clause = 'pt.post_status = %s AND ' . $wpdb->prepare(
+            'pt.post_type IN (' . implode( ',', array_fill( 0, count( $indexed_post_types ), '%s' ) ) . ')',
+            $indexed_post_types
+        );
+        $extra_where  = isset( $config['extra_where'] ) ? $config['extra_where'] : '';
         if ( '' !== $extra_where ) {
             $where_clause .= ' ' . $extra_where;
         }
@@ -816,21 +761,21 @@ class HyperTaxonomy_Power_Search {
         // For excluded terms (- prefix), two enforcement layers are needed:
         //
         // 1. Taxonomy layer: a post that scores positively from one matching term and is also
-        //    tagged with an excluded term will still appear because FULLTEXT "-word" only zeroes
-        //    the excluded term's row score; other terms keep their positive score.  A WHERE
-        //    p.ID NOT IN (posts tagged with the excluded term) is required.
+        // tagged with an excluded term will still appear because FULLTEXT "-word" only zeroes
+        // the excluded term's row score; other terms keep their positive score.  A WHERE
+        // p.ID NOT IN (posts tagged with the excluded term) is required.
         //
         // 2. Text layer (general excluded terms only): a post may still score via one text field
-        //    even when another field contains the excluded word, because per-field FULLTEXT scoring
-        //    zeroes only that field's score while the others remain positive.  A second NOT IN
-        //    against MATCH(title, content, excerpt) AGAINST('+word') covers this case.
+        // even when another field contains the excluded word, because per-field FULLTEXT scoring
+        // zeroes only that field's score while the others remain positive.  A second NOT IN
+        // against MATCH(title, content, excerpt) AGAINST('+word') covers this case.
         //
         // Both subqueries use pre-prepared SQL so no %s placeholders are added to $where_clause,
         // avoiding any disruption to the existing $query_params ordering.
-        $add_excluded_term_where = function( array $field_terms, string $taxonomy, bool $include_text_layer = false )
-            use ( $wpdb, &$where_clause ) {
+        $add_excluded_term_where = function ( array $field_terms, string $taxonomy, bool $include_text_layer = false )
+ use ( $wpdb, &$where_clause ) {
             $hst_hidden = htax_get_hidden_term_filter_clause( 'hst.is_hidden' );
-            $tax_sql    = $taxonomy !== '' ? " AND hst.taxonomy = '" . esc_sql( $taxonomy ) . "'" : '';
+            $tax_sql    = '' !== $taxonomy ? $wpdb->prepare( ' AND hst.taxonomy = %s', $taxonomy ) : '';
             foreach ( $field_terms as $td ) {
                 if ( empty( $td['excluded'] ) ) {
                     continue;
@@ -840,11 +785,7 @@ class HyperTaxonomy_Power_Search {
                 // Layer 1: taxonomy exclusion (applies to all field operators and general).
                 $ids = self::field_term_ids( $td, $taxonomy );
                 if ( ! empty( $ids ) ) {
-                    $id_list       = implode( ',', array_map( 'intval', $ids ) );
-                    $where_clause .= " AND pt.post_id NOT IN (
-                        SELECT hst.post_id FROM {$wpdb->prefix}htax_search_terms hst
-                        WHERE hst.source_term_id IN ({$id_list}){$tax_sql}{$hst_hidden}
-                    )";
+                    $where_clause .= ' AND pt.post_id NOT IN (' . self::posts_reaching_terms_sql( $ids ) . "{$tax_sql}{$hst_hidden} )";
                 }
 
                 // Layer 2: text exclusion — only for unqualified general terms, not for field
@@ -877,10 +818,10 @@ class HyperTaxonomy_Power_Search {
         // $field_terms  — parsed query array for one field (e.g. $parsed_query['tags'])
         // $taxonomy     — slug to restrict the htax_search_terms lookup, or '' for all
         // $where_clause is captured by reference; $query_params is NOT modified here.
-        $add_required_term_where = function( array $field_terms, string $taxonomy )
-            use ( $wpdb, &$where_clause ) {
+        $add_required_term_where = function ( array $field_terms, string $taxonomy )
+ use ( $wpdb, &$where_clause ) {
             $hst_hidden = htax_get_hidden_term_filter_clause( 'hst.is_hidden' );
-            $tax_sql    = $taxonomy !== '' ? " AND hst.taxonomy = '" . esc_sql( $taxonomy ) . "'" : '';
+            $tax_sql    = '' !== $taxonomy ? $wpdb->prepare( ' AND hst.taxonomy = %s', $taxonomy ) : '';
             foreach ( $field_terms as $td ) {
                 if ( empty( $td['required'] ) ) {
                     continue;
@@ -892,11 +833,7 @@ class HyperTaxonomy_Power_Search {
                     $where_clause .= ' AND 1=0'; // required term matches no terms → no posts possible
                     return;
                 }
-                $id_list       = implode( ',', array_map( 'intval', $ids ) );
-                $where_clause .= " AND pt.post_id IN (
-                    SELECT hst.post_id FROM {$wpdb->prefix}htax_search_terms hst
-                    WHERE hst.source_term_id IN ({$id_list}){$tax_sql}{$hst_hidden}
-                )";
+                $where_clause .= ' AND pt.post_id IN (' . self::posts_reaching_terms_sql( $ids ) . "{$tax_sql}{$hst_hidden} )";
             }
         };
 
@@ -905,8 +842,8 @@ class HyperTaxonomy_Power_Search {
         // With NATURAL LANGUAGE MODE scoring this can no longer be inferred from the score
         // being zero, so a pre-prepared WHERE OR condition is added explicitly.
         // Same pre-fetch pattern as $add_required_term_where — no %s added to $query_params.
-        $add_required_general_term_where = function( array $general_terms )
-            use ( $wpdb, &$where_clause ) {
+        $add_required_general_term_where = function ( array $general_terms )
+ use ( $wpdb, &$where_clause ) {
             $hst_hidden = htax_get_hidden_term_filter_clause( 'hst.is_hidden' );
             foreach ( $general_terms as $td ) {
                 if ( empty( $td['required'] ) ) {
@@ -922,11 +859,7 @@ class HyperTaxonomy_Power_Search {
                 );
 
                 if ( ! empty( $ids ) ) {
-                    $id_list       = implode( ',', array_map( 'intval', $ids ) );
-                    $where_clause .= " AND ({$text_cond} OR pt.post_id IN (
-                        SELECT hst.post_id FROM {$wpdb->prefix}htax_search_terms hst
-                        WHERE hst.source_term_id IN ({$id_list}){$hst_hidden}
-                    ))";
+                    $where_clause .= " AND ({$text_cond} OR pt.post_id IN (" . self::posts_reaching_terms_sql( $ids ) . "{$hst_hidden} ))";
                 } else {
                     $where_clause .= " AND {$text_cond}";
                 }
@@ -935,7 +868,7 @@ class HyperTaxonomy_Power_Search {
 
         // Returns true if any term in a parsed field array carries required=true (+prefix).
         // Used by both the field-specific path and the custom taxonomy section.
-        $has_required = static function( array $field_terms ) {
+        $has_required = static function ( array $field_terms ) {
             foreach ( $field_terms as $td ) {
                 if ( ! empty( $td['required'] ) ) {
                     return true;
@@ -1034,7 +967,7 @@ class HyperTaxonomy_Power_Search {
         // Collect exact-match IDs for one taxonomy (field-specific path and custom taxonomy fields):
         // field-specific terms always get exact matching; quoted general terms get it only when
         // the flag is set.
-        $get_field_exact_ids = function( array $field_terms, string $taxonomy, bool $include_general = true ) use ( $parsed_query ): array {
+        $get_field_exact_ids = function ( array $field_terms, string $taxonomy, bool $include_general = true ) use ( $parsed_query ): array {
             $ids = array();
             foreach ( $field_terms as $td ) {
                 if ( empty( $td['excluded'] ) ) {
@@ -1055,7 +988,7 @@ class HyperTaxonomy_Power_Search {
 
         if ( $use_combined_tax_scan ) {
             // Build a single CASE-weighted LEFT JOIN across all taxonomies/rel_types.
-            $all_tax_query = htax_build_boolean_query_string( $parsed_query['general'] ?? array() );
+            $all_tax_query       = htax_build_boolean_query_string( $parsed_query['general'] ?? array() );
             $taxonomies_in_index = $this->get_indexed_taxonomies();
 
             $case_whens_name = array();
@@ -1067,14 +1000,14 @@ class HyperTaxonomy_Power_Search {
                     $weights           = $get_term_weights( $taxonomy, $settings_rel_type );
                     // hst. prefix required: combined JOIN query references two tables.
                     // Text (name/description) weights stay dynamic; explicit weight is baked into strength.
-                    $case_whens_name[] = sprintf(
-                        "WHEN hst.taxonomy = '%s' AND hst.relationship_type = '%s' THEN %f",
-                        esc_sql( $taxonomy ), esc_sql( $rel_type ), $weights['name']
+                    $case_whens_name[] = $wpdb->prepare(
+                        'WHEN hst.taxonomy = %s AND hst.relationship_type = %s THEN %f',
+                        $taxonomy, $rel_type, $weights['name']
                     );
                     if ( $weights['use_description'] ) {
-                        $case_whens_desc[] = sprintf(
-                            "WHEN hst.taxonomy = '%s' AND hst.relationship_type = '%s' THEN %f",
-                            esc_sql( $taxonomy ), esc_sql( $rel_type ), $weights['description']
+                        $case_whens_desc[] = $wpdb->prepare(
+                            'WHEN hst.taxonomy = %s AND hst.relationship_type = %s THEN %f',
+                            $taxonomy, $rel_type, $weights['description']
                         );
                     }
                 }
@@ -1084,18 +1017,21 @@ class HyperTaxonomy_Power_Search {
                 $case_sql_name = 'CASE ' . implode( ' ', $case_whens_name ) . ' ELSE 0 END';
                 // Appended to every hst branch below: visibility plus the strength model,
                 // since every branch scores by hst.strength.
-                $hst_hidden    = htax_get_hidden_term_filter_clause( 'hst.is_hidden' )
+                $hst_hidden = htax_get_hidden_term_filter_clause( 'hst.is_hidden' )
                                . htax_strength_model_sql( 'hst' );
                 // The exact-match branch has no CASE weight, so taxonomies scored in their own
                 // field are filtered out of every branch here.
                 if ( $general_field_taxonomies ) {
-                    $hst_hidden .= " AND hst.taxonomy NOT IN ('" . implode( "','", array_map( 'esc_sql', $general_field_taxonomies ) ) . "')";
+                    $hst_hidden .= $wpdb->prepare(
+                        ' AND hst.taxonomy NOT IN (' . implode( ',', array_fill( 0, count( $general_field_taxonomies ), '%s' ) ) . ')',
+                        $general_field_taxonomies
+                    );
                 }
 
                 // Exact-match branch: injected when quoted general terms match any indexed term name.
                 // The branch produces a flat explicit-weight score; exact-match IDs are excluded from
                 // the FULLTEXT branch so each term is scored by exactly one branch.
-                // With $split_tax_scores each scored row also carries its source term's taxonomy,
+                // With $split_tax_scores each scored row also carries its matched term's taxonomy,
                 // and the outer GROUP BY adds per-taxonomy sub-totals next to terms_score. A source
                 // term has a single taxonomy, so grouping by it as well leaves every MAX unchanged.
                 $tax_col         = $split_tax_scores ? ' hst.taxonomy AS tax,' : '';
@@ -1106,15 +1042,16 @@ class HyperTaxonomy_Power_Search {
                 $exact_branch    = '';
                 $exact_name_excl = '';
                 if ( ! empty( $general_exact_ids ) ) {
-                    $exact_id_list   = implode( ',', $general_exact_ids );
-                    $exact_name_excl = " AND t.term_id NOT IN ({$exact_id_list})";
+                    $exact_ids       = array_map( 'intval', $general_exact_ids );
+                    $exact_in        = $wpdb->prepare( implode( ',', array_fill( 0, count( $exact_ids ), '%d' ) ), $exact_ids );
+                    $exact_name_excl = " AND t.term_id NOT IN ({$exact_in})";
                     // Explicit weight is baked into strength; use hst.strength directly.
-                    $exact_branch    = "
+                    $exact_branch = "
                                      UNION ALL
-                                     SELECT hst.post_id, hst.source_term_id,{$tax_col}
+                                     SELECT hst.post_id, hst.term_id,{$tax_col}
                                             hst.strength AS score
                                      FROM {$wpdb->prefix}htax_search_terms hst
-                                     WHERE hst.source_term_id IN ({$exact_id_list}){$hst_hidden}";
+                                     WHERE hst.term_id IN ({$exact_in}){$hst_hidden}";
                 }
 
                 if ( ! empty( $case_whens_desc ) ) {
@@ -1126,19 +1063,19 @@ class HyperTaxonomy_Power_Search {
                         "LEFT JOIN (
                              SELECT post_id, SUM(max_score) AS terms_score{$tax_sums}
                              FROM (
-                                 SELECT post_id, source_term_id{$tax_group}, MAX(score) AS max_score FROM (
-                                     SELECT hst.post_id, hst.source_term_id,{$tax_col}
+                                 SELECT post_id, term_id{$tax_group}, MAX(score) AS max_score FROM (
+                                     SELECT hst.post_id, hst.term_id,{$tax_col}
                                             MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * (%s) * hst.strength AS score
                                      FROM {$wpdb->terms} t
-                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
+                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
                                      WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s%s
                                      UNION ALL
-                                     SELECT hst.post_id, hst.source_term_id,{$tax_col}
+                                     SELECT hst.post_id, hst.term_id,{$tax_col}
                                             MATCH(tt.description) AGAINST(%%s IN BOOLEAN MODE) * (%s) * hst.strength AS score
                                      FROM {$wpdb->term_taxonomy} tt
-                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = tt.term_id
+                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = tt.term_id
                                      WHERE MATCH(tt.description) AGAINST(%%s IN BOOLEAN MODE) > 0%s%s
-                                 ) AS branches GROUP BY post_id, source_term_id{$tax_group}
+                                 ) AS branches GROUP BY post_id, term_id{$tax_group}
                              ) AS per_term GROUP BY post_id
                          ) AS htax_all ON htax_all.post_id = pt.post_id",
                         $case_sql_name, $hst_hidden, $exact_name_excl,
@@ -1155,13 +1092,13 @@ class HyperTaxonomy_Power_Search {
                             "LEFT JOIN (
                                  SELECT post_id, SUM(max_score) AS terms_score{$tax_sums}
                                  FROM (
-                                     SELECT post_id, source_term_id{$tax_group}, MAX(score) AS max_score FROM (
-                                         SELECT hst.post_id, hst.source_term_id,{$tax_col}
+                                     SELECT post_id, term_id{$tax_group}, MAX(score) AS max_score FROM (
+                                         SELECT hst.post_id, hst.term_id,{$tax_col}
                                                 MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * (%s) * hst.strength AS score
                                          FROM {$wpdb->terms} t
-                                         INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
+                                         INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
                                          WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s%s%s
-                                     ) AS branches GROUP BY post_id, source_term_id{$tax_group}
+                                     ) AS branches GROUP BY post_id, term_id{$tax_group}
                                  ) AS per_term GROUP BY post_id
                              ) AS htax_all ON htax_all.post_id = pt.post_id",
                             $case_sql_name, $hst_hidden, $exact_name_excl, $exact_branch
@@ -1169,18 +1106,18 @@ class HyperTaxonomy_Power_Search {
                         $query_params[] = $all_tax_query; // MATCH SELECT
                         $query_params[] = $all_tax_query; // MATCH WHERE
                     } elseif ( $split_tax_scores ) {
-                        // No exact branch, with per-taxonomy sub-totals: MAX per (post, source term),
+                        // No exact branch, with per-taxonomy sub-totals: MAX per (post, matched term),
                         // then sum per post.
                         $join_clauses[] = sprintf(
                             "LEFT JOIN (
                                  SELECT post_id, SUM(max_score) AS terms_score{$tax_sums}
                                  FROM (
-                                     SELECT hst.post_id AS post_id, hst.source_term_id,{$tax_col}
+                                     SELECT hst.post_id AS post_id, hst.term_id,{$tax_col}
                                             MAX(MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * (%s) * hst.strength) AS max_score
                                      FROM {$wpdb->terms} t
-                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
+                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
                                      WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s
-                                     GROUP BY hst.post_id, hst.source_term_id{$tax_group}
+                                     GROUP BY hst.post_id, hst.term_id{$tax_group}
                                  ) AS per_term GROUP BY post_id
                              ) AS htax_all ON htax_all.post_id = pt.post_id",
                             $case_sql_name, $hst_hidden
@@ -1188,19 +1125,19 @@ class HyperTaxonomy_Power_Search {
                         $query_params[] = $all_tax_query; // MATCH SELECT
                         $query_params[] = $all_tax_query; // MATCH WHERE
                     } else {
-                        // No exact branch: MAX per (post, source term), then sum per post. A post can reach
+                        // No exact branch: MAX per (post, matched term), then sum per post. A post can reach
                         // one matched term through several index rows (several of its terms lead there,
                         // or several relationship types); the term still counts once, at its strongest.
                         $join_clauses[] = sprintf(
                             "LEFT JOIN (
                                  SELECT post_id, SUM(max_score) AS terms_score
                                  FROM (
-                                     SELECT hst.post_id AS post_id, hst.source_term_id,
+                                     SELECT hst.post_id AS post_id, hst.term_id,
                                             MAX(MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * (%s) * hst.strength) AS max_score
                                      FROM {$wpdb->terms} t
-                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
+                                     INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
                                      WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s
-                                     GROUP BY hst.post_id, hst.source_term_id
+                                     GROUP BY hst.post_id, hst.term_id
                                  ) AS per_term GROUP BY post_id
                              ) AS htax_all ON htax_all.post_id = pt.post_id",
                             $case_sql_name, $hst_hidden
@@ -1226,17 +1163,16 @@ class HyperTaxonomy_Power_Search {
             if ( $split_tax_scores && isset( $case_sql_name ) ) {
                 if ( $min_scores['tags'] > 0 ) {
                     $select_parts['tags_threshold_score'] = 'COALESCE(htax_all.tags_part, 0)';
-                    $having_parts[]                       = sprintf( 'tags_threshold_score >= %f', $min_scores['tags'] );
+                    $having_parts[]                       = sprintf( 'tags_threshold_score >= %F', $min_scores['tags'] );
                 }
                 if ( $min_scores['categories'] > 0 ) {
                     $select_parts['categories_threshold_score'] = 'COALESCE(htax_all.cats_part, 0)';
-                    $having_parts[]                             = sprintf( 'categories_threshold_score >= %f', $min_scores['categories'] );
+                    $having_parts[]                             = sprintf( 'categories_threshold_score >= %F', $min_scores['categories'] );
                 }
             } elseif ( $min_scores['tags'] > 0 || $min_scores['categories'] > 0 ) {
                 // No taxonomy is indexed for search, so no post can reach the threshold.
                 $having_parts[] = '1 = 0';
             }
-
         } else {
             // ── Separate per-field LEFT JOINs ────────────────────────────────────
 
@@ -1250,22 +1186,22 @@ class HyperTaxonomy_Power_Search {
                 // enforced per-term via WHERE subqueries so multiple required tags find posts that
                 // carry all required tags separately rather than requiring both words in one term name.
                 $tags_terms_or = self::fulltext_field_terms( $parsed_query['tags'] ?? array() );
-                $tags_query = htax_build_boolean_query_string( array_merge( $tags_terms_or, $parsed_query['general'] ?? array() ) );
+                $tags_query    = htax_build_boolean_query_string( array_merge( $tags_terms_or, $parsed_query['general'] ?? array() ) );
 
                 $tag_rel_types = htax_get_expand_types_for_taxonomy( 'post_tag' );
 
-                $tags_subqueries = $this->build_term_search_subqueries(
+                $tags_subqueries            = $this->build_term_search_subqueries(
                     $tags_query, 'post_tag', $tag_rel_types, $get_term_weights, $query_params,
                     $get_field_exact_ids( $parsed_query['tags'] ?? array(), 'post_tag' )
                 );
-                $tags_union = implode( ' UNION ALL ', $tags_subqueries );
-                $join_clauses[] = $this->sum_term_scores_sql( $tags_union, 'tags_score', 'htax_tags' );
+                $tags_union                 = implode( ' UNION ALL ', $tags_subqueries );
+                $join_clauses[]             = $this->sum_term_scores_sql( $tags_union, 'tags_score', 'htax_tags' );
                 $select_parts['tags_score'] = 'COALESCE(htax_tags.tags_score, 0)';
                 $add_required_term_where( $parsed_query['tags'] ?? array(), 'post_tag' );
                 $add_excluded_term_where( $parsed_query['tags'] ?? array(), 'post_tag' );
 
                 if ( $min_scores['tags'] > 0 ) {
-                    $having_parts[] = sprintf( 'tags_score >= %f', $min_scores['tags'] );
+                    $having_parts[] = sprintf( 'tags_score >= %F', $min_scores['tags'] );
                 } elseif ( $has_tags_query && $has_required( $parsed_query['tags'] ?? array() ) ) {
                     $having_parts[] = 'tags_score > 0';
                 }
@@ -1276,22 +1212,22 @@ class HyperTaxonomy_Power_Search {
             // Categories - categories: queries + general queries
             if ( $has_cats_query || $has_general ) {
                 $cats_terms_or = self::fulltext_field_terms( $parsed_query['categories'] ?? array() );
-                $cats_query = htax_build_boolean_query_string( array_merge( $cats_terms_or, $parsed_query['general'] ?? array() ) );
+                $cats_query    = htax_build_boolean_query_string( array_merge( $cats_terms_or, $parsed_query['general'] ?? array() ) );
 
                 $cat_rel_types = htax_get_expand_types_for_taxonomy( 'category' );
 
-                $cats_subqueries = $this->build_term_search_subqueries(
+                $cats_subqueries                  = $this->build_term_search_subqueries(
                     $cats_query, 'category', $cat_rel_types, $get_term_weights, $query_params,
                     $get_field_exact_ids( $parsed_query['categories'] ?? array(), 'category' )
                 );
-                $cats_union = implode( ' UNION ALL ', $cats_subqueries );
-                $join_clauses[] = $this->sum_term_scores_sql( $cats_union, 'cats_score', 'htax_cats' );
+                $cats_union                       = implode( ' UNION ALL ', $cats_subqueries );
+                $join_clauses[]                   = $this->sum_term_scores_sql( $cats_union, 'cats_score', 'htax_cats' );
                 $select_parts['categories_score'] = 'COALESCE(htax_cats.cats_score, 0)';
                 $add_required_term_where( $parsed_query['categories'] ?? array(), 'category' );
                 $add_excluded_term_where( $parsed_query['categories'] ?? array(), 'category' );
 
                 if ( $min_scores['categories'] > 0 ) {
-                    $having_parts[] = sprintf( 'categories_score >= %f', $min_scores['categories'] );
+                    $having_parts[] = sprintf( 'categories_score >= %F', $min_scores['categories'] );
                 } elseif ( $has_cats_query && $has_required( $parsed_query['categories'] ?? array() ) ) {
                     $having_parts[] = 'categories_score > 0';
                 }
@@ -1301,7 +1237,7 @@ class HyperTaxonomy_Power_Search {
 
             // All terms - terms: queries (and general as fallback)
             if ( $has_terms_query || $has_general ) {
-                $terms_terms_or = self::fulltext_field_terms( $parsed_query['terms'] ?? array() );
+                $terms_terms_or  = self::fulltext_field_terms( $parsed_query['terms'] ?? array() );
                 $all_terms_query = htax_build_boolean_query_string( array_merge( $terms_terms_or, $parsed_query['general'] ?? array() ) );
                 // Tags and categories always get their own field here when there are general
                 // words, so those words already score them; for these taxonomies terms_score
@@ -1326,15 +1262,15 @@ class HyperTaxonomy_Power_Search {
                     $all_terms_subqueries = array_merge(
                         $all_terms_subqueries,
                         $this->build_term_search_subqueries(
-                            $own_field ? $terms_only_query : $all_terms_query, $taxonomy, $rel_types, $get_term_weights, $query_params,
-                            $get_field_exact_ids( $parsed_query['terms'] ?? array(), $taxonomy, ! $own_field )
+                    $own_field ? $terms_only_query : $all_terms_query, $taxonomy, $rel_types, $get_term_weights, $query_params,
+                    $get_field_exact_ids( $parsed_query['terms'] ?? array(), $taxonomy, ! $own_field )
                         )
                     );
                 }
 
                 if ( $all_terms_subqueries ) {
-                    $all_terms_union = implode( ' UNION ALL ', $all_terms_subqueries );
-                    $join_clauses[] = $this->sum_term_scores_sql( $all_terms_union, 'terms_score', 'htax_terms' );
+                    $all_terms_union             = implode( ' UNION ALL ', $all_terms_subqueries );
+                    $join_clauses[]              = $this->sum_term_scores_sql( $all_terms_union, 'terms_score', 'htax_terms' );
                     $select_parts['terms_score'] = 'COALESCE(htax_terms.terms_score, 0)';
                 } else {
                     $select_parts['terms_score'] = '0';
@@ -1357,7 +1293,7 @@ class HyperTaxonomy_Power_Search {
         foreach ( $custom_taxonomy_fields as $taxonomy_slug => $terms ) {
             // Demote required terms to optional in the FULLTEXT query; presence is enforced via
             // WHERE subqueries so multiple required terms find posts carrying all of them separately.
-            $terms_or = self::fulltext_field_terms( $terms );
+            $terms_or       = self::fulltext_field_terms( $terms );
             $taxonomy_query = htax_build_boolean_query_string( array_merge( $terms_or, $parsed_query['general'] ?? array() ) );
 
             // Determine relationship types for this taxonomy
@@ -1379,16 +1315,16 @@ class HyperTaxonomy_Power_Search {
                 $get_field_exact_ids( $terms, $taxonomy_slug )
             );
 
-            $safe_slug    = esc_sql( $taxonomy_slug );
-            $score_column = $safe_slug . '_score';
-            $tax_union    = implode( ' UNION ALL ', $taxonomy_subqueries );
-            $join_clauses[] = $this->sum_term_scores_sql( $tax_union, $score_column, 'htax_' . $safe_slug );
+            $safe_slug                     = self::score_identifier( $taxonomy_slug );
+            $score_column                  = $safe_slug . '_score';
+            $tax_union                     = implode( ' UNION ALL ', $taxonomy_subqueries );
+            $join_clauses[]                = $this->sum_term_scores_sql( $tax_union, $score_column, 'htax_' . $safe_slug );
             $select_parts[ $score_column ] = "COALESCE(htax_{$safe_slug}.{$score_column}, 0)";
             $add_required_term_where( $terms, $taxonomy_slug );
             $add_excluded_term_where( $terms, $taxonomy_slug );
 
             if ( isset( $min_scores[ $taxonomy_slug ] ) && $min_scores[ $taxonomy_slug ] > 0 ) {
-                $having_parts[] = sprintf( '%s >= %f', $score_column, $min_scores[ $taxonomy_slug ] );
+                $having_parts[] = sprintf( '%s >= %F', $score_column, $min_scores[ $taxonomy_slug ] );
             } elseif ( $has_required( $custom_taxonomy_fields[ $taxonomy_slug ] ) ) {
                 $having_parts[] = "$score_column > 0";
             }
@@ -1401,16 +1337,16 @@ class HyperTaxonomy_Power_Search {
         if ( $apply_terms_threshold ) {
             $tax_columns = array( 'tags_score', 'categories_score', 'terms_score' );
             foreach ( array_keys( $custom_taxonomy_fields ) as $taxonomy_slug ) {
-                if ( isset( $select_parts[ esc_sql( $taxonomy_slug ) . '_score' ] ) ) {
-                    $tax_columns[] = esc_sql( $taxonomy_slug ) . '_score';
+                if ( isset( $select_parts[ self::score_identifier( $taxonomy_slug ) . '_score' ] ) ) {
+                    $tax_columns[] = self::score_identifier( $taxonomy_slug ) . '_score';
                 }
             }
-            $having_parts[] = sprintf( '( %s ) >= %f', implode( ' + ', $tax_columns ), $min_scores['terms'] );
+            $having_parts[] = sprintf( '( %s ) >= %F', implode( ' + ', $tax_columns ), $min_scores['terms'] );
         }
 
         // Check that we have at least one search criterion
         $has_custom_taxonomy = ! empty( $custom_taxonomy_fields );
-        $has_any_query = $has_title || $has_content || $has_excerpt || $has_tags_query || $has_cats_query || $has_terms_query || $has_general || $has_custom_taxonomy;
+        $has_any_query       = $has_title || $has_content || $has_excerpt || $has_tags_query || $has_cats_query || $has_terms_query || $has_general || $has_custom_taxonomy;
 
         // A search made only of near: tokens returns the posts with a location in range (the
         // condition is already in the WHERE clause), scored by distance so that relevance
@@ -1418,7 +1354,10 @@ class HyperTaxonomy_Power_Search {
         // ignored (the visitor is told), leaving every post.
         $near_only = ! $has_any_query && ! empty( $parsed_query['proximity'] );
         if ( ! $has_any_query && ! $near_only ) {
-            return array( 'results' => array(), 'total' => 0 ); // No search criteria
+            return array(
+                'results' => array(),
+                'total' => 0,
+            ); // No search criteria
         }
         if ( $near_only ) {
             $select_parts['proximity_score'] = (string) apply_filters( 'htax_search_proximity_relevance', '0', $parsed_query['proximity'], 'pt.post_id' );
@@ -1455,7 +1394,7 @@ class HyperTaxonomy_Power_Search {
 
         // Add custom taxonomy scores to relevance calculation
         foreach ( $custom_taxonomy_fields as $taxonomy_slug => $terms ) {
-            $score_column = esc_sql( $taxonomy_slug ) . '_score';
+            $score_column = self::score_identifier( $taxonomy_slug ) . '_score';
             if ( isset( $select_parts[ $score_column ] ) && '0' !== $select_parts[ $score_column ] ) {
                 $relevance_parts[] = $score_column;
             }
@@ -1479,7 +1418,7 @@ class HyperTaxonomy_Power_Search {
 
         // Build HAVING clause with AND logic for all min score checks
         if ( $min_score > 0 ) {
-            $having_parts[] = sprintf( 'relevance >= %f', $min_score );
+            $having_parts[] = sprintf( 'relevance >= %F', $min_score );
         }
 
         // If no min scores set, require at least some relevance. Score thresholds rate text
@@ -1493,7 +1432,10 @@ class HyperTaxonomy_Power_Search {
 
         // Build ORDER BY clause
         // Note: Since we use a subquery, column references in ORDER BY should use subquery aliases (not p.)
-        $orderby = isset( $config['orderby'] ) ? $config['orderby'] : array( 'relevance' => 'DESC', 'date' => 'DESC' );
+        $orderby = isset( $config['orderby'] ) ? $config['orderby'] : array(
+            'relevance' => 'DESC',
+            'date' => 'DESC',
+        );
 
         $order_parts = array();
         $first_dir   = null;
@@ -1515,28 +1457,40 @@ class HyperTaxonomy_Power_Search {
             } elseif ( 'ID' === $field ) {
                 $order_parts[] = "post_id $order";
             } else {
-                $safe_field = sanitize_key( $field );
-                // Use column alias from subquery (post_date, post_modified, etc.)
-                $order_parts[] = "post_$safe_field $order";
+                // Column aliases from the subquery; any other field is ignored.
+                $columns = array(
+                    'date'          => 'post_date',
+                    'modified'      => 'post_modified',
+                    'title'         => 'post_title',
+                    'author'        => 'post_author',
+                    'comment_count' => 'comment_count',
+                );
+                if ( isset( $columns[ $field ] ) ) {
+                    $order_parts[] = "{$columns[ $field ]} $order";
+                }
             }
         }
 
         if ( ! empty( $order_parts ) && ! isset( $orderby['ID'] ) ) {
             $order_parts[] = 'post_id ' . ( $first_dir ?? 'DESC' );
         }
-        $order_clause = ! empty( $order_parts ) ? implode( ', ', $order_parts ) : "relevance DESC, post_id DESC";
+        $order_clause = ! empty( $order_parts ) ? implode( ', ', $order_parts ) : 'relevance DESC, post_id DESC';
 
         // Pagination
-        $posts_per_page = isset( $config['posts_per_page'] ) ? intval( $config['posts_per_page'] ) : 10;
+        // Clamped here too, for every path that reaches the query (AJAX, form, shortcode).
+        $posts_per_page = isset( $config['posts_per_page'] ) ? htax_clamp_search_page_size( $config['posts_per_page'] ) : 10;
         $max_results    = isset( $config['max_results'] ) ? max( 0, intval( $config['max_results'] ) ) : 0;
-        $page           = isset( $config['page'] ) ? intval( $config['page'] ) : 1;
+        $page           = isset( $config['page'] ) ? max( 1, intval( $config['page'] ) ) : 1;
         $offset         = ( $page - 1 ) * $posts_per_page;
 
         // Cap LIMIT so the query never returns results beyond max_results
         $effective_limit = $posts_per_page;
         if ( $max_results > 0 ) {
             if ( $offset >= $max_results ) {
-                return array( 'results' => array(), 'total' => 0 );
+                return array(
+                    'results' => array(),
+                    'total' => 0,
+                );
             }
             $effective_limit = min( $posts_per_page, $max_results - $offset );
         }
@@ -1545,8 +1499,8 @@ class HyperTaxonomy_Power_Search {
         // runs once globally.  For rare/no-match words both branches return 0 rows instantly.
         // For common words the FT scan materialises once, GROUP BY aggregates, then joins.
         $join_sql = implode( "\n                 ", $join_clauses );
-        $ptt = $wpdb->prefix . 'htax_post_text';
-        $sql = sprintf(
+        $ptt      = $wpdb->prefix . 'htax_post_text';
+        $sql      = sprintf(
             "SELECT scored.*,
                     %s AS relevance
              FROM (
@@ -1562,15 +1516,13 @@ class HyperTaxonomy_Power_Search {
              ) AS scored
              HAVING %s
              ORDER BY %s
-             LIMIT %d OFFSET %d",
+             LIMIT %%d OFFSET %%d",
             $relevance_formula,
             $select_fields,
             $join_sql,
             $where_clause,
             $having_clause,
-            $order_clause,
-            $effective_limit,
-            $offset
+            $order_clause
         );
 
         // Raise session-level temp-table limits so the UNION ALL intermediate results fit in
@@ -1587,8 +1539,7 @@ class HyperTaxonomy_Power_Search {
         // The SQL was built with sprintf() to inject structural parts ($select_fields, etc.)
         // Those parts contain %%s which became %s after sprintf.
         // Now we need to safely inject the actual search terms using wpdb->prepare()
-        $prepared_ps_sql = $wpdb->prepare( $sql, ...$query_params );
-        $results = $wpdb->get_results( $prepared_ps_sql );
+        $results = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $query_params, array( 'publish', $effective_limit, $offset ) ) ) );
 
         // Check for database errors — check null return first since last_error is not always populated
         if ( null === $results || $wpdb->last_error ) {
@@ -1600,9 +1551,12 @@ class HyperTaxonomy_Power_Search {
             htax_log_error( 'PowerSearch query failed', array(
                 'error' => $error_msg,
                 'is_fulltext_index_missing' => $is_fulltext_error,
-                'suggestion' => $is_fulltext_error ? 'Try deactivating and reactivating the plugin to create FULLTEXT indexes' : 'Check database query syntax'
+                'suggestion' => $is_fulltext_error ? 'Try deactivating and reactivating the plugin to create FULLTEXT indexes' : 'Check database query syntax',
             ) );
-            return array( 'results' => array(), 'total' => 0 );
+            return array(
+                'results' => array(),
+                'total' => 0,
+            );
         }
 
         // Format results
@@ -1623,7 +1577,10 @@ class HyperTaxonomy_Power_Search {
 
         // Skip count when the caller doesn't need pagination totals.
         if ( $skip_count ) {
-            $result = array( 'results' => $formatted, 'total' => -1 );
+            $result = array(
+                'results' => $formatted,
+                'total' => -1,
+            );
             htax_set_transient( $cache_key, $result, 60 );
             return $result;
         }
@@ -1650,7 +1607,7 @@ class HyperTaxonomy_Power_Search {
             $having_clause
         );
 
-        $total_count = $wpdb->get_var( $wpdb->prepare( $count_sql, ...$query_params ) );
+        $total_count = $wpdb->get_var( $wpdb->prepare( $count_sql, array_merge( $query_params, array( 'publish' ) ) ) );
 
         $total = intval( $total_count );
 
@@ -1663,13 +1620,46 @@ class HyperTaxonomy_Power_Search {
     }
 
     /**
+     * Subquery selecting the posts that reach any of the given terms through the index rows
+     * search counts: directly, or through each taxonomy's enabled relationship expansions
+     * (htax_get_expand_types_for_taxonomy()), as scoring does. Prepared; callers can append
+     * more conditions on hst (each with a leading AND).
+     *
+     * @since 1.0.0
+     * @param int[] $term_ids Matched term IDs; not empty.
+     * @return string SQL.
+     */
+    private static function posts_reaching_terms_sql( array $term_ids ): string {
+        global $wpdb;
+        $term_ids = array_map( 'intval', $term_ids );
+        return $wpdb->prepare(
+            "SELECT hst.post_id FROM {$wpdb->prefix}htax_search_terms hst
+             WHERE hst.term_id IN (" . implode( ',', array_fill( 0, count( $term_ids ), '%d' ) ) . ')',
+            $term_ids
+        ) . htax_relationship_gate_sql( htax_get_enabled_taxonomies(), 'hst' );
+    }
+
+    /**
+     * A taxonomy slug reduced to an SQL identifier, for its score column and join alias.
+     *
+     * @since 1.0.0
+     * @param string $taxonomy Taxonomy slug.
+     * @return string
+     */
+    private static function score_identifier( string $taxonomy ): string {
+        return preg_replace( '/[^A-Za-z0-9_]/', '_', $taxonomy );
+    }
+
+    /**
      * Wrap a UNION of build_term_search_subqueries() rows into a per-post field score join.
      *
-     * Takes the best score per (post, source term) across relationship types, then sums per
+     * Takes the best score per (post, matched term) across relationship types, then sums per
      * post: a term reached both directly and through, say, a container scores once, at its
      * strongest, never more than a direct match on it.
      *
-     * @param string $union        UNION ALL of (post_id, source_term_id, score) subqueries.
+     * @since 1.0.0
+     *
+     * @param string $union        UNION ALL of (post_id, term_id, score) subqueries.
      * @param string $score_column Output column name (e.g. 'tags_score').
      * @param string $alias        Join alias (e.g. 'htax_tags').
      * @return string LEFT JOIN clause.
@@ -1678,8 +1668,8 @@ class HyperTaxonomy_Power_Search {
         return "LEFT JOIN (
                     SELECT post_id, SUM(max_score) AS {$score_column}
                     FROM (
-                        SELECT post_id, source_term_id, MAX(score) AS max_score
-                        FROM ({$union}) AS raw_{$alias} GROUP BY post_id, source_term_id
+                        SELECT post_id, term_id, MAX(score) AS max_score
+                        FROM ({$union}) AS raw_{$alias} GROUP BY post_id, term_id
                     ) AS per_term_{$alias} GROUP BY post_id
                 ) AS {$alias} ON {$alias}.post_id = pt.post_id";
     }
@@ -1702,13 +1692,15 @@ class HyperTaxonomy_Power_Search {
      * Appends 2 query params per rel_type when name-only, 4 when name+desc.
      * No params added for the exact branch (integer IDs are interpolated directly).
      *
-     * @param string   $query            Boolean mode query string (e.g. '+amazon gift')
-     * @param string   $taxonomy         Taxonomy slug (e.g., 'post_tag', 'category')
-     * @param array    $db_rel_types     Relationship type values to include
-     * @param callable $get_term_weights Returns ['name', 'explicit', 'description', 'use_description'] per taxonomy/rel_type
-     * @param array    &$query_params    Appended by reference; caller passes to wpdb->prepare()
+     * @since 1.0.0
+     *
+     * @param string   $query            Boolean mode query string (e.g. '+amazon gift').
+     * @param string   $taxonomy         Taxonomy slug (e.g., 'post_tag', 'category').
+     * @param array    $db_rel_types     Relationship type values to include.
+     * @param callable $get_term_weights Returns ['name', 'explicit', 'description', 'use_description'] per taxonomy/rel_type.
+     * @param array    $query_params     Appended by reference; caller passes to wpdb->prepare().
      * @param int[]    $exact_term_ids   Term IDs that exactly match the search string; get explicit weight.
-     * @return array Array of (post_id, source_term_id, score) subquery SQL strings; caller assembles UNION ALL
+     * @return array Array of (post_id, term_id, score) subquery SQL strings; caller assembles UNION ALL
      */
     private function build_term_search_subqueries( $query, $taxonomy, $db_rel_types, $get_term_weights, &$query_params, array $exact_term_ids = array() ) {
         global $wpdb;
@@ -1718,54 +1710,49 @@ class HyperTaxonomy_Power_Search {
         // since every branch scores by hst.strength.
         $hst_hidden    = htax_get_hidden_term_filter_clause( 'hst.is_hidden' )
                        . htax_strength_model_sql( 'hst' );
-        $esc_tax       = esc_sql( $taxonomy );
-        $has_exact     = ! empty( $exact_term_ids );
-        $exact_id_list = $has_exact ? implode( ',', $exact_term_ids ) : '';
-        $exact_excl    = $has_exact ? " AND t.term_id NOT IN ({$exact_id_list})" : '';
+        $exact_term_ids = array_map( 'intval', $exact_term_ids );
+        $has_exact      = ! empty( $exact_term_ids );
+        $exact_in       = $has_exact ? $wpdb->prepare( implode( ',', array_fill( 0, count( $exact_term_ids ), '%d' ) ), $exact_term_ids ) : '';
+        $exact_excl     = $has_exact ? " AND t.term_id NOT IN ({$exact_in})" : '';
 
         foreach ( $db_rel_types as $db_rel_type ) {
             $settings_rel_type = ( 'redirect_target' === $db_rel_type ) ? 'redirect' : $db_rel_type;
             $weights           = $get_term_weights( $taxonomy, $settings_rel_type );
-            $esc_rel           = esc_sql( $db_rel_type );
+            // The branch's taxonomy and relationship type, prepared, followed by the visibility
+            // and strength model conditions.
+            $tax_rel = $wpdb->prepare( ' AND hst.taxonomy = %s AND hst.relationship_type = %s', $taxonomy, $db_rel_type ) . $hst_hidden;
 
             // Branch A: exact match — score by the indexed strength, so posts where
             // the matching term is more central to the post rank higher.
-            $exact_branch = $has_exact ? sprintf(
-                "
-                              SELECT hst.post_id, hst.source_term_id, hst.strength AS score
+            $exact_branch = $has_exact ? "
+                              SELECT hst.post_id, hst.term_id, hst.strength AS score
                               FROM {$wpdb->prefix}htax_search_terms hst
-                              WHERE hst.source_term_id IN (%s)
-                                AND hst.taxonomy = '%s' AND hst.relationship_type = '%s'%s
-                              UNION ALL",
-                $exact_id_list,
-                $esc_tax, $esc_rel, $hst_hidden
-            ) : '';
+                              WHERE hst.term_id IN ({$exact_in}){$tax_rel}
+                              UNION ALL" : '';
 
             if ( $weights['use_description'] ) {
                 // Branches A+B+C (or B+C when no exact IDs).
                 // MAX per (post, source_term) prevents double-counting across branches.
                 // text_weight stays dynamic; strength adds per-post centrality signal.
-                $subqueries[] = sprintf(
-                    "(SELECT post_id, source_term_id, MAX(score) AS score FROM (%s
-                              SELECT hst.post_id, hst.source_term_id,
+                $subqueries[]   = sprintf(
+                    "(SELECT post_id, term_id, MAX(score) AS score FROM (%s
+                              SELECT hst.post_id, hst.term_id,
                                      MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * %f * hst.strength AS score
                               FROM {$wpdb->terms} t
-                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
-                              WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0
-                                AND hst.taxonomy = '%s' AND hst.relationship_type = '%s'%s%s
+                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
+                              WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s%s
                               UNION ALL
-                              SELECT hst.post_id, hst.source_term_id,
+                              SELECT hst.post_id, hst.term_id,
                                      MATCH(tt.description) AGAINST(%%s IN BOOLEAN MODE) * %f * hst.strength AS score
                               FROM {$wpdb->term_taxonomy} tt
-                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = tt.term_id
-                              WHERE MATCH(tt.description) AGAINST(%%s IN BOOLEAN MODE) > 0
-                                AND hst.taxonomy = '%s' AND hst.relationship_type = '%s'%s
-                          ) AS branches GROUP BY post_id, source_term_id)",
+                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = tt.term_id
+                              WHERE MATCH(tt.description) AGAINST(%%s IN BOOLEAN MODE) > 0%s
+                          ) AS branches GROUP BY post_id, term_id)",
                     $exact_branch,
                     $weights['name'],
-                    $esc_tax, $esc_rel, $hst_hidden, $exact_excl,
+                    $tax_rel, $exact_excl,
                     $weights['description'],
-                    $esc_tax, $esc_rel, $hst_hidden
+                    $tax_rel
                 );
                 $query_params[] = $query; // branch B: MATCH(t.name) in SELECT
                 $query_params[] = $query; // branch B: MATCH(t.name) in WHERE
@@ -1773,33 +1760,31 @@ class HyperTaxonomy_Power_Search {
                 $query_params[] = $query; // branch C: MATCH(tt.description) in WHERE
             } elseif ( $has_exact ) {
                 // Branches A+B: exact + name FULLTEXT, no description.
-                $subqueries[] = sprintf(
-                    "(SELECT post_id, source_term_id, MAX(score) AS score FROM (%s
-                              SELECT hst.post_id, hst.source_term_id,
+                $subqueries[]   = sprintf(
+                    "(SELECT post_id, term_id, MAX(score) AS score FROM (%s
+                              SELECT hst.post_id, hst.term_id,
                                      MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * %f * hst.strength AS score
                               FROM {$wpdb->terms} t
-                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
-                              WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0
-                                AND hst.taxonomy = '%s' AND hst.relationship_type = '%s'%s%s
-                          ) AS branches GROUP BY post_id, source_term_id)",
+                              INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
+                              WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s%s
+                          ) AS branches GROUP BY post_id, term_id)",
                     $exact_branch,
                     $weights['name'],
-                    $esc_tax, $esc_rel, $hst_hidden, $exact_excl
+                    $tax_rel, $exact_excl
                 );
                 $query_params[] = $query; // branch B: MATCH SELECT
                 $query_params[] = $query; // branch B: MATCH WHERE
             } else {
                 // Branch B only: name FULLTEXT, no description, no exact IDs.
-                $subqueries[] = sprintf(
-                    "(SELECT hst.post_id AS post_id, hst.source_term_id,
+                $subqueries[]   = sprintf(
+                    "(SELECT hst.post_id AS post_id, hst.term_id,
                              MAX(MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) * %f * hst.strength) AS score
                       FROM {$wpdb->terms} t
-                      INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.source_term_id = t.term_id
-                      WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0
-                        AND hst.taxonomy = '%s' AND hst.relationship_type = '%s'%s
-                      GROUP BY hst.post_id, hst.source_term_id)",
+                      INNER JOIN {$wpdb->prefix}htax_search_terms hst ON hst.term_id = t.term_id
+                      WHERE MATCH(t.name) AGAINST(%%s IN BOOLEAN MODE) > 0%s
+                      GROUP BY hst.post_id, hst.term_id)",
                     $weights['name'],
-                    $esc_tax, $esc_rel, $hst_hidden
+                    $tax_rel
                 );
                 $query_params[] = $query;
                 $query_params[] = $query;
@@ -1838,6 +1823,8 @@ class HyperTaxonomy_Power_Search {
      *
      * Cached statically for the request lifetime — the set changes only when posts
      * are published or the index is rebuilt, so re-querying on every search is wasteful.
+     *
+     * @since 1.0.0
      *
      * @return string[]
      */
@@ -1924,7 +1911,6 @@ class HyperTaxonomy_Power_Search {
             $ft_val
         ) );
     }
-
 }
 
 // Initialize

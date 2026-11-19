@@ -116,13 +116,13 @@ function Edit( { attributes, setAttributes } ) {
 						__nextHasNoMarginBottom
 					/>
 					<p style={ { fontSize: '12px', color: '#757575', marginTop: '8px' } }>
-						{ __( 'Display options (thumbnail, columns, format, etc.) are configured on the [ht_search_results] shortcode placed separately on the page.', 'hypertaxonomy' ) }
+						{ __( 'Display options (thumbnail, columns, format, etc.) are configured on the [htax_search_results] shortcode placed separately on the page.', 'hypertaxonomy' ) }
 					</p>
 				</PanelBody>
 				<PanelBody title={ __( 'AJAX Mode', 'hypertaxonomy' ) } initialOpen={ false }>
 					<TextControl
 						label={ __( 'AJAX container ID', 'hypertaxonomy' ) }
-						help={ __( 'If set, results load via AJAX into this container ID. Place a [ht_search_results id="…"] shortcode with the same ID elsewhere on the page. Leave empty for POST mode (results appear inline below the form).', 'hypertaxonomy' ) }
+						help={ __( 'If set, results load via AJAX into this container ID. Place a [htax_search_results id="…"] shortcode with the same ID elsewhere on the page. Leave empty for POST mode (results appear inline below the form).', 'hypertaxonomy' ) }
 						value={ ajax }
 						onChange={ ( val ) => setAttributes( { ajax: val } ) }
 						__next40pxDefaultSize

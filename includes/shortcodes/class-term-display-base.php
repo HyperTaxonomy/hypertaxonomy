@@ -3,9 +3,9 @@
  * Base class for term display shortcodes
  *
  * Provides common functionality for shortcodes that display terms from a single taxonomy:
- * - ht_term_list
- * - ht_term_cloud
- * - ht_term_index
+ * - htax_term_list
+ * - htax_term_cloud
+ * - htax_term_index
  *
  * @package HyperTaxonomy
  * @since 1.0.0
@@ -25,6 +25,8 @@ abstract class HyperTaxonomy_Term_Display_Base extends HyperTaxonomy_Shortcode_B
 
     /**
      * Get default attributes for term display shortcodes
+     *
+     * @since 1.0.0
      */
     protected function get_default_atts() {
         return array_merge( parent::get_default_atts(), array(
@@ -49,14 +51,16 @@ abstract class HyperTaxonomy_Term_Display_Base extends HyperTaxonomy_Shortcode_B
      * 3. Include individual terms (overrides group exclusions)
      * 4. Exclude individual terms (final override)
      *
-     * @param string $taxonomy Taxonomy name
-     * @param array $additional_args Additional arguments to merge with defaults
+     * @since 1.0.0
+     *
+     * @param string $taxonomy        Taxonomy name.
+     * @param array  $additional_args Additional arguments to merge with defaults.
      * @return array Array of term objects
      */
     protected function get_terms( $taxonomy, $additional_args = array() ) {
         $args = array(
             'taxonomy' => $taxonomy,
-            'hide_empty' => $this->htax_atts['hide_empty'] === '1',
+            'hide_empty' => '1' === $this->htax_atts['hide_empty'],
         );
 
         // Merge any additional arguments (e.g., orderby/order for term-list)
@@ -82,6 +86,8 @@ abstract class HyperTaxonomy_Term_Display_Base extends HyperTaxonomy_Shortcode_B
             htax_log_error( 'Failed to get terms for shortcode', $terms->get_error_message() );
             return array();
         }
+
+        $this->prime_term_icons( $terms, (string) $this->htax_atts['show_icons'] );
 
         return $terms;
     }

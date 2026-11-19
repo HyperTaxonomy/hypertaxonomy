@@ -27,7 +27,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *    cleanup and relationship table cleanup automatically).
  * 4. If $create_redirect is true, a redirect stub with the source term's name
  *    is created in the same taxonomy, pointing to the chain's final non-redirect
- *    target so no redirect chains are introduced.
+ *    target so no redirect chains are introduced. In a hierarchical taxonomy the
+ *    stub takes the source term's place: its parent and its children.
+ *
+ * Like htax_convert_terms_batch(), it doesn't check permissions: callers do, as the Merge
+ * Terms page does with htax_user_can_restructure_taxonomy() and htax_user_can_change_terms().
  *
  * @since 1.0.0
  *
@@ -35,23 +39,26 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param int    $target_id       Target term ID to merge into.
  * @param string $taxonomy        Taxonomy all terms belong to.
  * @param bool   $create_redirect Whether to create redirect stubs for deleted terms.
+ * @param array  $options         Choices made by other plugins' merge options (see the
+ *                                htax_merge_terms_check filter), keyed by their section ID,
+ *                                and the operation-wide preference for data a stub or the
+ *                                target could keep, as [ 'htax' => [ 'carry' => value ] ]
+ *                                (see htax_carry_choice()). Passed to the merge actions;
+ *                                HyperTaxonomy ignores it.
  * @return array|WP_Error On success: {
- *     posts_reassigned int   Total post assignments moved.
- *     terms_deleted    int   Number of source terms deleted.
- *     redirects_created int  Number of redirect stubs created.
- *     target_id        int   Actual target term ID used.
+ *     posts_reassigned  int   Total post assignments moved.
+ *     terms_deleted     int   Number of source terms deleted.
+ *     redirects_created int   Number of redirect stubs created.
+ *     redirect_stubs    int[] Stub term ID by source term ID, for the stubs created.
+ *     target_id         int   Actual target term ID used.
  * } WP_Error on failure.
  */
-function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, bool $create_redirect = false ) {
+function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, bool $create_redirect = false, array $options = array() ) {
     global $wpdb;
 
     // ----------------------------------------------------------------
     // 1. Validate
     // ----------------------------------------------------------------
-
-    if ( ! current_user_can( 'manage_term_relationships' ) ) {
-        return new WP_Error( 'htax_permission_denied', __( 'You do not have permission to merge terms.', 'hypertaxonomy' ) );
-    }
 
     if ( empty( $source_ids ) ) {
         return new WP_Error( 'htax_no_sources', __( 'No source terms specified.', 'hypertaxonomy' ) );
@@ -66,6 +73,12 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
 
     if ( ! htax_is_taxonomy_enabled( $taxonomy ) ) {
         return new WP_Error( 'htax_taxonomy_not_enabled', __( 'The specified taxonomy is not enabled for HyperTaxonomy.', 'hypertaxonomy' ) );
+    }
+
+    // A group's members, inclusions and containers are stored differently from a term's;
+    // merging moves only a term's.
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
+        return new WP_Error( 'htax_group_merge', __( 'Term Groups cannot be merged.', 'hypertaxonomy' ) );
     }
 
     $target_term = get_term( $target_id, $taxonomy );
@@ -132,11 +145,22 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
             $source_id
         ) );
 
+        // Its place in the hierarchy, for its redirect stub: deleting it moves its children
+        // up a level. The target and other sources aren't given back to the stub.
+        $children = is_taxonomy_hierarchical( $taxonomy ) ? array_map( 'intval', (array) get_terms( array(
+            'taxonomy'   => $taxonomy,
+            'parent'     => $source_id,
+            'hide_empty' => false,
+            'fields'     => 'ids',
+        ) ) ) : array();
+
         $source_data[ $source_id ] = array(
             'name'      => $source_term->name,
             'slug'      => $source_term->slug,
             'tt_id'     => $source_tt_id,
             'group_ids' => array_map( 'intval', $group_ids ),
+            'parent'    => (int) $source_term->parent,
+            'children'  => array_values( array_diff( $children, $source_ids, array( $target_id ) ) ),
         );
     }
 
@@ -162,8 +186,10 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
      * @param int    $target_id       Target term ID.
      * @param string $taxonomy        Taxonomy slug.
      * @param bool   $create_redirect Whether redirect stubs will be created.
+     * @param array  $options         Choices made in other plugins' merge options, keyed by
+     *                                their section ID (see htax_merge_terms_check).
      */
-    do_action( 'htax_before_merge_terms', $source_ids, $target_id, $taxonomy, $create_redirect );
+    do_action( 'htax_before_merge_terms', $source_ids, $target_id, $taxonomy, $create_redirect, $options );
 
     // Terms the source terms include: their containers change when the relationships move to
     // the target. Read now, while the source terms exist.
@@ -177,7 +203,7 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
     // Each new query clears last_error, so record the first failure after every write.
     $db_error = '';
 
-    $all_post_ids    = array();
+    $all_post_ids     = array();
     $posts_reassigned = 0;
 
     foreach ( $source_ids as $source_id ) {
@@ -197,7 +223,7 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
             $all_post_ids = array_merge( $all_post_ids, $post_ids );
 
             // Move posts not already assigned to target.
-            $placeholders = htax_sql_placeholders( count( $post_ids ) );
+            $placeholders     = htax_sql_placeholders( count( $post_ids ) );
             $already_assigned = $wpdb->get_col( $wpdb->prepare(
                 "SELECT object_id FROM {$wpdb->term_relationships}
                 WHERE term_taxonomy_id = %d
@@ -215,7 +241,7 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
                     AND object_id IN ($move_placeholders)",
                     array_merge( array( $target_tt_id, $source_tt_id ), $to_move )
                 ) );
-                $db_error = $db_error ?: $wpdb->last_error;
+                $db_error          = $db_error ?: $wpdb->last_error;
                 $posts_reassigned += count( $to_move );
             }
 
@@ -238,8 +264,6 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
     // 4. Transfer HT relationships and sticky pins — before deletion
     // ----------------------------------------------------------------
 
-    $sticky_post_ids = array();
-
     foreach ( $source_ids as $source_id ) {
         // 4a. member_of: source is a member of some group → target inherits membership.
         $wpdb->query( $wpdb->prepare(
@@ -256,8 +280,8 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
         $db_error = $db_error ?: $wpdb->last_error;
 
         // 4b. Other relationships where source is the subject, including custom types:
-        //     "source includes/excludes X" → "target includes/excludes X"
-        //     Skip rows where target_term_id = target (would create self-loop).
+        // "source includes/excludes X" → "target includes/excludes X"
+        // Skip rows where target_term_id = target (would create self-loop).
         $wpdb->query( $wpdb->prepare(
             "INSERT IGNORE INTO {$rel_table}
             (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
@@ -274,8 +298,8 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
         $db_error = $db_error ?: $wpdb->last_error;
 
         // 4c. Other relationships where source is the object, including custom types:
-        //     "X includes/excludes source" → "X includes/excludes target"
-        //     Skip rows where source_term_id = target (would create self-loop).
+        // "X includes/excludes source" → "X includes/excludes target"
+        // Skip rows where source_term_id = target (would create self-loop).
         $wpdb->query( $wpdb->prepare(
             "INSERT IGNORE INTO {$rel_table}
             (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
@@ -295,68 +319,49 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
         // for the source term will clean them up automatically in the next step.
 
         // 4d. Sticky pins: a post pinned to source stays pinned, on the target. The archive
-        //     caps how many are shown, so going over the target's maximum loses nothing.
-        //     Rows for posts already pinned to the target are left for the delete hooks.
-        $source_sticky_key = htax_get_sticky_assignment_key( $source_id );
-        $target_sticky_key = htax_get_sticky_assignment_key( $target_id );
-        $sticky_post_ids   = array_merge(
-            $sticky_post_ids,
-            array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-                "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s",
-                $source_sticky_key
-            ) ) )
-        );
-        $db_error = $db_error ?: $wpdb->last_error;
-
-        $wpdb->query( $wpdb->prepare(
-            "UPDATE {$wpdb->postmeta} source_pin
-            LEFT JOIN {$wpdb->postmeta} target_pin
-                ON target_pin.post_id = source_pin.post_id
-                AND target_pin.meta_key = %s
-            SET source_pin.meta_key = %s
-            WHERE source_pin.meta_key = %s
-            AND target_pin.meta_id IS NULL",
-            $target_sticky_key,
-            $target_sticky_key,
-            $source_sticky_key
-        ) );
+        // caps how many are shown, so going over the target's maximum loses nothing.
+        htax_move_sticky_pins( $source_id, $target_id );
         $db_error = $db_error ?: $wpdb->last_error;
     }
 
     if ( $db_error ) {
         $wpdb->query( 'ROLLBACK' );
-        htax_log_error( 'Term merge failed; changes rolled back', array( 'error' => $db_error, 'target_id' => $target_id ) );
+        htax_log_error( 'Term merge failed; changes rolled back', array(
+            'error' => $db_error,
+            'target_id' => $target_id,
+        ) );
         return new WP_Error( 'htax_merge_db_error', __( 'Database error during term merge; all changes rolled back.', 'hypertaxonomy' ) );
     }
 
     $wpdb->query( 'COMMIT' );
 
-    // The sticky pins were moved in SQL, so cached post meta is out of date.
-    foreach ( array_unique( $sticky_post_ids ) as $sticky_post_id ) {
-        wp_cache_delete( $sticky_post_id, 'post_meta' );
+    // Terms redirecting to a source term now redirect to the target.
+    foreach ( $source_ids as $source_id ) {
+        htax_move_incoming_redirects( $source_id, $target_id, $source_ids );
     }
 
     // ----------------------------------------------------------------
     // 5. Delete source terms
-    //    - on_term_deleted() (priority 5) removes search index entries
-    //    - htax_cleanup_deleted_term() (priority 10) removes all relationship rows
+    // - on_term_deleted() (priority 5) removes search index entries
+    // - htax_cleanup_deleted_term() (priority 10) removes all relationship rows
     // ----------------------------------------------------------------
 
     $terms_deleted = 0;
     foreach ( $source_ids as $source_id ) {
         $result = wp_delete_term( $source_id, $taxonomy );
         if ( ! is_wp_error( $result ) && $result ) {
-            $terms_deleted++;
+            ++$terms_deleted;
         }
     }
 
     // ----------------------------------------------------------------
     // 6. Create redirect stubs (optional)
-    //    After the deletes: a stub takes its source term's name and slug,
-    //    which are only free once the source term is gone.
+    // After the deletes: a stub takes its source term's name and slug,
+    // which are only free once the source term is gone.
     // ----------------------------------------------------------------
 
     $redirects_created = 0;
+    $redirect_stubs    = array();
 
     if ( $create_redirect ) {
         // Resolve target's redirect chain to find the ultimate non-redirect term.
@@ -368,22 +373,42 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
                 break;
             }
             $resolved_target_id = (int) $next->term_id;
-            $hops++;
+            ++$hops;
         }
 
-        foreach ( $source_ids as $source_id ) {
-            $data    = $source_data[ $source_id ];
-            $stub_id = htax_create_redirect_term(
-                $data['name'],
-                $taxonomy,
-                $resolved_target_id,
-                $taxonomy
-            );
-            if ( $stub_id ) {
-                // Keep the old archive URL when the source had a custom slug.
-                wp_update_term( $stub_id, $taxonomy, array( 'slug' => $data['slug'] ) );
-                $redirects_created++;
+        // Parents first, so a source whose parent is also a source can sit under that one's stub.
+        $pending = $source_ids;
+        while ( $pending ) {
+            $ready = array_filter( $pending, static fn( $id ) => ! in_array( $source_data[ $id ]['parent'], $pending, true ) );
+            $ready = $ready ?: array( reset( $pending ) );
+            foreach ( $ready as $source_id ) {
+                $data = $source_data[ $source_id ];
+
+                // A parent that was merged away is replaced by its stub, or by its own parent.
+                $parent = $data['parent'];
+                while ( isset( $source_data[ $parent ] ) && ! isset( $redirect_stubs[ $parent ] ) ) {
+                    $parent = $source_data[ $parent ]['parent'];
+                }
+                $parent = $redirect_stubs[ $parent ] ?? $parent;
+
+                $stub_id = htax_create_redirect_term(
+                    $data['name'],
+                    $taxonomy,
+                    $resolved_target_id,
+                    $taxonomy,
+                    array(
+                        'parent' => $parent,
+                        'children' => $data['children'],
+                    )
+                );
+                if ( $stub_id ) {
+                    // Keep the old archive URL when the source had a custom slug.
+                    wp_update_term( $stub_id, $taxonomy, array( 'slug' => $data['slug'] ) );
+                    $redirect_stubs[ $source_id ] = (int) $stub_id;
+                    ++$redirects_created;
+                }
             }
+            $pending = array_values( array_diff( $pending, $ready ) );
         }
     }
 
@@ -402,7 +427,8 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
     clean_term_cache( $target_id, $taxonomy );
     htax_reload_term_caches_on_edit( $target_id );
     htax_delete_term_transients( $target_id );
-    htax_delete_transient( 'htax_sticky_' . $target_id );
+    // The pins moved inside the transaction; clear the list again now it's committed.
+    htax_clear_sticky_cache( $target_id );
 
     // A symmetric relationship transferred from a source term can duplicate one the target
     // already has in the other direction.
@@ -424,7 +450,7 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
 
         foreach ( $affected_group_ids as $group_id ) {
             htax_delete_transients_by_prefix( 'htax_grp_' . (int) $group_id . '_' );
-            clean_term_cache( $group_id, 'group' );
+            clean_term_cache( $group_id, HTAX_GROUP_TAXONOMY );
         }
     }
 
@@ -457,6 +483,7 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
         'posts_reassigned'  => $posts_reassigned,
         'terms_deleted'     => $terms_deleted,
         'redirects_created' => $redirects_created,
+        'redirect_stubs'    => $redirect_stubs,
         'target_id'         => $target_id,
     );
 
@@ -472,13 +499,16 @@ function htax_merge_terms( array $source_ids, int $target_id, string $taxonomy, 
      * @param int    $target_id   Target term ID.
      * @param string $taxonomy    Taxonomy slug.
      * @param array  $result      Merge result: {
-     *     posts_reassigned  int  Total post assignments moved.
-     *     terms_deleted     int  Number of source terms deleted.
-     *     redirects_created int  Number of redirect stubs created.
-     *     target_id         int  Actual target term ID used.
+     *     posts_reassigned  int   Total post assignments moved.
+     *     terms_deleted     int   Number of source terms deleted.
+     *     redirects_created int   Number of redirect stubs created.
+     *     redirect_stubs    int[] Stub term ID by source term ID, for the stubs created.
+     *     target_id         int   Actual target term ID used.
      * }
+     * @param array  $options     Choices made in other plugins' merge options, keyed by
+     *                            their section ID (see htax_merge_terms_check).
      */
-    do_action( 'htax_after_merge_terms', $source_ids, $target_id, $taxonomy, $result );
+    do_action( 'htax_after_merge_terms', $source_ids, $target_id, $taxonomy, $result, $options );
 
     return $result;
 }

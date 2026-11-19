@@ -7,7 +7,7 @@ nav_order: 11
 # Search Widget
 {: .no_toc }
 
-A form builder for faceted search: visitors pick terms from pills and checklists, optionally with a keyword or a distance, and results load on the same page or on a results page. Results are shown in an [`[ht_search_results]`](search-overview.html#ht_search_results--shared-ajax-results-container) container or on a [results page](search-overview.html#post-mode-results-pages); both are described in the [Search Overview](search-overview.html), along with how the Search Widget compares to PowerSearch.
+A form builder for faceted search: visitors pick terms from pills and checklists, optionally with a keyword or a distance, and results load on the same page or on a results page. Results are shown in an [`[htax_search_results]`](search-overview.html#htax_search_results--shared-ajax-results-container) container or on a [results page](search-overview.html#post-mode-results-pages); both are described in the [Search Overview](search-overview.html), along with how the Search Widget compares to PowerSearch.
 
 ## Table of contents
 {: .no_toc .text-delta }
@@ -19,18 +19,18 @@ A form builder for faceted search: visitors pick terms from pills and checklists
 
 ## Advanced Search Widget
 
-Build complex multi-field search forms with AJAX results, conditional logic, and taxonomy filtering. Composed of nested shortcodes inside `[ht_search_form]`.
+Build complex multi-field search forms with AJAX results, conditional logic, and taxonomy filtering. Composed of nested shortcodes inside `[htax_search_form]`.
 
 [![A search form with a text field, a species pill field with icons, Habitat and Field of study checklists in nested AND/OR groups, and a result below](../assets/images/screenshots/search-widget.png){: .screenshot-small}](../assets/images/screenshots/search-widget.png)
 
-- **Fields** — collect user input. `[ht_text_field]` captures a keyword; `[ht_pills_field]`, `[ht_checklist_field]`, and `[ht_hidden_field]` let users select taxonomy terms.
-- **Field group** (`[ht_field_group]`) — groups fields, controllers, and other field groups under a single AND or OR logic container. Can be targeted by controller actions to show, hide, enable, or disable all its contents at once.
-- **Controllers** (`[ht_search_controller]`) — present a set of options (radio buttons, checkboxes, a dropdown, etc.). Each option can carry one or more actions that fire when it is selected or deselected.
-- **Controller actions** (`[ht_option_action]`) — each action targets a single field or field group and changes its state: selected terms, option pool, visibility, or enabled/disabled state. Multiple actions in one option all fire together.
+- **Fields** — collect user input. `[htax_text_field]` captures a keyword; `[htax_pills_field]`, `[htax_checklist_field]`, and `[htax_hidden_field]` let users select taxonomy terms.
+- **Field group** (`[htax_field_group]`) — groups fields, controllers, and other field groups under a single AND or OR logic container. Can be targeted by controller actions to show, hide, enable, or disable all its contents at once.
+- **Controllers** (`[htax_search_controller]`) — present a set of options (radio buttons, checkboxes, a dropdown, etc.). Each option can carry one or more actions that fire when it is selected or deselected.
+- **Controller actions** (`[htax_option_action]`) — each action targets a single field or field group and changes its state: selected terms, option pool, visibility, or enabled/disabled state. Multiple actions in one option all fire together.
 
-### [ht_search_form]
+### [htax_search_form]
 
-Container for all search widget shortcodes.
+Container for all search widget shortcodes. Text and HTML between the shortcodes are allowed and filtered like post content, so headings, paragraphs and similar markup work, but scripts and form controls of your own don't: the form's controls come from the field and controller shortcodes. The same applies inside [`[htax_field_group]`](#htax_field_group).
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -39,7 +39,7 @@ Container for all search widget shortcodes.
 | `ajax` | Container ID for AJAX results (empty = POST) | — |
 | `action` | Form action URL for POST mode. Omit to POST to the current page; set to a URL (e.g. `/search`) to submit to a dedicated results page. See [POST mode results pages](search-overview.html#post-mode-results-pages). | — |
 | `orderby` | Comma-separated `field:order` pairs. Fields: `relevance`, `date`, `modified`, `title`, `author`, `comment_count`, `last_comment`, `last_activity`, `ID`. Order: `asc` or `desc` (desc assumed if omitted). Example: `relevance:desc,date:desc,title:asc`. Both POST and AJAX modes support all fields. | `relevance:desc,date:desc` |
-| `posts_per_page` | Results per page. Defaults to the WordPress **Blog pages show at most** setting (Settings → Reading). | WP setting |
+| `posts_per_page` | Results per page, at most 100. Defaults to the WordPress **Blog pages show at most** setting (Settings&nbsp;→ Reading). | WP setting |
 | `max_results` | Hard cap on total results across all pages (0 = no cap). Set equal to `posts_per_page` to disable pagination. | `0` |
 | `min_score` | Minimum overall relevance (0–1) | auto |
 | `class` | Additional CSS classes | — |
@@ -48,9 +48,9 @@ Container for all search widget shortcodes.
 
 ### Field shortcodes
 
-**`[ht_text_field]`** — Full-text keyword search. At most one per form; must be placed at the top level of `[ht_search_form]`, not inside `[ht_field_group]`. The text field filters the entire result set independently — it is not part of the AND/OR taxonomy group logic. Supports boolean operators: `+required`, `-excluded`, `"exact phrase"`. PowerSearch's field, taxonomy and proximity operators (`title:`, `tags:`, `near:`, …) aren't operators here: the text is searched as typed, in the fields set by `search_in`, so `title:react` looks for the words "title" and "react". To filter by distance, add a [`[ht_distance_field]`](#ht_distance_field--location-based-distance-filter).
+**`[htax_text_field]`** — Full-text keyword search. At most one per form; must be placed at the top level of `[htax_search_form]`, not inside `[htax_field_group]`. The text field filters the entire result set independently — it is not part of the AND/OR taxonomy group logic. Supports boolean operators: `+required`, `-excluded`, `"exact phrase"`. PowerSearch's field, taxonomy and proximity operators (`title:`, `tags:`, `near:`, …) aren't operators here: the text is searched as typed, in the fields set by `search_in`, so `title:react` looks for the words "title" and "react". To filter by distance, add a [`[htax_distance_field]`](#htax_distance_field--location-based-distance-filter).
 
-**`[ht_pills_field]`** — Autocomplete pill-selector. With the default `suggest_on_focus="true"`, the dropdown opens as soon as the input is focused — no typing required. Set `suggest_on_focus="false"` to require at least one character before suggestions appear. With the default `prefetch="true"`, all options are loaded on page load and suggestions are filtered client-side:
+**`[htax_pills_field]`** — Autocomplete pill-selector. With the default `suggest_on_focus="true"`, the dropdown opens as soon as the input is focused — no typing required. Set `suggest_on_focus="false"` to require at least one character before suggestions appear. With the default `prefetch="true"`, all options are loaded on page load and suggestions are filtered client-side:
 
 - **Nothing typed** — the most-used terms first.
 - **With the default `prefetch="true"`** — terms whose name starts with the typed text come first, then terms with a word that starts with it, then terms that contain it anywhere. Within each group, after one character terms are ordered by post count, after two or more alphabetically. Up to 10 suggestions.
@@ -58,15 +58,15 @@ Container for all search widget shortcodes.
 
 Suggestions never include terms already selected. The option pool must cover every term a visitor could pick from these suggestions, including those that only become visible under a specific controller state — `include_group_options` controller actions narrow the visible subset but never add terms outside the original pool. Only an `add_terms` action brings a term in from outside.
 
-**`[ht_checklist_field]`** — Checkbox list rendered as a tree or flat alphabetical list. Can show individual taxonomy terms (the default) or subgroups as the selectable options — the latter is useful when you want users to filter by a set of terms without listing every individual term.
+**`[htax_checklist_field]`** — Checkbox list rendered as a tree or flat alphabetical list. Can show individual taxonomy terms (the default) or subgroups as the selectable options — the latter is useful when you want users to filter by a set of terms without listing every individual term.
 
-**`[ht_hidden_field]`** — Submits a set of term IDs without any visible UI. There are no interactive elements; the selection can only be set via shortcode attributes or changed by controllers at runtime.
+**`[htax_hidden_field]`** — Submits a set of term IDs without any visible UI. There are no interactive elements; the selection can only be set via shortcode attributes or changed by controllers at runtime.
 
 **Hidden terms.** Pills, checklist options and autocomplete suggestions include [hidden terms](per-term-settings.html#term-visibility) only for users who can see them (by default, users who can edit posts), and so do the results. Editors can search with hidden terms; visitors never see them as options and never match by them.
 
-The three filter fields narrow `[ht_text_field]` results when a text field is present, or filter all site content when it is not. A filter panel works the same way with an AJAX search form: if nothing has been entered, changing a filter lists every post that matches it, newest first, and clearing the last filter empties the results area.
+The three filter fields narrow `[htax_text_field]` results when a text field is present, or filter all site content when it is not. A filter panel works the same way with an AJAX search form: if nothing has been entered, changing a filter lists every post that matches it, newest first, and clearing the last filter empties the results area.
 
-All field shortcodes require a `name` parameter and accept an optional `id` for the field's HTML element (auto-generated if not specified). The visible field shortcodes (`[ht_text_field]`, `[ht_pills_field]`, `[ht_checklist_field]`) additionally share:
+All field shortcodes require a `name` parameter and accept an optional `id` for the field's HTML element (auto-generated if not specified). The visible field shortcodes (`[htax_text_field]`, `[htax_pills_field]`, `[htax_checklist_field]`) additionally share:
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -77,7 +77,7 @@ All field shortcodes require a `name` parameter and accept an optional `id` for 
 
 Controllers share these same parameters — see [Controllers](#controllers--dynamic-field-population) below.
 
-**`[ht_text_field]` parameters:**
+**`[htax_text_field]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -89,9 +89,9 @@ Controllers share these same parameters — see [Controllers](#controllers--dyna
 | `min_length_message` | Validation message shown when input is shorter than `min_length` | built-in |
 | `max_length` | Maximum character count (0 = no limit); enforced by the browser via the HTML `maxlength` attribute — excess characters on paste are truncated silently | 0 |
 
-**Parameters common to `[ht_hidden_field]`, `[ht_pills_field]`, and `[ht_checklist_field]`:**
+**Parameters common to `[htax_hidden_field]`, `[htax_pills_field]`, and `[htax_checklist_field]`:**
 
-> The term option attributes (`include_term_options`, `exclude_term_options`, `add_terms`, `remove_terms`) accept term IDs **or** slugs (resolved within the field's `taxonomy`); the group option attributes (`*_group_options`, `*_descendant_options`, `add_groups`, `remove_groups`) accept group IDs or slugs (resolved within the `group` taxonomy). IDs and slugs may be mixed; a purely numeric token is treated as an ID.
+> The term option attributes (`include_term_options`, `exclude_term_options`, `add_terms`, `remove_terms`) accept term IDs **or** slugs (resolved within the field's `taxonomy`); the group option attributes (`*_group_options`, `*_descendant_options`, `add_groups`, `remove_groups`) accept group IDs or slugs (resolved within the `htax_group` taxonomy). IDs and slugs may be mixed; a purely numeric token is treated as an ID.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -112,12 +112,12 @@ Controllers share these same parameters — see [Controllers](#controllers--dyna
 | `remove_terms` | Term IDs to remove from the initial selection | — |
 | `remove_groups` | **post:** remove member terms of these groups. **term:** remove these group IDs. | — |
 | `remove_descendants` | **post:** remove member terms of all descendant groups (roots excluded). **term:** remove all descendant group IDs (roots excluded). | — |
-| `min_items` | Minimum selections required before the form can be submitted. When ≥ 1, the field label shows a `*` indicator (pills and checklist only — hidden fields have no label). | 0 |
+| `min_items` | Minimum selections required before the form can be submitted. When ≥&nbsp;1, the field label shows a `*` indicator (pills and checklist only — hidden fields have no label). | 0 |
 | `max_items` | Maximum selections allowed (0 = unlimited) | 0 |
 
 **`add_terms` and the option pool.** A term named by a field's own `add_terms` is part of its initial option pool, even if the declared pool doesn't cover it, and stays there. A term named by an `add_terms` action joins the pool when the action adds it, and leaves when a `remove_terms` action removes it or the option is deselected, unless it was in the initial pool. On a checklist, a term outside the rendered options appears as an extra option while it's in the pool: in name order among its siblings, under its parent if the parent is listed. The exceptions: a term in `exclude_term_options`, a deleted term, and a hidden term the visitor can't see are never added.
 
-Terms from `add_groups` and `add_descendants` don't get this: they're added only if already in the declared pool, and otherwise skipped silently. See `not_found_message` on `[ht_option_action]` to surface skipped terms to users. A field with no declared pool accepts any existing term in its taxonomy.
+Terms from `add_groups` and `add_descendants` don't get this: they're added only if already in the declared pool, and otherwise skipped silently. See `not_found_message` on `[htax_option_action]` to surface skipped terms to users. A field with no declared pool accepts any existing term in its taxonomy.
 
 All three field types follow the same `taxonomy_type` rules.
 
@@ -130,10 +130,10 @@ All three field types follow the same `taxonomy_type` rules.
 | Descendant references expand to | Member terms of all descendant groups | Descendant group IDs |
 | `filterby` | Not used | Comma-separated post taxonomies to expand into; omit for every HyperTaxonomy-enabled taxonomy attached to a post type |
 
-**Group-descendant mode** — an advanced pattern that applies to all three filter fields. Set `taxonomy="group"` and `include_descendant_options` to a root group ID; each descendant group becomes a selectable option. At query time, each selected group is expanded to its member post-taxonomy terms. Use `filterby` to control which post taxonomy receives the expansion.
+**Group-descendant mode** — an advanced pattern that applies to all three filter fields. Set `taxonomy="htax_group"` and `include_descendant_options` to a root group ID; each descendant group becomes a selectable option. At query time, each selected group is expanded to its member post-taxonomy terms. Use `filterby` to control which post taxonomy receives the expansion.
 
 ```
-[ht_checklist_field name="spec" taxonomy="group"
+[htax_checklist_field name="spec" taxonomy="htax_group"
     include_descendant_options="3"
     filterby="post_tag"
     hierarchical="false"
@@ -144,17 +144,17 @@ All three field types follow the same `taxonomy_type` rules.
 - `filterby="post_tag"` — expand each selected group into its `post_tag` member terms at query time. Multiple: `filterby="post_tag,category"`. Omit to expand across every HyperTaxonomy-enabled taxonomy attached to a post type.
 - When a group is selected, posts must have at least one of its member terms. Deselecting everything disables the filter.
 
-**Parameters common to `[ht_pills_field]` and `[ht_checklist_field]`:**
+**Parameters common to `[htax_pills_field]` and `[htax_checklist_field]`:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `max_rows` | Cap visible height to this many rows, then scroll (0 = no cap) | 0 |
 | `show_count` | Show post count next to each term | `false` |
-| `show_icons` | `never`, `when_available`, or `always` | — |
+| `show_icons` | `never`, `when_available`, or `always` | The taxonomy's Icon Display setting |
 | `min_items_message` | Validation message shown when fewer than `min_items` items are selected | — |
 | `max_items_message` | Validation message shown when more than `max_items` items are selected | — |
 
-**`[ht_pills_field]` parameters:**
+**`[htax_pills_field]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -162,16 +162,16 @@ All three field types follow the same `taxonomy_type` rules.
 | `prefetch` | `true` loads the full option pool on page load; suggestions are filtered client-side. `false` fetches matching terms from the server on each keystroke — suitable for very large option pools where upfront loading would be too slow. | `true` |
 | `suggest_on_focus` | `true` opens the suggestion dropdown immediately when the input is focused (even with no text typed). `false` requires at least one character before suggestions appear. | `true` |
 
-**`[ht_checklist_field]` parameters:**
+**`[htax_checklist_field]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `hierarchical` | Display in a nested tree (hierarchical taxonomies only) | `true` |
 | `max_depth` | Maximum depth for hierarchical display (`-1` = use the **Max Term Hierarchy Depth** setting, `0` = top level only) | `-1` |
 
-### [ht_field_group]
+### [htax_field_group]
 
-Groups filter fields, controllers, and other `[ht_field_group]`s under a single AND/OR logic container.
+Groups filter fields, controllers, and other `[htax_field_group]`s under a single AND/OR logic container.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -181,30 +181,30 @@ Groups filter fields, controllers, and other `[ht_field_group]`s under a single 
 | `class` | Additional CSS classes | — |
 
 ```
-[ht_search_form]
-    [ht_text_field name="keyword" search_in="all"]
-    [ht_field_group relation="OR"]
-        [ht_pills_field name="tags" taxonomy="post_tag"]
-        [ht_checklist_field name="categories" taxonomy="category"]
-    [/ht_field_group]
-[/ht_search_form]
+[htax_search_form]
+    [htax_text_field name="keyword" search_in="all"]
+    [htax_field_group relation="OR"]
+        [htax_pills_field name="tags" taxonomy="post_tag"]
+        [htax_checklist_field name="categories" taxonomy="category"]
+    [/htax_field_group]
+[/htax_search_form]
 ```
 
-**Nesting groups:** place `[ht_field_group]` inside another `[ht_field_group]` to any depth — each opening tag is paired with its own closing tag.
+**Nesting groups:** place `[htax_field_group]` inside another `[htax_field_group]` to any depth — each opening tag is paired with its own closing tag.
 
 ```
-[ht_search_form]
-    [ht_field_group relation="AND"]
-        [ht_pills_field name="species" taxonomy="post_tag"]
-        [ht_field_group relation="OR"]
-            [ht_checklist_field name="habitat" taxonomy="group" taxonomy_type="term"]
-            [ht_checklist_field name="field" taxonomy="category"]
-        [/ht_field_group]
-    [/ht_field_group]
-[/ht_search_form]
+[htax_search_form]
+    [htax_field_group relation="AND"]
+        [htax_pills_field name="species" taxonomy="post_tag"]
+        [htax_field_group relation="OR"]
+            [htax_checklist_field name="habitat" taxonomy="htax_group" taxonomy_type="term"]
+            [htax_checklist_field name="field" taxonomy="category"]
+        [/htax_field_group]
+    [/htax_field_group]
+[/htax_search_form]
 ```
 
-### [ht_search_submit]
+### [htax_search_submit]
 
 Submit button for the search form.
 
@@ -215,10 +215,10 @@ Submit button for the search form.
 | `class` | Additional CSS classes | — |
 
 ```
-[ht_search_submit text="Find Posts" class="my-button"]
+[htax_search_submit text="Find Posts" class="my-button"]
 ```
 
-### [ht_search_toggle]
+### [htax_search_toggle]
 
 Toggles the form between collapsed and expanded states. Fields with `show_when="expanded"` are hidden when the form is collapsed and shown when expanded; fields with `show_when="collapsed"` do the opposite. The button label swaps automatically between the two states.
 
@@ -229,14 +229,14 @@ Toggles the form between collapsed and expanded states. Fields with `show_when="
 | `class` | Additional CSS classes | — |
 
 ```
-[ht_search_toggle text_collapsed="Show filters" text_expanded="Hide filters"]
+[htax_search_toggle text_collapsed="Show filters" text_expanded="Hide filters"]
 ```
 
-### [ht_distance_field] — Location-Based Distance Filter
+### [htax_distance_field] — Location-Based Distance Filter
 
 Adds a distance filter to a search widget form that lets visitors narrow results by proximity (postal code or geolocation). Requires the [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin to be active. If it isn't active, site administrators see an admin notice in place of the field; the shortcode renders nothing for other users.
 
-Must be placed inside `[ht_search_form]`, at the top level or inside an [`[ht_field_group]`](#ht_field_group), where it takes part in the group's AND/OR logic like any other field.
+Must be placed inside `[htax_search_form]`, at the top level or inside an [`[htax_field_group]`](#htax_field_group), where it takes part in the group's AND/OR logic like any other field.
 
 | Attribute | Description | Default |
 |-----------|-------------|---------|
@@ -254,14 +254,14 @@ Must be placed inside `[ht_search_form]`, at the top level or inside an [`[ht_fi
 | `exclude_group_options` | Comma-separated group term IDs — member terms of these groups are excluded | — |
 | `include_descendant_options` | Root term ID or slug — all descendants are included as candidates | — |
 | `exclude_descendant_options` | Root term ID or slug — all descendants are excluded from matching | — |
-| `expand` | Relationship expansion for the resolved in-range terms. Same semantics as the `expand` parameter on `[ht_pills_field]` / `[ht_checklist_field]` / `[ht_hidden_field]`: `all` (feature-flag defaults), `none` (direct only), or comma-separated `container`, `hierarchy`, `redirect`. | `all` |
+| `expand` | Relationship expansion for the resolved in-range terms. Same semantics as the `expand` parameter on `[htax_pills_field]` / `[htax_checklist_field]` / `[htax_hidden_field]`: `all` (feature-flag defaults), `none` (direct only), or comma-separated `container`, `hierarchy`, `redirect`. | `all` |
 
 **Example — store finder:**
 
 ```
-[ht_search_form id="store-finder"]
-  [ht_distance_field taxonomy="retailer" radius="5,10,25,50" unit="miles" no_location="exclude"]
-[/ht_search_form]
+[htax_search_form id="store-finder"]
+  [htax_distance_field taxonomy="retailer" radius="5,10,25,50" unit="miles" no_location="exclude"]
+[/htax_search_form]
 ```
 
 With `no_location="exclude"`, only posts of retailers that have a location in As the Crow Flies within the chosen radius appear in results — useful when every term is expected to have a location, and posts of retailers without one shouldn't show up whatever distance the visitor picks.
@@ -273,9 +273,9 @@ By default (`expand="all"`), when the distance filter resolves a set of in-range
 Use `expand="none"` to restrict results to posts directly tagged with the in-range terms only, ignoring inclusions and hierarchy. Use a comma-separated list to allow only specific relationship types:
 
 ```
-[ht_distance_field taxonomy="retailer" radius="5,10,25" expand="none"]
-[ht_distance_field taxonomy="retailer" radius="5,10,25" expand="container"]
-[ht_distance_field taxonomy="retailer" radius="5,10,25" expand="container,hierarchy"]
+[htax_distance_field taxonomy="retailer" radius="5,10,25" expand="none"]
+[htax_distance_field taxonomy="retailer" radius="5,10,25" expand="container"]
+[htax_distance_field taxonomy="retailer" radius="5,10,25" expand="container,hierarchy"]
 ```
 
 **Geolocation UX (`input="zip,geolocation"` or `input="geolocation"`):**
@@ -289,28 +289,28 @@ When `input="geolocation"` only (no postal input), a standalone "Find nearby" bu
 Controllers let users change what appears in other fields by making a selection. Useful for "show me tags relevant to this category" patterns.
 
 ```
-[ht_search_controller type="radio" name="content_type" label="Content Type"]
-    [ht_search_option value="news" label="News" default="true"]
-        [ht_option_action type="include_group_options" target="tags" groups="1,2,3"]
-    [/ht_search_option]
-    [ht_search_option value="tutorials" label="Tutorials"]
-        [ht_option_action type="include_group_options" target="tags" groups="4,5,6"]
-    [/ht_search_option]
-[/ht_search_controller]
+[htax_search_controller type="radio" name="content_type" label="Content Type"]
+    [htax_search_option value="news" label="News" default="true"]
+        [htax_option_action type="include_group_options" target="tags" groups="1,2,3"]
+    [/htax_search_option]
+    [htax_search_option value="tutorials" label="Tutorials"]
+        [htax_option_action type="include_group_options" target="tags" groups="4,5,6"]
+    [/htax_search_option]
+[/htax_search_controller]
 
-[ht_pills_field name="tags" taxonomy="post_tag"]
+[htax_pills_field name="tags" taxonomy="post_tag"]
 ```
 
-**`[ht_search_controller]` parameters:**
+**`[htax_search_controller]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `type` | UI type: `radio`, `checkbox`, `toggle`, `dropdown`, `link`, `button` | `radio` |
 | `id` | HTML element ID (auto-generated if not specified) | — |
-| `name` | Unique field name (used by `[ht_option_action]` `target`) | — |
+| `name` | Unique field name (used by `[htax_option_action]` `target`) | — |
 | `label` | Label shown above the controller | — |
 | `required` | Show a `*` indicator (radio and dropdown only; for checkbox/toggle use `min_items` instead) | `false` |
-| `min_items` | Minimum selections required (checkbox/toggle only); when ≥ 1 shows `*` automatically | 0 |
+| `min_items` | Minimum selections required (checkbox/toggle only); when ≥&nbsp;1 shows `*` automatically | 0 |
 | `max_items` | Maximum selections allowed (checkbox/toggle only; 0 = unlimited) | 0 |
 | `min_items_message` | Message shown when fewer than `min_items` options are selected (checkbox/toggle only) | — |
 | `max_items_message` | Message shown when `max_items` is reached (checkbox/toggle only) | — |
@@ -319,7 +319,7 @@ Controllers let users change what appears in other fields by making a selection.
 | `inline` | Render options inline (`true`/`false`) | `false` |
 | `class` | Additional CSS classes | — |
 
-**`[ht_search_option]` parameters:**
+**`[htax_search_option]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -327,7 +327,7 @@ Controllers let users change what appears in other fields by making a selection.
 | `label` | Display label | — |
 | `default` | Pre-select this option on load (`true`/`false`) | `false` |
 
-**`[ht_option_action]`** places an action inside an `[ht_search_option]`. When the option is selected the action fires; when it is deselected the action automatically reverses. Multiple actions per option are allowed and executed in a fixed priority order.
+**`[htax_option_action]`** places an action inside an `[htax_search_option]`. When the option is selected the action fires; when it is deselected the action automatically reverses. Multiple actions per option are allowed and executed in a fixed priority order.
 
 **Option pool actions** — restrict which terms appear as options in the target field (pills and hidden fields; a checklist's options are fixed when the page renders, apart from terms `add_terms` brings in):
 `include_term_options`, `include_group_options`, `exclude_term_options`, `exclude_group_options`
@@ -343,7 +343,7 @@ Controllers let users change what appears in other fields by making a selection.
 
 **Reset actions:** `clear` empties the target field's selection; `clearOptions` empties a pills or hidden field's option pool; `resetOptions` restores the field's initial option pool; `reset` restores both its initial selection and options (on a controller, its default option); `resetAll` resets every field and controller in the form and needs no `target`.
 
-**`[ht_option_action]` parameters:**
+**`[htax_option_action]` parameters:**
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -357,15 +357,15 @@ Controllers let users change what appears in other fields by making a selection.
 ### Complete Example
 
 ```
-[ht_search_form state="collapsed" ajax="search-results" orderby="relevance:desc,date:desc"]
-    [ht_text_field name="keyword" placeholder="Search..."]
-    [ht_search_toggle text_collapsed="Show filters" text_expanded="Hide filters"]
-    [ht_pills_field name="tags" taxonomy="post_tag" label="Tags"
+[htax_search_form state="collapsed" ajax="search-results" orderby="relevance:desc,date:desc"]
+    [htax_text_field name="keyword" placeholder="Search..."]
+    [htax_search_toggle text_collapsed="Show filters" text_expanded="Hide filters"]
+    [htax_pills_field name="tags" taxonomy="post_tag" label="Tags"
         placeholder="Type to search..." show_icons="when_available" show_when="expanded"]
-    [ht_checklist_field name="categories" taxonomy="category"
+    [htax_checklist_field name="categories" taxonomy="category"
         label="Categories" hierarchical="true" max_depth="2" show_when="expanded"]
-    [ht_search_submit text="Search"]
-[/ht_search_form]
+    [htax_search_submit text="Search"]
+[/htax_search_form]
 
-[ht_search_results id="search-results"]
+[htax_search_results id="search-results"]
 ```

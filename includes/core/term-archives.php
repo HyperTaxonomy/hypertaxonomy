@@ -117,7 +117,9 @@ function htax_build_expanded_tax_query( int $term_id, string $taxonomy, ?WP_Term
 /**
  * Modify archive query to include related terms
  *
- * @param WP_Query $query The WordPress query object
+ * @since 1.0.0
+ *
+ * @param WP_Query $query The WordPress query object.
  */
 function htax_modify_archive_query( $query ) {
     // Only modify main query on frontend archive pages
@@ -135,41 +137,37 @@ function htax_modify_archive_query( $query ) {
         return;
     }
 
-    // Check if taxonomy has inclusion feature enabled
-    if ( ! htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
-        return;
-    }
-
     $term_id        = get_queried_object_id();
     $queried_object = get_queried_object();
     if ( ! $term_id ) {
         return;
     }
 
-    // Check if this is a redirect term (shouldn't happen as redirect handles earlier)
-    $redirect_term = htax_get_redirect_target( $term_id );
-    if ( $redirect_term ) {
-        return; // Will be handled by redirect function
+    // A term whose redirect is in effect is redirected by htax_handle_redirects().
+    if ( htax_taxonomy_has_feature( $taxonomy, 'redirects' ) && htax_get_visible_redirect_target( $term_id ) ) {
+        return;
     }
 
-    $expanded_tax_query = htax_build_expanded_tax_query( $term_id, $taxonomy, $queried_object );
+    // Inclusions, where Term Relationships is on. Sort order and posts per page below are
+    // Archive Customization's, and apply either way.
+    $all_included_ids = array();
+    if ( htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+        $expanded_tax_query = htax_build_expanded_tax_query( $term_id, $taxonomy, $queried_object );
+        if ( null !== $expanded_tax_query ) {
+            // Derive $all_included_ids from the expanded query for debug output below.
+            $all_included_ids = isset( $expanded_tax_query[1]['terms'] ) ? $expanded_tax_query[1]['terms'] : array();
 
-    if ( null !== $expanded_tax_query ) {
-        // Derive $all_included_ids from the expanded query for debug output below.
-        $all_included_ids = isset( $expanded_tax_query[1]['terms'] ) ? $expanded_tax_query[1]['terms'] : array();
+            $query->set( 'tax_query', $expanded_tax_query );
 
-        $query->set( 'tax_query', $expanded_tax_query );
-
-        // Clear per-taxonomy query vars that WP would use to build its own tax_query
-        // clause on top of our expanded one. Do NOT clear 'taxonomy' — it is used by
-        // breadcrumb plugins, SEO plugins, and is_tax() to identify the archive context.
-        $query->set( 'tag_id', '' );
-        $query->set( 'cat', '' );
-        $query->set( 'category_name', '' );
-        $query->set( 'tag', '' );
-        $query->set( 'term', '' );
-    } else {
-        $all_included_ids = array();
+            // Clear per-taxonomy query vars that WP would use to build its own tax_query
+            // clause on top of our expanded one. Do NOT clear 'taxonomy' — it is used by
+            // breadcrumb plugins, SEO plugins, and is_tax() to identify the archive context.
+            $query->set( 'tag_id', '' );
+            $query->set( 'cat', '' );
+            $query->set( 'category_name', '' );
+            $query->set( 'tag', '' );
+            $query->set( 'term', '' );
+        }
     }
 
     // Apply sort order: user GET param overrides term meta, term meta overrides default.
@@ -199,7 +197,7 @@ function htax_modify_archive_query( $query ) {
 
     // 6. Debug mode
     if ( defined( 'WP_DEBUG' ) && WP_DEBUG && isset( $_GET['htax_debug'] ) && current_user_can( 'manage_options' ) ) {
-        add_action( 'wp_footer', function() use ( $term_id, $all_included_ids, $taxonomy ) {
+        add_action( 'wp_footer', function () use ( $term_id, $all_included_ids, $taxonomy ) {
             echo '<div style="background:#fff;border:2px solid #333;padding:20px;margin:20px;">';
             echo '<h3>HyperTaxonomy Debug Info</h3>';
             echo '<p><strong>Term ID:</strong> ' . esc_html( $term_id ) . '</p>';
@@ -233,7 +231,27 @@ function htax_modify_archive_query( $query ) {
 }
 
 /**
+ * Get the term a term's archive redirects to, if the viewer may see it.
+ *
+ * Redirecting to a hidden term would reveal its slug in the address and end in a 404, so for
+ * someone who can't see it the redirect doesn't exist and the term keeps its own archive.
+ *
+ * @since 1.0.0
+ * @param int $term_id Term ID.
+ * @return WP_Term|false The target, or false when there is none or it's hidden from the viewer.
+ */
+function htax_get_visible_redirect_target( $term_id ) {
+    $target = htax_get_redirect_target( $term_id );
+    if ( $target && htax_is_term_hidden( $target->term_id ) && ! htax_can_see_hidden_terms( $target->taxonomy ) ) {
+        return false;
+    }
+    return $target;
+}
+
+/**
  * Handle term redirects
+ *
+ * @since 1.0.0
  */
 function htax_handle_redirects() {
     if ( is_admin() ) {
@@ -252,8 +270,7 @@ function htax_handle_redirects() {
     $term_id = get_queried_object_id();
 
     // Check if this term is hidden and user doesn't have permission to view it
-    $is_hidden = get_term_meta( $term_id, '_htax_is_hidden', true );
-    if ( '1' === $is_hidden && ! htax_can_see_hidden_terms( $taxonomy ) ) {
+    if ( htax_is_term_hidden( $term_id ) && ! htax_can_see_hidden_terms( $taxonomy ) ) {
         // Return 404 for hidden terms that the current user cannot access
         global $wp_query;
         $wp_query->set_404();
@@ -266,7 +283,7 @@ function htax_handle_redirects() {
     if ( ! htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
         return;
     }
-    $redirect_term = htax_get_redirect_target( $term_id );
+    $redirect_term = htax_get_visible_redirect_target( $term_id );
 
     if ( $redirect_term ) {
         $redirect_url = get_term_link( $redirect_term );
@@ -275,7 +292,7 @@ function htax_handle_redirects() {
             htax_log_debug( 'Performing redirect', array(
                 'from_term_id' => $term_id,
                 'to_term_id' => $redirect_term->term_id,
-                'url' => $redirect_url
+                'url' => $redirect_url,
             ) );
 
             wp_safe_redirect( $redirect_url, 301 );
@@ -286,6 +303,8 @@ function htax_handle_redirects() {
 
 /**
  * Get contributing terms for the current page
+ *
+ * @since 1.0.0
  *
  * @return array Array of term names
  */
@@ -323,7 +342,7 @@ function htax_get_contributing_terms_for_current_page() {
     }
 
     // Batch load all terms for all posts at once
-    $post_ids = wp_list_pluck( $wp_query->posts, 'ID' );
+    $post_ids  = wp_list_pluck( $wp_query->posts, 'ID' );
     $all_terms = wp_get_object_terms( $post_ids, $taxonomy, array( 'fields' => 'all_with_object_id' ) );
 
     // Group terms by post ID
@@ -343,7 +362,7 @@ function htax_get_contributing_terms_for_current_page() {
     // First pass: collect all unique contributing term IDs
     $unique_contributing_ids = array();
     foreach ( $post_ids as $post_id ) {
-        $post_terms = isset( $terms_by_post[ $post_id ] ) ? $terms_by_post[ $post_id ] : array();
+        $post_terms         = isset( $terms_by_post[ $post_id ] ) ? $terms_by_post[ $post_id ] : array();
         $post_has_main_term = in_array( $current_term_id, $post_terms, true );
 
         if ( ! $post_has_main_term ) {
@@ -382,6 +401,33 @@ function htax_get_contributing_terms_for_current_page() {
 }
 
 /**
+ * Mark a REST API posts collection query for sticky pinning.
+ *
+ * Hooked to rest_{post_type}_query for every post type in the REST API. Only queries
+ * marked here, and term archives' main queries, get sticky posts: other queries that
+ * run during a REST request (plugin endpoints, get_posts() calls) keep their results.
+ *
+ * @since 1.0.0
+ * @param array $args Query arguments for the posts collection.
+ * @return array
+ */
+function htax_mark_rest_query_for_stickies( $args ) {
+    $args['htax_pin_stickies'] = true;
+    return $args;
+}
+
+/**
+ * Hook htax_mark_rest_query_for_stickies() to each REST-enabled post type's query.
+ *
+ * @since 1.0.0
+ */
+function htax_register_rest_sticky_query_filters(): void {
+    foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $post_type ) {
+        add_filter( "rest_{$post_type}_query", 'htax_mark_rest_query_for_stickies' );
+    }
+}
+
+/**
  * Extract a single sticky-eligible term from a REST tax_query.
  *
  * Returns ['term_id' => int, 'taxonomy' => string] when the tax_query has
@@ -389,7 +435,9 @@ function htax_get_contributing_terms_for_current_page() {
  * has customize_archives enabled. Returns null for any other shape (multiple
  * terms, exclusion-only query, non-sticky taxonomy, etc.).
  *
- * @param WP_Query $query
+ * @since 1.0.0
+ *
+ * @param WP_Query $query Query object.
  * @return array|null
  */
 function htax_get_sticky_term_from_tax_query( WP_Query $query ) {
@@ -428,16 +476,21 @@ function htax_get_sticky_term_from_tax_query( WP_Query $query ) {
         return null;
     }
 
-    return array( 'term_id' => $terms[0], 'taxonomy' => $taxonomy );
+    return array(
+        'term_id' => $terms[0],
+        'taxonomy' => $taxonomy,
+    );
 }
 
 /**
  * Modify archive query for sticky posts.
  *
- * Handles both regular term archives (main query) and REST API requests
- * filtered by a single HT-enabled term.
+ * Handles term archives' main queries and REST API posts collections filtered by a
+ * single HT-enabled term (marked by htax_mark_rest_query_for_stickies()).
  *
- * @param WP_Query $query The WordPress query object
+ * @since 1.0.0
+ *
+ * @param WP_Query $query The WordPress query object.
  */
 function htax_modify_archive_query_for_stickies( $query ) {
     if ( is_admin() ) {
@@ -448,9 +501,7 @@ function htax_modify_archive_query_for_stickies( $query ) {
         return;
     }
 
-    $is_rest = defined( 'REST_REQUEST' ) && REST_REQUEST;
-
-    if ( $is_rest ) {
+    if ( $query->get( 'htax_pin_stickies' ) ) {
         $term_context = htax_get_sticky_term_from_tax_query( $query );
         if ( ! $term_context ) {
             return;
@@ -490,7 +541,7 @@ function htax_modify_archive_query_for_stickies( $query ) {
     // for exactly the posts page 1 pinned. Stickies beyond the cap are not pinned and
     // stay in their natural position.
     $term_max_sticky   = get_term_meta( $term_id, '_htax_max_sticky_posts', true );
-    $global_max_sticky = isset( $options['max_sticky_posts'] ) ? intval( $options['max_sticky_posts'] ) : 10;
+    $global_max_sticky = intval( htax_get_setting( 'max_sticky_posts' ) );
     $max_sticky_posts  = $term_max_sticky ? intval( $term_max_sticky ) : $global_max_sticky;
     $max_sticky_posts  = min( $max_sticky_posts, $posts_per_page );
     $sticky_posts      = array_slice( $sticky_posts, 0, $max_sticky_posts );
@@ -551,6 +602,8 @@ function htax_sticky_found_posts( $found_posts, $query ) {
  * Returns an empty array when the term is a redirect unless $include_redirect_data is true.
  * The taxonomy is derived from the term.
  *
+ * @since 1.0.0
+ *
  * @param int  $term_id              The term ID.
  * @param bool $include_redirect_data When true, return data even if the term is a redirect.
  * @return WP_Post[] Sticky posts, newest first.
@@ -563,8 +616,7 @@ function htax_get_sticky_posts_for_term( $term_id, bool $include_redirect_data =
     $term_id  = (int) $term->term_id;
     $taxonomy = $term->taxonomy;
 
-    if ( ! $include_redirect_data && htax_is_redirect( $term_id )
-         && htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
+    if ( ! $include_redirect_data && htax_is_redirect_in_effect( $term_id, $taxonomy ) ) {
         return array();
     }
 
@@ -577,7 +629,7 @@ function htax_get_sticky_posts_for_term( $term_id, bool $include_redirect_data =
     // objects are loaded fresh below, so edits and status changes are always current.
     // htax_invalidate_sticky_cache_*() clears it whenever sticky meta, a sticky post's
     // status, or a sticky post's terms change.
-    $cache_key     = 'htax_sticky_' . (int) $term_id;
+    $cache_key     = 'htax_sticky_' . $term_id; // Cleared by htax_clear_sticky_cache().
     $validated_ids = htax_get_transient( $cache_key );
 
     if ( false === $validated_ids ) {
@@ -586,7 +638,7 @@ function htax_get_sticky_posts_for_term( $term_id, bool $include_redirect_data =
         // Posts marked sticky for this term via its per-term key (exact meta_key match,
         // uses the postmeta meta_key index).
         $post_type_placeholders = implode( ',', array_fill( 0, count( $indexed_post_types ), '%s' ) );
-        $sticky_ids = $wpdb->get_col( $wpdb->prepare(
+        $sticky_ids             = $wpdb->get_col( $wpdb->prepare(
             "SELECT pm.post_id
              FROM {$wpdb->postmeta} pm
              INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
@@ -653,14 +705,8 @@ function htax_get_sticky_posts_for_term( $term_id, bool $include_redirect_data =
  * @param int $post_id Post ID.
  */
 function htax_invalidate_sticky_cache_for_post( $post_id ) {
-    $prefix = '_htax_sticky_';
-    foreach ( array_keys( (array) get_post_meta( (int) $post_id ) ) as $meta_key ) {
-        if ( 0 === strpos( $meta_key, $prefix ) ) {
-            $term_id = (int) substr( $meta_key, strlen( $prefix ) );
-            if ( $term_id > 0 ) {
-                htax_delete_transient( 'htax_sticky_' . $term_id );
-            }
-        }
+    foreach ( htax_get_post_sticky_term_ids( (int) $post_id ) as $term_id ) {
+        htax_clear_sticky_cache( $term_id );
     }
 }
 
@@ -676,12 +722,9 @@ function htax_invalidate_sticky_cache_for_post( $post_id ) {
  * @param string    $meta_key  Meta key.
  */
 function htax_invalidate_sticky_cache_on_meta( $meta_id, $object_id, $meta_key ) {
-    $prefix = '_htax_sticky_';
-    if ( 0 === strpos( (string) $meta_key, $prefix ) ) {
-        $term_id = (int) substr( $meta_key, strlen( $prefix ) );
-        if ( $term_id > 0 ) {
-            htax_delete_transient( 'htax_sticky_' . $term_id );
-        }
+    $term_id = htax_get_sticky_key_term_id( (string) $meta_key );
+    if ( $term_id ) {
+        htax_clear_sticky_cache( $term_id );
     }
 }
 add_action( 'added_post_meta', 'htax_invalidate_sticky_cache_on_meta', 10, 3 );
@@ -702,36 +745,28 @@ add_action( 'deleted_term_relationships', function ( $object_id ) {
 /**
  * Prepend sticky posts to query results.
  *
- * Handles both regular term archives (main query) and REST API requests.
+ * Acts only on queries htax_modify_archive_query_for_stickies() pinned posts for.
  * Query vars are stored on the query object itself (via $query->set/get) so
  * this works correctly for REST queries that are not the global $wp_query.
  *
- * @param array    $posts Array of post objects
- * @param WP_Query $query The WordPress query object
+ * @since 1.0.0
+ *
+ * @param array    $posts Array of post objects.
+ * @param WP_Query $query The WordPress query object.
  * @return array Modified array of post objects
  */
 function htax_prepend_sticky_posts( $posts, $query ) {
-    if ( is_admin() ) {
+    if ( ! $query->get( 'htax_sticky_count' ) ) {
         return $posts;
     }
 
-    $is_rest = defined( 'REST_REQUEST' ) && REST_REQUEST;
-
-    if ( ! $is_rest ) {
-        if ( ! $query->is_main_query() ) {
-            return $posts;
-        }
-        if ( ! ( $query->is_tag() || $query->is_category() || $query->is_tax() ) ) {
-            return $posts;
-        }
-    }
-
     // WP derives max_num_pages from the (reduced) page-1 posts_per_page; recompute it
-    // from the full page size so every page reports the same page count.
+    // from the full page size, and put the page size back now the query has run (the
+    // REST posts controller computes its page count from it), so every page reports
+    // the same page count.
     $original_posts_per_page = (int) $query->get( 'htax_original_posts_per_page' );
-    if ( $query->get( 'htax_sticky_count' ) && $original_posts_per_page > 0 ) {
-        $query->max_num_pages = (int) ceil( $query->found_posts / $original_posts_per_page );
-    }
+    $query->set( 'posts_per_page', $original_posts_per_page );
+    $query->max_num_pages = (int) ceil( $query->found_posts / $original_posts_per_page );
 
     // Only on first page.
     if ( $query->get( 'paged' ) > 1 ) {
@@ -777,7 +812,7 @@ function htax_handle_group_archives( $query ) {
     }
 
     // Check if this is a group taxonomy archive
-    if ( ! $query->is_tax( 'group' ) ) {
+    if ( ! $query->is_tax( HTAX_GROUP_TAXONOMY ) ) {
         return;
     }
 
@@ -804,24 +839,12 @@ add_action( 'pre_get_posts', 'htax_handle_group_archives' );
  * WP-Cron, or frontend contexts, so it must be loaded globally.
  *
  * @since 1.0.0
- * @param int $post_id Post ID being deleted
+ * @param int $post_id Post ID being deleted.
  */
 function htax_cleanup_sticky_on_delete( $post_id ) {
-    $cleaned    = 0;
-    $prefix     = '_htax_sticky_';
-    $prefix_len = strlen( $prefix );
-    $all_meta   = get_post_meta( $post_id );
-
-    foreach ( $all_meta as $meta_key => $values ) {
-        if ( 0 !== strpos( $meta_key, $prefix ) ) {
-            continue;
-        }
-        $term_id = (int) substr( $meta_key, $prefix_len );
-        if ( $term_id <= 0 ) {
-            continue;
-        }
-        delete_post_meta( $post_id, $meta_key );
-        htax_delete_transient( 'htax_sticky_' . $term_id );
+    $cleaned = 0;
+    foreach ( htax_get_post_sticky_term_ids( (int) $post_id ) as $term_id ) {
+        delete_post_meta( $post_id, htax_get_sticky_assignment_key( $term_id ) );
         ++$cleaned;
     }
 
@@ -846,18 +869,16 @@ function htax_cleanup_sticky_on_delete( $post_id ) {
  */
 function htax_repair_orphaned_sticky_meta(): int {
     global $wpdb;
-    $deleted    = 0;
-    $prefix     = '_htax_sticky_';
-    $prefix_len = strlen( $prefix );
+    $deleted = 0;
 
     $keys = $wpdb->get_col( $wpdb->prepare(
         "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-        $wpdb->esc_like( $prefix ) . '%'
+        $wpdb->esc_like( HTAX_STICKY_META_PREFIX ) . '%'
     ) );
 
     foreach ( $keys as $meta_key ) {
-        $term_id = (int) substr( $meta_key, $prefix_len );
-        if ( $term_id <= 0 ) {
+        $term_id = htax_get_sticky_key_term_id( $meta_key );
+        if ( ! $term_id ) {
             continue;
         }
         $term = get_term( $term_id );
@@ -866,10 +887,117 @@ function htax_repair_orphaned_sticky_meta(): int {
         }
         $rows     = $wpdb->delete( $wpdb->postmeta, array( 'meta_key' => $meta_key ), array( '%s' ) );
         $deleted += false === $rows ? 0 : (int) $rows;
-        htax_delete_transient( 'htax_sticky_' . $term_id );
+        htax_clear_sticky_cache( $term_id );
     }
 
     return $deleted;
 }
 
-// htax_rest_update_sticky_terms) is defined in includes/admin/post-edit.php, which is
+/**
+ * Return the post meta key for a sticky term assignment.
+ *
+ * The key encodes only the term ID. Each assignment is stored with meta_value = 1,
+ * which avoids LIKE queries on meta_value and enables an exact index lookup.
+ *
+ * @since 1.0.0
+ * @param int $term_id Term ID.
+ * @return string Meta key, e.g. '_htax_sticky_5'.
+ */
+function htax_get_sticky_assignment_key( int $term_id ): string {
+    return HTAX_STICKY_META_PREFIX . $term_id;
+}
+
+/**
+ * The term ID a post meta key assigns a sticky post to.
+ *
+ * @since 1.0.0
+ * @param string $meta_key Post meta key.
+ * @return int Term ID, or 0 if the key isn't a sticky assignment key.
+ */
+function htax_get_sticky_key_term_id( string $meta_key ): int {
+    if ( 0 !== strpos( $meta_key, HTAX_STICKY_META_PREFIX ) ) {
+        return 0;
+    }
+    return max( 0, (int) substr( $meta_key, strlen( HTAX_STICKY_META_PREFIX ) ) );
+}
+
+/**
+ * The IDs of the terms a post is pinned to, in every taxonomy.
+ *
+ * @since 1.0.0
+ * @param int $post_id Post ID.
+ * @return int[] Term IDs.
+ */
+function htax_get_post_sticky_term_ids( int $post_id ): array {
+    $term_ids = array();
+    foreach ( (array) get_post_meta( $post_id ) as $meta_key => $values ) {
+        $term_id = htax_get_sticky_key_term_id( (string) $meta_key );
+        if ( $term_id && ! empty( $values[0] ) ) {
+            $term_ids[] = $term_id;
+        }
+    }
+    return $term_ids;
+}
+
+/**
+ * Clear a term's cached sticky post list.
+ *
+ * Writes through the post meta API clear it on their own
+ * (htax_invalidate_sticky_cache_on_meta()); code that changes sticky meta in SQL calls this.
+ *
+ * @since 1.0.0
+ * @param int $term_id Term ID.
+ */
+function htax_clear_sticky_cache( int $term_id ): void {
+    htax_delete_transient( 'htax_sticky_' . $term_id );
+}
+
+/**
+ * Move a term's sticky pins to another term.
+ *
+ * A post pinned to the source term ends up pinned to the target; the source's pins are
+ * removed. Set-based, so it can run inside a caller's transaction (term merge): check
+ * $wpdb->last_error afterwards.
+ *
+ * @since 1.0.0
+ * @param int $from_term_id Term whose pins move.
+ * @param int $to_term_id   Term that gets them.
+ * @return int[] IDs of the posts whose pins moved.
+ */
+function htax_move_sticky_pins( int $from_term_id, int $to_term_id ): array {
+    global $wpdb;
+    $from_key = htax_get_sticky_assignment_key( $from_term_id );
+    $to_key   = htax_get_sticky_assignment_key( $to_term_id );
+
+    $post_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
+        "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s",
+        $from_key
+    ) ) );
+    if ( ! $post_ids ) {
+        return array();
+    }
+
+    // Rename the source's rows, except for posts already pinned to the target, whose
+    // source rows are then deleted.
+    $wpdb->query( $wpdb->prepare(
+        "UPDATE {$wpdb->postmeta} source_pin
+        LEFT JOIN {$wpdb->postmeta} target_pin
+            ON target_pin.post_id = source_pin.post_id
+            AND target_pin.meta_key = %s
+        SET source_pin.meta_key = %s
+        WHERE source_pin.meta_key = %s
+        AND target_pin.meta_id IS NULL",
+        $to_key,
+        $to_key,
+        $from_key
+    ) );
+    $wpdb->delete( $wpdb->postmeta, array( 'meta_key' => $from_key ), array( '%s' ) );
+
+    foreach ( $post_ids as $post_id ) {
+        wp_cache_delete( $post_id, 'post_meta' );
+    }
+    htax_clear_sticky_cache( $from_term_id );
+    htax_clear_sticky_cache( $to_term_id );
+
+    return $post_ids;
+}

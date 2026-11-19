@@ -10,7 +10,7 @@ HyperTaxonomy defines six custom capabilities. Activation adds them to the Admin
 
 | Capability | Default roles | Controls |
 |------------|--------------|----------|
-| `manage_hypertaxonomy_settings` | Administrator | The [Settings → HyperTaxonomy](plugin-settings.html) page, including export, import, and Tag Groups migration, and the index rebuild |
+| `manage_hypertaxonomy_settings` | Administrator | The [Settings&nbsp;→ HyperTaxonomy](plugin-settings.html) page, including export, import, and Tag Groups migration, and the index rebuild |
 | `manage_term_relationships` | Administrator, Editor | The Terms menu, [Term Groups](term-groups.html), and editing term [inclusions, containers, and groups](term-relationships.html). Also shows hidden terms in wp-admin, so relationship changes are never made without seeing the terms they affect |
 | `manage_term_redirects` | Administrator, Editor | Set and remove term redirects |
 | `manage_term_icons` | Administrator, Editor | Upload and remove [term icons](per-term-settings.html#term-icons) |
@@ -19,7 +19,9 @@ HyperTaxonomy defines six custom capabilities. Activation adds them to the Admin
 
 These capabilities aren't derived from `manage_categories` or `manage_options`, so a role has only what it has been granted. If you remove one from Editor, editors lose that feature, and a custom role that should use these features needs them added.
 
-The [Merge Terms](merge-convert.html#merge-terms), [Convert Terms](merge-convert.html#convert-terms), and [Term Relationship Types](term-relationships.html#custom-relationship-types) pages require `manage_options`, and so do the **⧉ Merge** links on the [Synonyms](term-relationships.html#the-synonyms-page) page, which is otherwise part of the Terms menu.
+The [Term Relationship Types](term-relationships.html#custom-relationship-types) page requires `manage_hypertaxonomy_settings`. Relationship types are defined for the whole site, not per taxonomy: a type can apply to every taxonomy, narrowing its taxonomies deletes relationships in all of them, and the types are shared with other sites (by [WP-SKOS](https://hypertaxonomy.org/wp-skos/) and [TermConnect](https://hypertaxonomy.org/termconnect/)). Adding relationships of a type to terms needs only `manage_term_relationships`.
+
+[Merge Terms](merge-convert.html#merge-terms) and [Convert Terms](merge-convert.html#convert-terms) follow WordPress's own term permissions instead of a capability of their own. They offer the HyperTaxonomy-enabled taxonomies in which the user can add, delete and assign terms (for Categories and Tags, `manage_categories`, held by Editors and Administrators by default), and each operation checks again that the user may delete each term it removes or moves and edit a merge's target. A taxonomy's default term, such as Uncategorized, can't be merged away or converted. The **⧉&nbsp;Merge** links on the [Synonyms](term-relationships.html#the-synonyms-page) page appear under the same conditions. In code, `current_user_can( 'htax_restructure_terms' )` tells whether a user may use the two pages at all.
 
 **Example:**
 

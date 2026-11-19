@@ -261,8 +261,9 @@ jQuery( document ).ready( function ( $ ) {
             $btn.prop( 'disabled', true ).text( HTAX_Icons.crop_saving );
 
             $.post( HTAX_Icons.ajax_url, {
-                action: 'htax_crop_term_icon',
-                nonce:  HTAX_Icons.nonce,
+                action:   'htax_crop_term_icon',
+                nonce:    HTAX_Icons.nonce,
+                taxonomy: HTAX_Icons.taxonomy,
                 id:     attachment.id,
                 x:      cropData.x,
                 y:      cropData.y,

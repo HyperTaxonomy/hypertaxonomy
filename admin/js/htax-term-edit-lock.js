@@ -4,24 +4,28 @@
  * Manages the heartbeat-based lock refresh and the take-over / displacement dialog
  * for term edit screens and the relationship type edit form.
  *
- * Expects HTAXLock to be localised by PHP:
+ * Expects HTAX_Lock to be localised by PHP:
  *   term_id   {number|null}  - Term ID (term locks only)
  *   rt_slug   {string|null}  - Relationship type slug (RT locks only)
  *   nonce     {string}       - Per-item nonce for heartbeat verification
  *   locked    {object|false} - If another user holds the lock: { name, avatar,
  *                               take_over_url, back_url }; false otherwise
  *   list_url  {string}       - List screen URL for the "Go to list" button
+ *   ajax_url  {string}       - admin-ajax.php, for releasing the lock on leaving
  *   i18n      {object}       - Translated strings
  */
 ( function ( $ ) {
     'use strict';
 
-    var lock = window.HTAXLock;
+    var lock = window.HTAX_Lock;
     if ( ! lock ) {
         return;
     }
 
     var $dialog = $( '#htax-term-lock-dialog' );
+
+    // Whether this page still holds the lock: false once someone else takes it over.
+    var held = true;
 
     // -------------------------------------------------------------------------
     // PAGE LOAD — another user already holds the lock
@@ -68,6 +72,26 @@
 
         // Stop sending refresh ticks — we no longer hold the lock.
         $( document ).off( 'heartbeat-send' );
+        held = false;
+    } );
+
+    // -------------------------------------------------------------------------
+    // LEAVING THE SCREEN — release the lock so others needn't wait for it to expire
+    // -------------------------------------------------------------------------
+
+    window.addEventListener( 'pagehide', function () {
+        if ( ! held || ! navigator.sendBeacon ) {
+            return;
+        }
+        var form = new FormData();
+        form.append( 'action', 'htax_release_edit_lock' );
+        form.append( 'nonce', lock.nonce );
+        if ( lock.term_id ) {
+            form.append( 'term_id', lock.term_id );
+        } else if ( lock.rt_slug ) {
+            form.append( 'slug', lock.rt_slug );
+        }
+        navigator.sendBeacon( lock.ajax_url, form );
     } );
 
 } )( jQuery );

@@ -149,7 +149,7 @@
     opacity: 0.6;
 }
 
-.htax-pill.is-redirect-term .redirect-indicator {
+.htax-pill.is-redirect-term .htax-redirect-arrow {
     color: #8c8f94;
 }
 
@@ -810,7 +810,7 @@ input[type="hidden"][name^="htax_"] {
 }
 
 /* Redirect-here indicator (↩ character, in includes and container fields) */
-.redirect-indicator {
+.htax-redirect-arrow {
     margin-left: 4px;
     font-size: 13px;
     opacity: 0.75;

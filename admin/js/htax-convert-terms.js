@@ -17,12 +17,9 @@ jQuery( document ).ready( function ( $ ) {
 	// Helpers
 	// -------------------------------------------------------------------------
 
+	// Escape text for HTML content and quoted attributes (WordPress's underscore library).
 	function escHtml( str ) {
-		return String( str )
-			.replace( /&/g, '&amp;' )
-			.replace( /</g, '&lt;' )
-			.replace( />/g, '&gt;' )
-			.replace( /"/g, '&quot;' );
+		return _.escape( String( str ) );
 	}
 
 	// -------------------------------------------------------------------------

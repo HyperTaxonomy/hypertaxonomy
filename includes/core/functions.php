@@ -11,70 +11,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Generate safe transient key
+ * Health check for HyperTaxonomy: what it needs that may be missing on a working site.
  *
- * @param string $prefix Transient prefix
- * @param string $unique Unique identifier
- * @param int $max_length Maximum key length (default 172 for transients)
- * @return string Safe transient key
- */
-function htax_generate_transient_key( $prefix, $unique, $max_length = 172 ) {
-    $key = $prefix . $unique;
-
-    // If key is too long, use hash for the unique part
-    if ( strlen( $key ) > $max_length ) {
-        // Preserve prefix for easy identification, hash the rest
-        $max_unique_length = $max_length - strlen( $prefix ) - 1; // -1 for separator
-
-        if ( $max_unique_length < 32 ) {
-            // If not enough space, just hash everything (SHA-256 provides 2^128 collision resistance)
-            $key = $prefix . substr( hash( 'sha256', $unique ), 0, $max_length - strlen( $prefix ) );
-        } else {
-            // Use partial original + hash (16 chars from SHA-256 = 2^64 possibilities)
-            $hash = substr( hash( 'sha256', $unique ), 0, 16 );
-            $remaining = $max_unique_length - strlen( $hash ) - 1;
-            $key = $prefix . substr( $unique, 0, $remaining ) . '_' . $hash;
-        }
-    }
-
-    return $key;
-}
-
-/**
- * Health check for HyperTaxonomy
+ * WordPress itself (PHP version, term meta table) is checked before the plugin loads, in
+ * htax_check_compatibility().
  *
- * @return array Array of issues found
+ * @since 1.0.0
+ *
+ * @return string[] Problems found, translated; empty when there are none.
  */
 function htax_health_check() {
     $issues = array();
 
-    // Check Term Groups
-    if ( ! taxonomy_exists( 'group' ) ) {
-        $issues[] = 'Term Groups taxonomy not registered';
+    if ( ! taxonomy_exists( HTAX_GROUP_TAXONOMY ) ) {
+        $issues[] = __( 'The Term Groups taxonomy is not registered.', 'hypertaxonomy' );
     }
 
-    // Check database tables
-    global $wpdb;
-    $term_meta_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->termmeta ) ) );
-
-    $error = htax_handle_db_error( 'health_check_tables', null );
-    if ( false !== $error ) {
-        $issues[] = 'Database error during table check';
-        return $issues;
-    }
-
-    if ( ! $term_meta_exists ) {
-        $issues[] = 'Term meta table missing';
-    }
-
-    // Check PHP version
-    if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
-        $issues[] = 'PHP version below 7.4';
-    }
-
-    // Log any issues found
-    if ( ! empty( $issues ) ) {
-        htax_log_debug( 'Health check found issues', $issues );
+    $missing = HyperTaxonomy_Activator::get_missing_tables();
+    if ( $missing ) {
+        /* translators: %s: comma-separated database table names */
+        $issues[] = sprintf( __( 'Missing database tables: %s', 'hypertaxonomy' ), implode( ', ', $missing ) );
     }
 
     return $issues;
@@ -82,6 +38,8 @@ function htax_health_check() {
 
 /**
  * Load text domain for translations
+ *
+ * @since 1.0.0
  */
 function htax_load_textdomain() {
     load_plugin_textdomain( 'hypertaxonomy', false, dirname( HTAX_PLUGIN_BASENAME ) . '/languages' );
@@ -89,18 +47,25 @@ function htax_load_textdomain() {
 
 /**
  * Add settings link on plugin page
+ *
+ * @since 1.0.0
+ * @param string[] $links The plugin's action links.
  */
 function htax_add_settings_link( $links ) {
-    $settings_link = '<a href="' . admin_url( 'options-general.php?page=hypertaxonomy' ) . '">' . __( 'Settings', 'hypertaxonomy' ) . '</a>';
+    $settings_link = '<a href="' . esc_url( admin_url( 'options-general.php?page=hypertaxonomy' ) ) . '">' . esc_html__( 'Settings', 'hypertaxonomy' ) . '</a>';
     array_unshift( $links, $settings_link );
     return $links;
 }
 
 /**
  * Add additional links in plugin meta row
+ *
+ * @since 1.0.0
+ * @param string[] $links The row's meta links.
+ * @param string   $file  Plugin basename of the row.
  */
 function htax_add_plugin_meta_links( $links, $file ) {
-    if ( $file === HTAX_PLUGIN_BASENAME ) {
+    if ( HTAX_PLUGIN_BASENAME === $file ) {
         $row_meta = array(
             'docs' => '<a href="https://wordpress.org/plugins/hypertaxonomy/#description" target="_blank">' . __( 'Documentation', 'hypertaxonomy' ) . '</a>',
             'support' => '<a href="https://wordpress.org/support/plugin/hypertaxonomy/" target="_blank">' . __( 'Support', 'hypertaxonomy' ) . '</a>',
@@ -112,123 +77,45 @@ function htax_add_plugin_meta_links( $links, $file ) {
 
 /**
  * Check version and run upgrades if needed
+ *
+ * @since 1.0.0
  */
 function htax_check_version() {
     $installed_version = get_option( 'htax_version', '0' );
     if ( version_compare( $installed_version, HTAX_VERSION, '<' ) ) {
-        htax_upgrade( $installed_version, HTAX_VERSION );
+        // Database changes run in HyperTaxonomy_Upgrader (htax_db_version). Here, only
+        // HyperTaxonomy's own caches are cleared, as a new version may store them differently.
+        htax_log_debug( 'Plugin upgraded', array(
+            'old_version' => $installed_version,
+            'new_version' => HTAX_VERSION,
+        ) );
+        htax_clear_all_caches();
         update_option( 'htax_version', HTAX_VERSION );
     }
 }
 
 /**
- * Run upgrade routines
- */
-function htax_upgrade( $old_version, $new_version ) {
-    // Future upgrade routines go here
-    // Example: if ( version_compare( $old_version, '1.1', '<' ) ) { ... }
-
-    htax_log_debug( 'Plugin upgraded', array(
-        'old_version' => $old_version,
-        'new_version' => $new_version
-    ) );
-
-    // Clear any cached data on upgrade
-    wp_cache_flush();
-}
-
-/**
- * Read one value from the htax_settings option, with a default when unset.
- *
- * @since 1.0.0
- * @param string $key     Settings key.
- * @param mixed  $default Value to return when the key is unset.
- * @return mixed
- */
-function htax_get_setting( string $key, $default = null ) {
-    $options = get_option( 'htax_settings', array() );
-    return isset( $options[ $key ] ) ? $options[ $key ] : $default;
-}
-
-/**
- * Check if HyperTaxonomy is enabled for a taxonomy
- */
-function htax_is_taxonomy_enabled( $taxonomy ) {
-    // Cleared when htax_settings is updated (see htax_clear_settings_request_caches()).
-    $cache = &htax_request_cache( 'taxonomy_enabled' );
-
-    if ( isset( $cache[ $taxonomy ] ) ) {
-        return $cache[ $taxonomy ];
-    }
-
-    // Term Groups taxonomy is always enabled
-    if ( 'group' === $taxonomy ) {
-        $cache[ $taxonomy ] = true;
-        return true;
-    }
-
-    // If the taxonomy is not registered (e.g. its plugin is inactive), treat it as
-    // not enabled. This preserves all stored data while silently suspending HT
-    // features for that taxonomy until it is re-registered.
-    if ( ! taxonomy_exists( $taxonomy ) ) {
-        $cache[ $taxonomy ] = false;
-        return false;
-    }
-
-    $defaults = array( 'post_tag' => true, 'category' => true );
-    $enabled = htax_get_setting( 'enabled_taxonomies', $defaults );
-
-    $cache[ $taxonomy ] = ! empty( $enabled[ $taxonomy ] );
-    return $cache[ $taxonomy ];
-}
-
-/**
  * Get post types that should be included in the HyperTaxonomy search index
  *
- * Defaults to 'post' and 'page', matching WordPress's own native search behavior.
- * Configurable via Settings → Search → General → Indexed Post Types.
+ * Configurable via Settings → Search → General → Indexed Post Types; posts and pages by
+ * default, matching WordPress's own search.
  *
  * @since 1.0
  * @return string[] Array of post type slugs.
  */
 function htax_get_indexed_post_types() {
-    // Cleared when htax_settings is updated (see htax_clear_settings_request_caches()).
-    $cache = &htax_request_cache( 'indexed_post_types' );
-
-    if ( isset( $cache['types'] ) ) {
-        return $cache['types'];
-    }
-
-    $indexed_post_types = htax_get_setting( 'indexed_post_types' );
-    $cache['types'] = ( is_array( $indexed_post_types ) && ! empty( $indexed_post_types ) )
-        ? $indexed_post_types
-        : array( 'post', 'page' );
-
-    return $cache['types'];
+    return (array) htax_get_setting( 'indexed_post_types' );
 }
-
-/**
- * Clear the per-request copies of values read from htax_settings.
- *
- * Runs first on update_option_htax_settings, so handlers later in a settings-save
- * request (index sync, reindex queuing) read the new settings.
- *
- * @since 1.0.0
- */
-function htax_clear_settings_request_caches(): void {
-    htax_clear_request_cache( 'taxonomy_enabled' );
-    htax_clear_request_cache( 'indexed_post_types' );
-    htax_clear_request_cache( 'enabled_taxonomies' );
-}
-add_action( 'update_option_htax_settings', 'htax_clear_settings_request_caches', 0, 0 );
 
 /**
  * Get all available public taxonomies that can be used with HyperTaxonomy
+ *
+ * @since 1.0.0
  */
 function htax_get_available_taxonomies() {
     $taxonomies = get_taxonomies( array(
         'public' => true,
-        'show_ui' => true
+        'show_ui' => true,
     ), 'objects' );
 
     // Filter out nav_menu, link_category, post_format, etc.
@@ -260,6 +147,9 @@ function htax_get_available_taxonomies() {
 
 /**
  * Get taxonomy object with metadata
+ *
+ * @since 1.0.0
+ * @param string $taxonomy Taxonomy slug.
  */
 function htax_get_taxonomy_info( $taxonomy ) {
     $tax_obj = get_taxonomy( $taxonomy );
@@ -276,115 +166,6 @@ function htax_get_taxonomy_info( $taxonomy ) {
         'public' => $tax_obj->public,
         'show_ui' => $tax_obj->show_ui,
     );
-}
-
-/**
- * Get enabled taxonomies
- */
-function htax_get_enabled_taxonomies() {
-    // Cache only the configured slugs (the option read), NOT the taxonomy_exists
-    // filtering. This function can run before all taxonomies are registered — early
-    // on init, or even before init — and a companion plugin's taxonomy (e.g. a
-    // hashtag taxonomy registered at init:10) may not exist yet at the first call.
-    // Caching the filtered result there would permanently drop that taxonomy for
-    // the rest of the request (so its features/subtabs silently never appear), so
-    // the registration check is applied per call instead.
-    // Cleared when htax_settings is updated (see htax_clear_settings_request_caches()).
-    $cache = &htax_request_cache( 'enabled_taxonomies' );
-
-    if ( ! isset( $cache['configured'] ) ) {
-        $enabled             = htax_get_setting( 'enabled_taxonomies', array() );
-        $cache['configured'] = array_keys( array_filter( $enabled ) );
-    }
-
-    // Drop any slugs whose taxonomy is not (yet) registered. Preserves stored data;
-    // suspends features until the taxonomy registers.
-    $result = array_values( array_filter( $cache['configured'], 'taxonomy_exists' ) );
-
-    // Always include 'group' even when it is not yet registered.
-    if ( ! in_array( 'group', $result, true ) ) {
-        $result[] = 'group';
-    }
-
-    return $result;
-}
-
-/**
- * Get taxonomy features configuration
- */
-function htax_get_taxonomy_features( $taxonomy ) {
-    $features = htax_get_setting( 'taxonomy_features', array() )[ $taxonomy ] ?? array();
-
-    // Default all features to true for post_tag and category (existing behavior)
-    if ( in_array( $taxonomy, array( 'post_tag', 'category' ), true ) && empty( $features ) ) {
-        return array(
-            'redirects'          => true,
-            'term_relationships' => true,
-            'group_assignment'   => true,
-            'icons'              => true,
-            'visibility'         => true,
-            'search_enhancement' => true,
-            'customize_archives' => true,
-        );
-    }
-
-    // For group taxonomy, merge saved features with defaults so any key absent
-    // from the DB (e.g. settings saved before the group section existed, or a
-    // partial save that left out a key) gets the correct default value.
-    if ( 'group' === $taxonomy ) {
-        return array_merge(
-            array(
-                'redirects'          => false,
-                'term_relationships' => false,
-                'group_assignment'   => false,
-                'icons'              => true,
-                'visibility'         => false,
-                'search_enhancement' => false,
-                'customize_archives' => false,
-            ),
-            $features
-        );
-    }
-
-    return $features;
-}
-
-/**
- * Check if specific feature is enabled for taxonomy
- */
-function htax_taxonomy_has_feature( $taxonomy, $feature ) {
-    $features = htax_get_taxonomy_features( $taxonomy );
-    return isset( $features[$feature] ) && $features[$feature];
-}
-
-/**
- * Get cache duration from settings
- */
-function htax_get_cache_duration( $type = 'default' ) {
-    $cache_settings = htax_get_setting( 'cache_settings', array() );
-
-    switch ( $type ) {
-        case 'term':
-            return isset( $cache_settings['term_cache_duration'] ) ?
-                   intval( $cache_settings['term_cache_duration'] ) : (2 * HOUR_IN_SECONDS);
-        case 'search':
-            return isset( $cache_settings['search_cache_duration'] ) ?
-                   intval( $cache_settings['search_cache_duration'] ) : (30 * MINUTE_IN_SECONDS);
-        case 'autocomplete':
-            return isset( $cache_settings['autocomplete_cache_duration'] ) ?
-                   intval( $cache_settings['autocomplete_cache_duration'] ) : (5 * MINUTE_IN_SECONDS);
-        case 'relationship':
-            return isset( $cache_settings['relationship_cache_duration'] ) ?
-                   intval( $cache_settings['relationship_cache_duration'] ) : 0;
-        case 'sticky':
-            return isset( $cache_settings['sticky_cache_duration'] ) ?
-                   intval( $cache_settings['sticky_cache_duration'] ) : 0;
-        case 'shortcode':
-            return isset( $cache_settings['shortcode_cache_duration'] ) ?
-                   intval( $cache_settings['shortcode_cache_duration'] ) : HOUR_IN_SECONDS;
-        default:
-            return 0;
-    }
 }
 
 // ============================================================================
@@ -440,7 +221,7 @@ function htax_debug_info() {
         echo '<p><strong>Contributing terms on current page:</strong> ' . ( empty( $contributing ) ? 'None' : esc_html( implode( ', ', $contributing ) ) ) . '</p>';
 
         // Show sticky posts
-        $sticky_posts = htax_get_sticky_posts_for_term( $term_id );
+        $sticky_posts    = htax_get_sticky_posts_for_term( $term_id );
         $sticky_post_ids = ! empty( $sticky_posts ) ? wp_list_pluck( $sticky_posts, 'ID' ) : array();
         echo '<p><strong>Sticky post IDs:</strong> ' . ( empty( $sticky_post_ids ) ? 'None' : esc_html( implode( ', ', $sticky_post_ids ) ) ) . '</p>';
 
@@ -455,6 +236,8 @@ function htax_debug_info() {
 /**
  * Get the current taxonomy from the screen object or request parameter.
  * Returns false if unavailable or not a valid htax taxonomy.
+ *
+ * @since 1.0.0
  *
  * @return string|false Taxonomy slug, or false.
  */
@@ -566,4 +349,3 @@ function htax_maybe_prevent_tag_creation( $response, $handler, $request ) {
         array( 'status' => 403 )
     );
 }
-

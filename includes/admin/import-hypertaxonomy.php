@@ -14,9 +14,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Sanitize a string value of submitted import data (see htax_decode_json_request()).
+ *
+ * Term descriptions may contain HTML, as on the term edit screen, and are filtered
+ * with wp_kses_post(); every other value is plain text (names, slugs, taxonomy
+ * names, URLs, meta values, which are sanitized again per key when stored).
+ *
+ * @since 1.0.0
+ *
+ * @param string $value Value.
+ * @param string $key   Its key.
+ * @return string
+ */
+function htax_sanitize_import_string( string $value, string $key ): string {
+    return 'description' === $key ? wp_kses_post( $value ) : sanitize_text_field( $value );
+}
+
+/**
  * Validate import data structure
  *
- * @param array $data Import data to validate
+ * @since 1.0.0
+ *
+ * @param array $data Import data to validate.
  * @return true|WP_Error True if valid, WP_Error if invalid
  */
 function htax_validate_import_data( $data ) {
@@ -59,7 +78,9 @@ function htax_validate_import_data( $data ) {
  *
  * Analyzes import file and returns summary of what will be imported
  *
- * @param array $data Import data
+ * @since 1.0.0
+ *
+ * @param array $data Import data.
  * @return array Preview summary
  */
 function htax_preview_import( $data ) {
@@ -82,7 +103,7 @@ function htax_preview_import( $data ) {
 
     $existing_slugs_by_tax = array();
     foreach ( $slugs_by_tax as $tax => $slugs ) {
-        $found = get_terms( array(
+        $found                         = get_terms( array(
             'taxonomy'   => $tax,
             'slug'       => $slugs,
             'hide_empty' => false,
@@ -106,12 +127,12 @@ function htax_preview_import( $data ) {
             );
         }
 
-        $taxonomies[ $tax ]['total']++;
+        ++$taxonomies[ $tax ]['total'];
 
         if ( isset( $existing_slugs_by_tax[ $tax ][ $term_data['slug'] ] ) ) {
-            $taxonomies[ $tax ]['existing']++;
+            ++$taxonomies[ $tax ]['existing'];
         } else {
-            $taxonomies[ $tax ]['new']++;
+            ++$taxonomies[ $tax ]['new'];
         }
     }
 
@@ -125,7 +146,7 @@ function htax_preview_import( $data ) {
         if ( ! isset( $relationship_types[ $type ] ) ) {
             $relationship_types[ $type ] = 0;
         }
-        $relationship_types[ $type ]++;
+        ++$relationship_types[ $type ];
     }
 
     return array(
@@ -143,8 +164,10 @@ function htax_preview_import( $data ) {
 /**
  * Process import
  *
- * @param array $data Import data
- * @param array $options Import options
+ * @since 1.0.0
+ *
+ * @param array $data    Import data.
+ * @param array $options Import options.
  * @return array Import results
  */
 function htax_process_import( $data, $options = array() ) {
@@ -155,7 +178,7 @@ function htax_process_import( $data, $options = array() ) {
         'update_existing' => true,
         'import_term_posts' => false,
     );
-    $options = wp_parse_args( $options, $defaults );
+    $options  = wp_parse_args( $options, $defaults );
 
     // Validate data
     $validation = htax_validate_import_data( $data );
@@ -175,6 +198,7 @@ function htax_process_import( $data, $options = array() ) {
         'relationships_skipped' => 0,
         'posts_assigned'      => 0,
         'posts_skipped'       => 0,
+        'icons_assigned'      => 0,
         'errors'              => array(),
     );
 
@@ -187,11 +211,11 @@ function htax_process_import( $data, $options = array() ) {
     // Import terms
     foreach ( $data['terms'] as $term_data ) {
         if ( ! isset( $term_data['taxonomy'], $term_data['slug'], $term_data['name'] ) ) {
-            $stats['terms_skipped']++;
+            ++$stats['terms_skipped'];
             continue;
         }
         $taxonomy = $term_data['taxonomy'];
-        $slug = $term_data['slug'];
+        $slug     = $term_data['slug'];
 
         // Check if taxonomy exists
         if ( ! taxonomy_exists( $taxonomy ) ) {
@@ -201,7 +225,7 @@ function htax_process_import( $data, $options = array() ) {
                 $taxonomy,
                 $slug
             );
-            $stats['terms_skipped']++;
+            ++$stats['terms_skipped'];
             continue;
         }
 
@@ -240,15 +264,15 @@ function htax_process_import( $data, $options = array() ) {
                         $taxonomy,
                         $result->get_error_message()
                     );
-                    $stats['terms_skipped']++;
+                    ++$stats['terms_skipped'];
                     continue;
                 }
 
                 $term_id = $existing_term->term_id;
-                $stats['terms_updated']++;
+                ++$stats['terms_updated'];
             } else {
                 $term_id = $existing_term->term_id;
-                $stats['terms_skipped']++;
+                ++$stats['terms_skipped'];
             }
         } else {
             // Create new term
@@ -278,12 +302,12 @@ function htax_process_import( $data, $options = array() ) {
                     $taxonomy,
                     $result->get_error_message()
                 );
-                $stats['terms_skipped']++;
+                ++$stats['terms_skipped'];
                 continue;
             }
 
             $term_id = $result['term_id'];
-            $stats['terms_created']++;
+            ++$stats['terms_created'];
 
             if ( '' !== $missing_parent ) {
                 $pending_parents[ $term_id ] = array( $taxonomy, $missing_parent );
@@ -298,9 +322,31 @@ function htax_process_import( $data, $options = array() ) {
             foreach ( $term_data['meta'] as $meta_key => $meta_value ) {
                 // Special handling for icon URL
                 if ( '_htax_icon_url' === $meta_key ) {
-                    $icon_id = htax_import_icon_from_url( $meta_value );
-                    if ( $icon_id ) {
-                        update_term_meta( $term_id, '_htax_icon_id', $icon_id );
+                    $icon_file = basename( (string) wp_parse_url( (string) $meta_value, PHP_URL_PATH ) );
+                    $icon_id   = htax_import_icon_from_url( (string) $meta_value );
+                    if ( ! $icon_id ) {
+                        $stats['errors'][] = sprintf(
+                            /* translators: 1: image filename, 2: term name, 3: taxonomy */
+                            __( 'No image named "%1$s" in the media library, so "%2$s" in %3$s was imported without its icon.', 'hypertaxonomy' ),
+                            $icon_file,
+                            $term_data['name'],
+                            $taxonomy
+                        );
+                        continue;
+                    }
+                    // The same checks as the term edit screen: an image, at least this taxonomy's icon size.
+                    $assigned = HyperTaxonomy_Term_Icons::get_instance()->assign_icon( (int) $term_id, (int) $icon_id );
+                    if ( is_wp_error( $assigned ) ) {
+                        $stats['errors'][] = sprintf(
+                            /* translators: 1: image filename, 2: term name, 3: taxonomy, 4: reason */
+                            __( 'The image "%1$s" was not set as the icon of "%2$s" in %3$s: %4$s', 'hypertaxonomy' ),
+                            $icon_file,
+                            $term_data['name'],
+                            $taxonomy,
+                            $assigned->get_error_message()
+                        );
+                    } else {
+                        ++$stats['icons_assigned'];
                     }
                     continue;
                 }
@@ -327,6 +373,13 @@ function htax_process_import( $data, $options = array() ) {
                     continue;
                 }
                 $meta_value = htax_sanitize_stored_term_meta( $meta_key, $meta_value );
+                if ( '_htax_is_hidden' === $meta_key ) {
+                    // Also hides its children and redirects, and updates the search index.
+                    if ( '1' === $meta_value ) {
+                        htax_hide_term( (int) $term_id, $taxonomy );
+                    }
+                    continue;
+                }
                 if ( '' !== $meta_value ) {
                     update_term_meta( $term_id, $meta_key, $meta_value );
                 }
@@ -337,7 +390,7 @@ function htax_process_import( $data, $options = array() ) {
     // Now that every term exists, set the parents that were listed after their children.
     foreach ( $pending_parents as $child_id => $pending ) {
         list( $taxonomy, $parent_slug ) = $pending;
-        $parent_term = get_term_by( 'slug', $parent_slug, $taxonomy );
+        $parent_term                    = get_term_by( 'slug', $parent_slug, $taxonomy );
         if ( ! $parent_term ) {
             $stats['errors'][] = sprintf(
                 /* translators: 1: parent term slug, 2: taxonomy */
@@ -387,13 +440,13 @@ function htax_process_import( $data, $options = array() ) {
 
     foreach ( $data['relationships'] as $rel_data ) {
         if ( ! isset( $rel_data['type'], $rel_data['source_taxonomy'], $rel_data['source_slug'], $rel_data['target_taxonomy'], $rel_data['target_slug'] ) ) {
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
             continue;
         }
 
         // Verify the relationship type is registered before inserting.
         if ( ! htax_get_relationship_type( $rel_data['type'] ) ) {
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
             continue;
         }
 
@@ -406,7 +459,7 @@ function htax_process_import( $data, $options = array() ) {
                 $rel_data['source_slug'],
                 $rel_data['target_slug']
             );
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
             continue;
         }
 
@@ -418,7 +471,7 @@ function htax_process_import( $data, $options = array() ) {
                 $rel_data['source_slug'],
                 $rel_data['target_slug']
             );
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
             continue;
         }
 
@@ -437,7 +490,7 @@ function htax_process_import( $data, $options = array() ) {
                     $rel_data['source_slug'],
                     $rel_data['target_slug']
                 );
-                $stats['relationships_skipped']++;
+                ++$stats['relationships_skipped'];
                 continue;
             }
         }
@@ -454,7 +507,7 @@ function htax_process_import( $data, $options = array() ) {
                     $rel_data['source_slug'],
                     $rel_data['target_slug']
                 );
-                $stats['relationships_skipped']++;
+                ++$stats['relationships_skipped'];
                 continue;
             }
         }
@@ -467,9 +520,9 @@ function htax_process_import( $data, $options = array() ) {
         if ( 'redirect' === $rel_data['type'] ) {
             $current = htax_get_redirect_target( $source_id );
             if ( $current && (int) $current->term_id === (int) $target_id ) {
-                $stats['relationships_skipped']++;
+                ++$stats['relationships_skipped'];
             } elseif ( htax_set_redirect( $source_id, $target_id ) ) {
-                $stats['relationships_created']++;
+                ++$stats['relationships_created'];
             } else {
                 $stats['errors'][] = sprintf(
                     /* translators: 1: source term slug, 2: target term slug */
@@ -477,7 +530,7 @@ function htax_process_import( $data, $options = array() ) {
                     $rel_data['source_slug'],
                     $rel_data['target_slug']
                 );
-                $stats['relationships_skipped']++;
+                ++$stats['relationships_skipped'];
             }
             continue;
         }
@@ -503,34 +556,23 @@ function htax_process_import( $data, $options = array() ) {
 
         // A symmetric type stores each pair once, so a row already saved the other way round counts as existing.
         if ( $exists || htax_symmetric_pair_exists( $source_id, $target_id, $rel_data['type'] ) ) {
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
             continue;
         }
 
-        // Insert relationship
-        $result = $wpdb->insert(
-            $table_name,
-            array(
-                'source_term_id'    => $source_id,
-                'target_term_id'    => $target_id,
-                'relationship_type' => $rel_data['type'],
-                'source_taxonomy'   => $rel_data['source_taxonomy'],
-                'target_taxonomy'   => $rel_data['target_taxonomy'],
-            ),
-            array( '%d', '%d', '%s', '%s', '%s' )
-        );
-
-        if ( false === $result ) {
+        // The same rules, caches and index updates as every other write.
+        $result = htax_add_term_relationship( (int) $source_id, (int) $target_id, $rel_data['type'] );
+        if ( is_wp_error( $result ) ) {
             $stats['errors'][] = sprintf(
-                /* translators: %1$s: source term slug, %2$s: target term slug, %3$s: database error message */
+                /* translators: %1$s: source term slug, %2$s: target term slug, %3$s: error message */
                 __( 'Error creating relationship from %1$s to %2$s: %3$s', 'hypertaxonomy' ),
                 $rel_data['source_slug'],
                 $rel_data['target_slug'],
-                $wpdb->last_error
+                $result->get_error_message()
             );
-            $stats['relationships_skipped']++;
+            ++$stats['relationships_skipped'];
         } else {
-            $stats['relationships_created']++;
+            ++$stats['relationships_created'];
         }
     }
 
@@ -579,12 +621,12 @@ function htax_process_import( $data, $options = array() ) {
                     $result = wp_set_object_terms( $post->ID, $term_id, $assignment['taxonomy'], true );
 
                     if ( ! is_wp_error( $result ) ) {
-                        $stats['posts_assigned']++;
+                        ++$stats['posts_assigned'];
                     } else {
-                        $stats['posts_skipped']++;
+                        ++$stats['posts_skipped'];
                     }
                 } else {
-                    $stats['posts_skipped']++;
+                    ++$stats['posts_skipped'];
                 }
             }
         }
@@ -604,7 +646,9 @@ function htax_process_import( $data, $options = array() ) {
  *
  * Attempts to find existing attachment by filename, or returns 0 if not found
  *
- * @param string $url Icon URL from export
+ * @since 1.0.0
+ *
+ * @param string $url Icon URL from export.
  * @return int Attachment ID or 0 if not found
  */
 function htax_import_icon_from_url( $url ) {
@@ -634,8 +678,10 @@ function htax_import_icon_from_url( $url ) {
  *
  * Renders the HyperTaxonomy JSON import progress and results
  *
- * @param array $data Import data
- * @param array $options Import options
+ * @since 1.0.0
+ *
+ * @param array $data    Import data.
+ * @param array $options Import options.
  */
 function htax_process_import_with_output( $data, $options = array() ) {
     // Disable time limit for large imports
@@ -701,6 +747,10 @@ function htax_process_import_with_output( $data, $options = array() ) {
 
     if ( isset( $stats['posts_assigned'] ) && $stats['posts_assigned'] > 0 ) {
         echo '<tr><td style="padding: 2px 10px 2px 0;"><strong>' . esc_html__( 'Posts Assigned:', 'hypertaxonomy' ) . '</strong></td><td>' . (int) $stats['posts_assigned'] . '</td></tr>';
+    }
+
+    if ( ! empty( $stats['icons_assigned'] ) ) {
+        echo '<tr><td style="padding: 2px 10px 2px 0;"><strong>' . esc_html__( 'Icons Set:', 'hypertaxonomy' ) . '</strong></td><td>' . (int) $stats['icons_assigned'] . '</td></tr>';
     }
 
     if ( count( $stats['errors'] ) > 0 ) {

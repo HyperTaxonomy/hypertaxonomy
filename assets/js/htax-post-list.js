@@ -1,7 +1,7 @@
 /**
  * HyperTaxonomy Post List AJAX Pagination
  *
- * Handles prev/next page navigation for [ht_post_list] and [ht_related_posts]
+ * Handles prev/next page navigation for [htax_post_list] and [htax_related_posts]
  * shortcodes. Pages load via AJAX and replace the posts and nav within the output
  * block — no URL change or full page reload occurs.
  *

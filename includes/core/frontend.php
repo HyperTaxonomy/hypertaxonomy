@@ -13,10 +13,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Filter terms to hide hidden ones from public display
+ *
+ * @since 1.0.0
+ * @param string[] $term_links Term links.
+ * @param string   $taxonomy   Taxonomy slug.
  */
 function htax_filter_term_links( $term_links, $taxonomy = '' ) {
     // Only filter on frontend
-    if ( is_admin() ) {
+    if ( htax_is_admin_screen_request() ) {
         return $term_links;
     }
 
@@ -35,7 +39,10 @@ function htax_filter_term_links( $term_links, $taxonomy = '' ) {
     static $taxonomy_maps = array();
 
     if ( ! isset( $taxonomy_maps[ $taxonomy ] ) ) {
-        $terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => false ) );
+        $terms = get_terms( array(
+            'taxonomy' => $taxonomy,
+            'hide_empty' => false,
+        ) );
         if ( is_wp_error( $terms ) ) {
             return $term_links;
         }
@@ -47,7 +54,7 @@ function htax_filter_term_links( $term_links, $taxonomy = '' ) {
             if ( ! is_wp_error( $canonical ) ) {
                 $link_to_id[ $canonical ] = $term->term_id;
             }
-            if ( '1' === get_term_meta( $term->term_id, '_htax_is_hidden', true ) ) {
+            if ( htax_is_term_hidden( $term->term_id ) ) {
                 $hidden_ids[ $term->term_id ] = true;
             }
         }
@@ -73,7 +80,7 @@ function htax_filter_term_links( $term_links, $taxonomy = '' ) {
 
         if ( $term_id && isset( $hidden_ids[ $term_id ] ) ) {
             if ( $can_see_hidden ) {
-                $term_link       = str_replace( '<a ', '<a class="htax-hidden-term" ', $term_link );
+                $term_link        = str_replace( '<a ', '<a class="htax-hidden-term" ', $term_link );
                 $filtered_links[] = $term_link;
             }
             // Hidden and user can't see — omit.
@@ -87,9 +94,14 @@ function htax_filter_term_links( $term_links, $taxonomy = '' ) {
 
 /**
  * Filter get_the_terms to mark hidden terms
+ *
+ * @since 1.0.0
+ * @param WP_Term[] $terms    Term objects.
+ * @param int       $post_id  Post ID.
+ * @param string    $taxonomy Taxonomy slug.
  */
 function htax_filter_get_the_terms( $terms, $post_id, $taxonomy ) {
-    if ( ! $terms || is_wp_error( $terms ) || is_admin() ) {
+    if ( ! $terms || is_wp_error( $terms ) || htax_is_admin_screen_request() ) {
         return $terms;
     }
 
@@ -100,8 +112,7 @@ function htax_filter_get_the_terms( $terms, $post_id, $taxonomy ) {
     }
 
     foreach ( $terms as $key => $term ) {
-        $is_hidden = get_term_meta( $term->term_id, '_htax_is_hidden', true );
-        if ( '1' === $is_hidden ) {
+        if ( htax_is_term_hidden( $term->term_id ) ) {
             // Add property for themes to check
             $term->is_htax_hidden = true;
 
@@ -117,6 +128,10 @@ function htax_filter_get_the_terms( $terms, $post_id, $taxonomy ) {
 
 /**
  * Filter tag cloud to exclude hidden terms
+ *
+ * @since 1.0.0
+ * @param string|array $return Tag cloud markup, or the term array when 'format' is 'array'.
+ * @param array        $args   wp_tag_cloud() arguments.
  */
 function htax_filter_tag_cloud( $return, $args ) {
     // Parse the tag cloud HTML to remove hidden terms
@@ -161,7 +176,7 @@ function htax_frontend_styles() {
 
         /*
          * Printed from wp_head at priority 999, after the theme's styles, as an inline
-         * style on a source-less handle, so WordPress prints the <style> element. Tags are
+         * style on a source-less handle, so WordPress prints the style element. Tags are
          * stripped from the filtered CSS so it can't close the element early.
          */
         $css = wp_strip_all_tags( apply_filters( 'htax_frontend_styles', '
@@ -187,10 +202,10 @@ function htax_frontend_styles() {
         }
 
         .htax-sticky-post::before {
-            content: "📌 Pinned";
+            content: "📌 ' . addcslashes( __( 'Pinned', 'hypertaxonomy' ), '"\\' ) . '";
             position: absolute;
             top: 0;
-            left: 0;
+            inset-inline-start: 0;
             font-size: 0.85em;
             opacity: 0.7;
             font-weight: 600;
@@ -209,7 +224,7 @@ function htax_frontend_styles() {
             margin: 1.5em 0;
             padding: 1.5em;
             background: #f8f9fa;
-            border-left: 4px solid #0073aa;
+            border-inline-start: 4px solid #0073aa;
             border-radius: 4px;
             font-size: 1.05em;
             line-height: 1.6;
@@ -226,13 +241,13 @@ function htax_frontend_styles() {
         .htax-archive-description ul,
         .htax-archive-description ol {
             margin: 1em 0;
-            padding-left: 2em;
+            padding-inline-start: 2em;
         }
 
         .htax-archive-description blockquote {
             margin: 1em 0;
             padding: 0.5em 1em;
-            border-left: 3px solid #ccc;
+            border-inline-start: 3px solid #ccc;
             background: rgba(255, 255, 255, 0.5);
             font-style: italic;
         }
@@ -267,7 +282,7 @@ function htax_frontend_styles() {
             .htax-archive-description {
                 background: #2c3338;
                 color: #f0f0f1;
-                border-left-color: #3582c4;
+                border-inline-start-color: #3582c4;
             }
 
             .htax-archive-description code {
@@ -277,7 +292,7 @@ function htax_frontend_styles() {
 
             .htax-archive-description blockquote {
                 background: rgba(0, 0, 0, 0.3);
-                border-left-color: #666;
+                border-inline-start-color: #666;
             }
 
             .htax-hidden-term {
@@ -298,6 +313,8 @@ function htax_frontend_styles() {
  * Percentage values scale proportionally with the element's own dimensions,
  * so the visual corner weight is consistent regardless of icon size.
  *
+ * @since 1.0.0
+ *
  * @param array $border_radius The border_radius settings sub-array from htax_settings.
  * @return string CSS border-radius value, e.g. '7%' or '20% 20% 20% 20%'.
  */
@@ -314,9 +331,9 @@ function htax_resolve_border_radius_css( $border_radius ) {
         case 'circular':
             return '50%';
         case 'custom':
-            $tl = $border_radius['top_left']     ?? 20;
-            $tr = $border_radius['top_right']    ?? 20;
-            $bl = $border_radius['bottom_left']  ?? 20;
+            $tl = $border_radius['top_left'] ?? 20;
+            $tr = $border_radius['top_right'] ?? 20;
+            $bl = $border_radius['bottom_left'] ?? 20;
             $br = $border_radius['bottom_right'] ?? 20;
             return $tl . '% ' . $tr . '% ' . $br . '% ' . $bl . '%';
         default:
@@ -324,23 +341,21 @@ function htax_resolve_border_radius_css( $border_radius ) {
     }
 }
 
+/**
+ * Print the CSS that gives each taxonomy's term icons its configured corner radius
+ * (wp_head and admin_head).
+ *
+ * @since 1.0.0
+ */
 function htax_icon_border_radius_styles() {
-    $icon_settings = htax_get_setting( 'icon_settings', array() );
-
-    if ( empty( $icon_settings ) ) {
-        return;
-    }
-
-    // Build CSS for each taxonomy
+    // Build CSS for each taxonomy with icons
     $css_rules = array();
 
-    foreach ( $icon_settings as $taxonomy => $settings ) {
-        if ( empty( $settings['enabled'] ) ) {
+    foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
+        if ( ! htax_taxonomy_has_feature( $taxonomy, 'icons' ) ) {
             continue;
         }
-
-        $border_radius = isset( $settings['border_radius'] ) ? $settings['border_radius'] : array();
-        $css = htax_resolve_border_radius_css( $border_radius );
+        $css = htax_resolve_border_radius_css( htax_get_icon_settings( $taxonomy )['border_radius'] );
 
         if ( $css ) {
             $css_rules[ $taxonomy ] = $css;
@@ -351,8 +366,8 @@ function htax_icon_border_radius_styles() {
         return;
     }
 
+    ob_start();
     ?>
-    <style type="text/css" id="htax-icon-border-radius">
         /* HyperTaxonomy Dynamic Icon Border Radius - Per Taxonomy */
         <?php foreach ( $css_rules as $taxonomy => $css ) : ?>
         /* <?php echo esc_attr( $taxonomy ); ?> */
@@ -382,8 +397,8 @@ function htax_icon_border_radius_styles() {
             border: 1px solid rgba(0,0,0,0.15);
         }
 
-        /* Placeholder squares and elements - match small icon dimensions and shape */
-        <?php $small_dims = HyperTaxonomy_Term_Icons::get_icon_dimensions( $taxonomy, 'small' ); ?>
+        /* Placeholders - match small icon dimensions and shape */
+            <?php $small_dims = HyperTaxonomy_Term_Icons::get_icon_dimensions( $taxonomy, 'small' ); ?>
         .htax-autocomplete-placeholder[data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"],
         .htax-icon-placeholder[data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"],
         .htax-term-link .htax-term-placeholder[data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"],
@@ -423,21 +438,98 @@ function htax_icon_border_radius_styles() {
             border-radius: <?php echo esc_attr( $css ); ?> !important;
         }
         <?php endforeach; ?>
-    </style>
     <?php
+    htax_print_inline_style( 'htax-icon-border-radius', ob_get_clean() );
 }
 
 /**
- * Get icon display setting for a specific taxonomy
+ * How a term display shows icons for a taxonomy's terms.
  *
- * @param string $taxonomy The taxonomy name (e.g., 'post_tag', 'category')
- * @return string The display setting: 'always', 'when_available', or 'never'
+ * The taxonomy's Icon Display setting is the default; a display's own setting (a shortcode
+ * or block attribute, a function argument) overrides it. Without the Term Icons feature
+ * nothing shows.
+ *
+ * @since 1.0.0
+ *
+ * @param string $taxonomy Taxonomy slug.
+ * @param string $override The display's own setting, or '' for the taxonomy's.
+ * @return string 'always' (icon, or a placeholder in the term's color), 'when_available'
+ *                (icon only), 'never', or another value the display defines (such as 'emoji').
  */
-function htax_get_icon_display_for_taxonomy( $taxonomy ) {
-    $icon_settings = htax_get_setting( 'icon_settings', array() )[ $taxonomy ] ?? array();
+function htax_get_icon_display( string $taxonomy, string $override = '' ): string {
+    if ( ! htax_taxonomy_has_feature( $taxonomy, 'icons' ) ) {
+        return 'never';
+    }
+    return '' !== $override ? $override : htax_get_icon_settings( $taxonomy )['display'];
+}
 
-    // Return taxonomy-specific display setting if exists, otherwise default
-    return isset( $icon_settings['display'] ) ? $icon_settings['display'] : 'when_available';
+/**
+ * A term's icon, or its placeholder, as a display mode asks.
+ *
+ * @since 1.0.0
+ *
+ * @param WP_Term $term    Term.
+ * @param string  $display 'always', 'when_available' or 'never' (see htax_get_icon_display()).
+ * @param string  $size    'small', 'medium' or 'large'.
+ * @param array   $attr    Attributes for the icon <img> (see htax_get_term_icon_html()).
+ * @return string The icon <img>; with 'always' and no icon, a placeholder <span>; or ''.
+ */
+function htax_get_term_icon_display_html( WP_Term $term, string $display, string $size = 'small', array $attr = array() ): string {
+    if ( 'never' === $display ) {
+        return '';
+    }
+    $html = htax_get_term_icon_html( $term, $size, $attr );
+    if ( '' === $html && 'always' === $display && htax_taxonomy_has_feature( $term->taxonomy, 'icons' ) ) {
+        $html = htax_get_placeholder_icon_html(
+            HyperTaxonomy_Term_Icons::get_color_for_slug( $term->slug ),
+            HyperTaxonomy_Term_Icons::get_icon_dimensions( $term->taxonomy, htax_get_icon_size_type( $size ) ),
+            $term->taxonomy
+        );
+    }
+    return $html;
+}
+
+/**
+ * Whether a term display's marker setting asks for icons (rather than an emoji or nothing).
+ *
+ * @since 1.0.0
+ * @param string $marker show_icons value: '', 'always', 'when_available', 'never', 'emoji' or other text.
+ * @return bool
+ */
+function htax_is_icon_marker( string $marker ): bool {
+    return in_array( $marker, array( '', 'always', 'when_available' ), true );
+}
+
+/**
+ * The emoji a term display shows with show_icons="emoji": a folder for hierarchical
+ * taxonomies and Term Groups (the roots of hierarchies), a tag for flat taxonomies.
+ *
+ * @since 1.0.0
+ * @param string $taxonomy Taxonomy slug.
+ * @return string
+ */
+function htax_get_default_term_emoji( string $taxonomy ): string {
+    return ( HTAX_GROUP_TAXONOMY === $taxonomy || is_taxonomy_hierarchical( $taxonomy ) ) ? '📁' : '🏷️';
+}
+
+/**
+ * The marker a term display shows before a term's name.
+ *
+ * @since 1.0.0
+ *
+ * @param WP_Term $term   Term.
+ * @param string  $marker The display's show_icons setting: '' (the taxonomy's Icon Display
+ *                        setting), 'always' (icon or placeholder), 'when_available' (icon only),
+ *                        'never' (nothing), 'emoji' (the taxonomy type's default emoji), or any
+ *                        other text (that emoji or text).
+ * @return string HTML, or ''.
+ */
+function htax_get_term_marker_html( WP_Term $term, string $marker ): string {
+    if ( htax_is_icon_marker( $marker ) || 'never' === $marker ) {
+        return htax_get_term_icon_display_html( $term, htax_get_icon_display( $term->taxonomy, $marker ) );
+    }
+    $text = 'emoji' === $marker ? htax_get_default_term_emoji( $term->taxonomy ) : $marker;
+    return '<span class="htax-term-emoji">' . wp_kses_post( $text ) . '</span>';
 }
 
 /**
@@ -447,87 +539,44 @@ function htax_get_icon_display_for_taxonomy( $taxonomy ) {
  * with optional icon or colored placeholder. Automatically applies border-radius
  * styling based on taxonomy icon settings.
  *
- * @param string $term_link The original term link HTML (from the_tags(), etc.)
- * @param WP_Term $term The term object
- * @param string $show_icons Display mode: 'always' (show placeholder if no icon),
- *                           'when_available' (icon only), or 'never' (text only)
- * @param bool $is_hidden Whether the term is marked as hidden
+ * @param string  $term_link  The original term link HTML (from the_tags(), etc.).
+ * @param WP_Term $term       The term object.
+ * @param string  $show_icons 'always' (placeholder when no icon), 'when_available' (icon only),
+ *                            'never' (text only), or '' for the taxonomy's Icon Display setting.
+ * @param bool    $is_hidden  Whether the term is marked as hidden.
  * @return string Modified link with pill class, data-taxonomy attribute, and icon/placeholder
  *
  * @since 1.0.0
  */
-function htax_add_icon_to_term_link( $term_link, $term, $show_icons = 'when_available', $is_hidden = false ) {
-    // Get taxonomy-specific size name and dimensions
-    $taxonomy_size_name = HyperTaxonomy_Term_Icons::get_size_name( $term->taxonomy, 'small' );
-    $dimensions = HyperTaxonomy_Term_Icons::get_icon_dimensions( $term->taxonomy, 'small' );
-
-    // Get icon data
-    $icons = HyperTaxonomy_Term_Icons::get_instance();
-    $icon_data = $icons->get_term_icon_data( $term->term_id, $taxonomy_size_name, false, $term->taxonomy );
-    $has_icon = $icon_data['has_icon'];
-
-    // Determine if we should show icon or placeholder
-    $show_visual = false;
-    $icon_html = '';
-
-    if ( $has_icon ) {
-        $show_visual = true;
-        $icon_html = sprintf(
-            '<img src="%s" class="htax-pill-icon" alt="" data-taxonomy="%s" width="%d" height="%d" />',
-            esc_url( $icon_data['url'] ),
-            esc_attr( $term->taxonomy ),
-            intval( $dimensions['width'] ),
-            intval( $dimensions['height'] )
-        );
-    } elseif ( 'always' === $show_icons ) {
-        // Show a placeholder in the term's color, derived from its slug.
-        $show_visual = true;
-        $icon_html   = htax_get_placeholder_icon_html( HyperTaxonomy_Term_Icons::get_color_for_slug( $term->slug ), $dimensions, $term->taxonomy );
-    }
+function htax_add_icon_to_term_link( $term_link, $term, $show_icons = '', $is_hidden = false ) {
+    $icon_html = htax_get_term_icon_display_html(
+        $term,
+        htax_get_icon_display( $term->taxonomy, (string) $show_icons ),
+        'small',
+        array( 'class' => 'htax-pill-icon' )
+    );
 
     // Extract link attributes and content
     if ( preg_match( '/<a([^>]*)>(.*?)<\/a>/s', $term_link, $matches ) ) {
         $attributes = $matches[1];
-        $link_text = $matches[2];
+        $link_text  = $matches[2];
 
-        // Add pill class and data-taxonomy to existing classes
+        $classes = 'htax-pill';
         if ( preg_match( '/class=(["\'])([^"\']*)\1/', $attributes, $class_matches ) ) {
-            $existing_classes = $class_matches[2];
-            $new_classes = 'htax-pill ' . $existing_classes;
-            if ( $is_hidden ) {
-                $new_classes .= ' htax-hidden-term';
-            }
-            $attributes = preg_replace(
-                '/class=["\'][^"\']*["\']/',
-                'class="' . esc_attr( $new_classes ) . '" data-taxonomy="' . esc_attr( $term->taxonomy ) . '"',
-                $attributes,
-                1
-            );
-        } else {
-            // No existing class attribute
-            $classes = 'htax-pill';
-            if ( $is_hidden ) {
-                $classes .= ' htax-hidden-term';
-            }
-            $attributes .= ' class="' . esc_attr( $classes ) . '" data-taxonomy="' . esc_attr( $term->taxonomy ) . '"';
+            $classes   .= ' ' . $class_matches[2];
+            $attributes = preg_replace( '/\s*class=["\'][^"\']*["\']/', '', $attributes, 1 );
         }
+        if ( $is_hidden ) {
+            $classes .= ' htax-hidden-term';
+        }
+        $attributes .= ' class="' . esc_attr( $classes ) . '" data-taxonomy="' . esc_attr( $term->taxonomy ) . '"';
 
-        // Rebuild link with icon and wrapped text
-        if ( $show_visual ) {
-            return sprintf(
-                '<a%s>%s<span class="htax-pill-text">%s</span></a>',
-                $attributes,
-                $icon_html,
-                $link_text
-            );
-        } else {
-            // No icon/placeholder, but still add pill styling
-            return sprintf(
-                '<a%s><span class="htax-pill-text">%s</span></a>',
-                $attributes,
-                $link_text
-            );
-        }
+        return sprintf(
+            '<a%s>%s<span class="htax-pill-text">%s</span></a>',
+            $attributes,
+            $icon_html,
+            $link_text
+        );
     }
 
     // Couldn't parse, return original
@@ -536,6 +585,11 @@ function htax_add_icon_to_term_link( $term_link, $term, $show_icons = 'when_avai
 
 /**
  * Add CSS classes to sticky posts for theme styling
+ *
+ * @since 1.0.0
+ * @param string[] $classes Post CSS classes.
+ * @param string[] $class   Classes passed to post_class().
+ * @param int      $post_id Post ID.
  */
 function htax_filter_post_class( $classes, $class, $post_id ) {
     global $wp_query;
@@ -560,8 +614,8 @@ function htax_filter_post_class( $classes, $class, $post_id ) {
         if ( ! is_paged() ) {
             // Only posts that were actually promoted (within max_sticky_posts) get the class.
             // htax_modify_archive_query_for_stickies stores the promoted list on the query.
-            $promoted      = $wp_query->get( 'htax_sticky_posts' );
-            $promoted_ids  = ! empty( $promoted ) ? array_map( 'intval', wp_list_pluck( $promoted, 'ID' ) ) : array();
+            $promoted     = $wp_query->get( 'htax_sticky_posts' );
+            $promoted_ids = ! empty( $promoted ) ? array_map( 'intval', wp_list_pluck( $promoted, 'ID' ) ) : array();
             if ( empty( $promoted_ids ) || ! in_array( (int) $post_id, $promoted_ids, true ) ) {
                 return $classes;
             }
@@ -575,26 +629,87 @@ function htax_filter_post_class( $classes, $class, $post_id ) {
 }
 
 /**
+ * A term's icon: its attachment and its URL and dimensions at the taxonomy's three icon sizes.
+ *
+ * Every icon display reads icons through this. Nothing is returned where the taxonomy's
+ * Term Icons feature is off. Call htax_prime_term_icons() first when showing many terms.
+ *
+ * @since 1.0.0
+ *
+ * @param WP_Term|int $term Term object or ID.
+ * @return array{attachment_id: int, small: array, medium: array, large: array}|null Each size
+ *         is [ 'url' => string, 'width' => int, 'height' => int ]; null when there's no icon.
+ */
+function htax_get_term_icon( $term ): ?array {
+    $term = $term instanceof WP_Term ? $term : get_term( (int) $term );
+    if ( ! $term instanceof WP_Term || ! htax_taxonomy_has_feature( $term->taxonomy, 'icons' ) ) {
+        return null;
+    }
+
+    $attachment_id = (int) get_term_meta( $term->term_id, '_htax_icon_id', true );
+    if ( ! $attachment_id || ! wp_attachment_is_image( $attachment_id ) ) {
+        return null;
+    }
+
+    $icon = array( 'attachment_id' => $attachment_id );
+    foreach ( array( 'small', 'medium', 'large' ) as $size ) {
+        // A size missing from the attachment falls back to the full image.
+        $url = wp_get_attachment_image_url( $attachment_id, HyperTaxonomy_Term_Icons::get_size_name( $term->taxonomy, $size ) );
+        if ( ! $url ) {
+            return null;
+        }
+        $icon[ $size ] = array( 'url' => $url ) + HyperTaxonomy_Term_Icons::get_icon_dimensions( $term->taxonomy, $size );
+    }
+    return $icon;
+}
+
+/**
  * Get term icon URL
  *
+ * @since 1.0.0
+ *
  * @param WP_Term|int $term Term object or term ID.
- * @param string      $size Icon size.
+ * @param string      $size 'small', 'medium' or 'large'.
  * @return string|false Icon URL or false if no icon.
  */
-function htax_get_term_icon_url( $term, $size = 'htax-icon-small' ) {
-    // Accept WP_Term or int
-    $term_id = is_object( $term ) ? $term->term_id : $term;
+function htax_get_term_icon_url( $term, $size = 'small' ) {
+    $icon = htax_get_term_icon( $term );
+    return $icon ? $icon[ htax_get_icon_size_type( $size ) ]['url'] : false;
+}
 
-    $icons = HyperTaxonomy_Term_Icons::get_instance();
-    $data = $icons->get_term_icon_data( $term_id, $size, false );
+/**
+ * Load the icon attachments of many terms at once (their posts and meta, two queries), so
+ * rendering their icons one by one doesn't query each attachment. Reads the terms' icon meta,
+ * which WordPress loads for all of them in one query.
+ *
+ * @since 1.0.0
+ *
+ * @param WP_Term[]|int[] $terms Terms, or term IDs, about to be shown with icons.
+ */
+function htax_prime_term_icons( array $terms ): void {
+    $term_ids = array_filter( array_map( static function ( $term ) {
+        return $term instanceof WP_Term ? (int) $term->term_id : (int) $term;
+    }, $terms ) );
+    update_termmeta_cache( $term_ids );
 
-    return $data['has_icon'] ? $data['url'] : false;
+    $attachment_ids = array();
+    foreach ( $term_ids as $term_id ) {
+        $attachment_id = (int) get_term_meta( $term_id, '_htax_icon_id', true );
+        if ( $attachment_id ) {
+            $attachment_ids[ $attachment_id ] = true;
+        }
+    }
+    if ( $attachment_ids ) {
+        _prime_post_caches( array_keys( $attachment_ids ), false, true );
+    }
 }
 
 /**
  * Map an icon size string to a size type key ('small', 'medium', or 'large').
  *
- * @param string $size Icon size string (e.g. 'htax-icon-medium').
+ * @since 1.0.0
+ *
+ * @param string $size 'small', 'medium' or 'large' (or a size name containing one, such as 'htax-icon-medium-post_tag').
  * @return string Size type: 'small', 'medium', or 'large'.
  */
 function htax_get_icon_size_type( $size ) {
@@ -609,6 +724,8 @@ function htax_get_icon_size_type( $size ) {
 
 /**
  * Build the HTML for a colored placeholder icon span.
+ *
+ * @since 1.0.0
  *
  * @param string $placeholder_color Hex color string.
  * @param array  $dimensions        Associative array with 'width' and 'height' keys (pixels).
@@ -628,41 +745,30 @@ function htax_get_placeholder_icon_html( $placeholder_color, $dimensions, $taxon
 /**
  * Get term icon HTML
  *
+ * @since 1.0.0
+ *
  * @param WP_Term|int $term Term object or term ID.
- * @param string      $size Icon size.
- * @param array       $attr Additional HTML attributes.
+ * @param string      $size 'small', 'medium' or 'large'.
+ * @param array       $attr 'class' replaces the default htax-term-icon class; 'alt' sets the alt text.
  * @return string Icon HTML or empty string if no icon.
  */
-function htax_get_term_icon_html( $term, $size = 'htax-icon-small', $attr = array() ) {
-    // Accept WP_Term or int
-    $term_obj = is_object( $term ) ? $term : get_term( $term );
-    if ( ! $term_obj || is_wp_error( $term_obj ) ) {
+function htax_get_term_icon_html( $term, $size = 'small', $attr = array() ) {
+    $term = $term instanceof WP_Term ? $term : get_term( (int) $term );
+    $icon = $term instanceof WP_Term ? htax_get_term_icon( $term ) : null;
+    if ( ! $icon ) {
         return '';
     }
 
-    // Get taxonomy-specific size name
-    $size_type = htax_get_icon_size_type( $size );
-
-    $taxonomy_size_name = HyperTaxonomy_Term_Icons::get_size_name( $term_obj->taxonomy, $size_type );
-    $dimensions = HyperTaxonomy_Term_Icons::get_icon_dimensions( $term_obj->taxonomy, $size_type );
-
-    $icons = HyperTaxonomy_Term_Icons::get_instance();
-    $data = $icons->get_term_icon_data( $term_obj->term_id, $taxonomy_size_name, false, $term_obj->taxonomy );
-
-    if ( $data['has_icon'] ) {
-        $classes = isset( $attr['class'] ) ? $attr['class'] . ' htax-term-icon' : 'htax-term-icon';
-        return sprintf(
-            '<img src="%s" class="%s" alt="%s" data-taxonomy="%s" width="%d" height="%d" />',
-            esc_url( $data['url'] ),
-            esc_attr( $classes ),
-            esc_attr( isset( $attr['alt'] ) ? $attr['alt'] : '' ),
-            esc_attr( $term_obj->taxonomy ),
-            intval( $dimensions['width'] ),
-            intval( $dimensions['height'] )
-        );
-    }
-
-    return '';
+    $sized = $icon[ htax_get_icon_size_type( $size ) ];
+    return sprintf(
+        '<img src="%s" class="%s" alt="%s" data-taxonomy="%s" width="%d" height="%d" />',
+        esc_url( $sized['url'] ),
+        esc_attr( $attr['class'] ?? 'htax-term-icon' ),
+        esc_attr( $attr['alt'] ?? '' ),
+        esc_attr( $term->taxonomy ),
+        intval( $sized['width'] ),
+        intval( $sized['height'] )
+    );
 }
 
 /**
@@ -677,8 +783,7 @@ function htax_get_term_icon_html( $term, $size = 'htax-icon-small', $attr = arra
  * appropriate one. The default `sizes` value matches the requested size width;
  * pass a custom `sizes` string via $attr when the theme layout demands it.
  *
- * @param string $size Icon size shortcut: 'small', 'medium', or 'large'. Also
- *                     accepts full htax size names. Default 'large'.
+ * @param string $size Icon size: 'small', 'medium', or 'large'. Default 'large'.
  * @param array  $attr Additional <img> attributes. Recognized keys:
  *                     'alt'   — overrides default (term name).
  *                     'class' — merged with 'htax-archive-icon'.
@@ -690,46 +795,33 @@ function htax_get_term_icon_html( $term, $size = 'htax-icon-small', $attr = arra
  */
 function htax_get_the_archive_icon( $size = 'large', $attr = array() ) {
     $term = get_queried_object();
-    if ( ! ( $term instanceof WP_Term ) ) {
+    $icon = $term instanceof WP_Term ? htax_get_term_icon( $term ) : null;
+    if ( ! $icon ) {
         return '';
     }
 
-    $size_type = htax_get_icon_size_type( $size );
-    $size_name = HyperTaxonomy_Term_Icons::get_size_name( $term->taxonomy, $size_type );
-
-    $icons = HyperTaxonomy_Term_Icons::get_instance();
-    $data  = $icons->get_term_icon_data( $term->term_id, $size_name, false, $term->taxonomy );
-
-    if ( ! $data['has_icon'] ) {
-        return '';
-    }
-
-    $attachment_id  = $data['attachment_id'];
-    $primary_dims   = HyperTaxonomy_Term_Icons::get_icon_dimensions( $term->taxonomy, $size_type );
+    $primary = $icon[ htax_get_icon_size_type( $size ) ];
 
     // Build srcset from all three registered htax sizes.
     $srcset_parts = array();
     foreach ( array( 'small', 'medium', 'large' ) as $s ) {
-        $s_name = HyperTaxonomy_Term_Icons::get_size_name( $term->taxonomy, $s );
-        $dims   = HyperTaxonomy_Term_Icons::get_icon_dimensions( $term->taxonomy, $s );
-        $url    = wp_get_attachment_image_url( $attachment_id, $s_name );
-        if ( $url && $dims['width'] > 0 ) {
-            $srcset_parts[] = esc_url( $url ) . ' ' . $dims['width'] . 'w';
+        if ( $icon[ $s ]['width'] > 0 ) {
+            $srcset_parts[] = esc_url( $icon[ $s ]['url'] ) . ' ' . $icon[ $s ]['width'] . 'w';
         }
     }
 
     $classes = isset( $attr['class'] ) ? $attr['class'] . ' htax-archive-icon' : 'htax-archive-icon';
-    $alt     = isset( $attr['alt'] )   ? $attr['alt']                          : $term->name;
-    $sizes   = isset( $attr['sizes'] ) ? $attr['sizes']                        : $primary_dims['width'] . 'px';
+    $alt     = isset( $attr['alt'] ) ? $attr['alt'] : $term->name;
+    $sizes   = isset( $attr['sizes'] ) ? $attr['sizes'] : $primary['width'] . 'px';
 
     $img = sprintf(
         '<img src="%s" class="%s" alt="%s" data-taxonomy="%s" width="%d" height="%d"',
-        esc_url( $data['url'] ),
+        esc_url( $primary['url'] ),
         esc_attr( $classes ),
         esc_attr( $alt ),
         esc_attr( $term->taxonomy ),
-        intval( $primary_dims['width'] ),
-        intval( $primary_dims['height'] )
+        intval( $primary['width'] ),
+        intval( $primary['height'] )
     );
 
     if ( ! empty( $srcset_parts ) ) {
@@ -770,14 +862,15 @@ function htax_the_archive_icon( $size = 'large', $attr = array() ) {
  * Returns a single term as a styled pill with optional icon or placeholder.
  * Uses htax-pill class for consistent styling with border-radius from settings.
  *
- * @param WP_Term|int $term Term object or term ID
- * @param array $args {
- *     Optional. Array of arguments.
+ * @param WP_Term|int $term Term object or term ID.
+ * @param array       $args {
+ *                          Optional. Array of arguments.
  *
- *     @type string $icon_size        Icon size. Default 'htax-icon-small'.
- *     @type bool   $link             Whether to make it a link. Default true.
- *     @type string $class            CSS class(es) for the wrapper. Default 'htax-pill'.
- *     @type bool   $show_placeholder Show colored placeholder if no icon. Default false.
+ *     @type string $icon_size  'small', 'medium' or 'large'. Default 'small'.
+ *     @type bool   $link       Whether to make it a link. Default true.
+ *     @type string $class      CSS class(es) for the wrapper. Default 'htax-pill'.
+ *     @type string $show_icons 'always' (placeholder when no icon), 'when_available', 'never',
+ *                              or '' (default) for the taxonomy's Icon Display setting.
  * }
  * @return string HTML for term pill
  *
@@ -785,10 +878,10 @@ function htax_the_archive_icon( $size = 'large', $attr = array() ) {
  */
 function htax_get_term_pill( $term, $args = array() ) {
     $defaults = array(
-        'icon_size' => 'htax-icon-small',
-        'link' => true,
-        'class' => 'htax-pill',
-        'show_placeholder' => false,
+        'icon_size'  => 'small',
+        'link'       => true,
+        'class'      => 'htax-pill',
+        'show_icons' => '',
     );
 
     $args = wp_parse_args( $args, $defaults );
@@ -799,59 +892,24 @@ function htax_get_term_pill( $term, $args = array() ) {
         return '';
     }
 
-    $icon = htax_get_term_icon_html( $term_obj, $args['icon_size'] );
+    $icon = htax_get_term_icon_display_html(
+        $term_obj,
+        htax_get_icon_display( $term_obj->taxonomy, (string) $args['show_icons'] ),
+        $args['icon_size']
+    );
 
-    // If no icon and placeholder requested, generate placeholder
-    if ( empty( $icon ) && $args['show_placeholder'] ) {
-        $size_type  = htax_get_icon_size_type( $args['icon_size'] );
-        $dimensions = HyperTaxonomy_Term_Icons::get_icon_dimensions( $term_obj->taxonomy, $size_type );
-        $icon       = htax_get_placeholder_icon_html( HyperTaxonomy_Term_Icons::get_color_for_slug( $term_obj->slug ), $dimensions, $term_obj->taxonomy );
-    }
+    $url = $args['link'] ? get_term_link( $term_obj ) : '';
+    $tag = $url && ! is_wp_error( $url ) ? 'a' : 'span';
 
-    if ( $args['link'] ) {
-        $url = get_term_link( $term_obj );
-        if ( is_wp_error( $url ) ) {
-            $args['link'] = false;
-        }
-    }
-
-    if ( $args['link'] ) {
-        if ( ! empty( $icon ) ) {
-            return sprintf(
-                '<a href="%s" class="%s" data-taxonomy="%s">%s<span class="htax-pill-text">%s</span></a>',
-                esc_url( $url ),
-                esc_attr( $args['class'] ),
-                esc_attr( $term_obj->taxonomy ),
-                $icon,
-                esc_html( $term_obj->name )
-            );
-        } else {
-            return sprintf(
-                '<a href="%s" class="%s" data-taxonomy="%s"><span class="htax-pill-text">%s</span></a>',
-                esc_url( $url ),
-                esc_attr( $args['class'] ),
-                esc_attr( $term_obj->taxonomy ),
-                esc_html( $term_obj->name )
-            );
-        }
-    } else {
-        if ( ! empty( $icon ) ) {
-            return sprintf(
-                '<span class="%s" data-taxonomy="%s">%s<span class="htax-pill-text">%s</span></span>',
-                esc_attr( $args['class'] ),
-                esc_attr( $term_obj->taxonomy ),
-                $icon,
-                esc_html( $term_obj->name )
-            );
-        } else {
-            return sprintf(
-                '<span class="%s" data-taxonomy="%s"><span class="htax-pill-text">%s</span></span>',
-                esc_attr( $args['class'] ),
-                esc_attr( $term_obj->taxonomy ),
-                esc_html( $term_obj->name )
-            );
-        }
-    }
+    return sprintf(
+        '<%1$s%2$s class="%3$s" data-taxonomy="%4$s">%5$s<span class="htax-pill-text">%6$s</span></%1$s>',
+        $tag,
+        'a' === $tag ? ' href="' . esc_url( $url ) . '"' : '',
+        esc_attr( $args['class'] ),
+        esc_attr( $term_obj->taxonomy ),
+        $icon,
+        esc_html( $term_obj->name )
+    );
 }
 
 /**
@@ -860,27 +918,28 @@ function htax_get_term_pill( $term, $args = array() ) {
  * Convenience function to display all terms of a taxonomy for a post as pills.
  * Similar to the_tags() but with pill styling and icons.
  *
- * @param int $post_id Post ID
- * @param string $taxonomy Taxonomy name
- * @param array $args {
- *     Optional. Array of arguments.
+ * @param int    $post_id  Post ID.
+ * @param string $taxonomy Taxonomy name.
+ * @param array  $args     {
+ *                         Optional. Array of arguments.
  *
- *     @type string $before           HTML to output before the list. Default ''.
- *     @type string $after            HTML to output after the list. Default ''.
- *     @type string $separator        Separator between pills. Default ' '.
- *     @type bool   $show_placeholder Show colored placeholder if no icon. Default false.
- *     @type string $icon_size        Icon size. Default 'htax-icon-small'.
+ *     @type string $before     HTML to output before the list. Default ''.
+ *     @type string $after      HTML to output after the list. Default ''.
+ *     @type string $separator  Separator between pills. Default ' '.
+ *     @type string $show_icons 'always', 'when_available', 'never', or '' (default) for the
+ *                              taxonomy's Icon Display setting.
+ *     @type string $icon_size  'small', 'medium' or 'large'. Default 'small'.
  * }
  *
  * @since 1.0.0
  */
 function htax_the_term_pills( $post_id, $taxonomy, $args = array() ) {
     $defaults = array(
-        'before' => '',
-        'after' => '',
-        'separator' => ' ',
-        'show_placeholder' => false,
-        'icon_size' => 'htax-icon-small',
+        'before'     => '',
+        'after'      => '',
+        'separator'  => ' ',
+        'show_icons' => '',
+        'icon_size'  => 'small',
     );
 
     $args = wp_parse_args( $args, $defaults );
@@ -889,21 +948,17 @@ function htax_the_term_pills( $post_id, $taxonomy, $args = array() ) {
     if ( ! $terms || is_wp_error( $terms ) ) {
         return;
     }
-
-    $output = $args['before'];
+    htax_prime_term_icons( $terms );
 
     $term_pills = array();
     foreach ( $terms as $term ) {
         $term_pills[] = htax_get_term_pill( $term, array(
-            'show_placeholder' => $args['show_placeholder'],
-            'icon_size' => $args['icon_size'],
+            'show_icons' => $args['show_icons'],
+            'icon_size'  => $args['icon_size'],
         ) );
     }
 
-    $output .= implode( $args['separator'], $term_pills );
-    $output .= $args['after'];
-
-    echo wp_kses( $output, htax_allowed_form_html() );
+    echo wp_kses( $args['before'] . implode( $args['separator'], $term_pills ) . $args['after'], htax_allowed_form_html() );
 }
 
 
@@ -916,11 +971,13 @@ function htax_the_term_pills( $post_id, $taxonomy, $args = array() ) {
  *
  * Adds indicator of how many additional terms contribute to the current archive
  * via inclusions, synonyms, or redirects.
+ *
+ * @since 1.0.0
+ * @param string $title Archive title.
  */
 function htax_filter_title( $title ) {
     // Check if showing contributing terms is enabled
-    $options = get_option( 'htax_settings', array() );
-    if ( empty( $options['show_contributing_terms'] ) ) {
+    if ( empty( htax_get_setting( 'show_contributing_terms' ) ) ) {
         return $title;
     }
 
@@ -932,43 +989,56 @@ function htax_filter_title( $title ) {
     $contributing_terms = htax_get_contributing_terms_for_current_page();
 
     if ( ! empty( $contributing_terms ) ) {
-        // Get template from settings
-        $template = isset( $options['contributing_terms_template'] ) ?
-                    $options['contributing_terms_template'] :
-                    /* translators: %s: comma-separated list of term names */
-                    __( ' (including: %s)', 'hypertaxonomy' );
-
-        // Apply template with comma-separated list
-        $title .= sprintf( $template, implode( ', ', array_map( 'esc_html', $contributing_terms ) ) );
+        // A text replacement, not sprintf(): the template is edited in the settings, and a
+        // second placeholder or a bare % in it would make sprintf() throw.
+        $title .= str_replace( '%s', implode( ', ', array_map( 'esc_html', $contributing_terms ) ), esc_html( htax_get_contributing_terms_template() ) );
     }
 
     return $title;
 }
 
 /**
- * Display term description below archive title if enabled
+ * Whether HyperTaxonomy shows the current archive's description in place of the theme's:
+ * Archive Description is on in the Display tab, and the archive's taxonomy has Archive
+ * Customization on. The term's Show Description then decides whether anything shows.
+ *
+ * @since 1.0.0
+ * @return bool
  */
-function htax_display_archive_description() {
+function htax_handles_archive_description(): bool {
     if ( empty( htax_get_setting( 'show_archive_description' ) ) ) {
-        return;
+        return false;
     }
-
     $taxonomy = htax_get_enabled_archive_taxonomy();
-    if ( false === $taxonomy || ! htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
-        return;
+    return false !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'customize_archives' );
+}
+
+/**
+ * The current archive's description block, once per request: the term's description and
+ * what htax_archive_description_append adds. Empty when HyperTaxonomy doesn't handle the
+ * description, the term doesn't have Show Description on, there is nothing to show, or the
+ * block was already returned.
+ *
+ * Every place the description can show (the theme's Term Description block, the
+ * archive_description action and the loop_start fallback) prints this, so it shows once.
+ *
+ * @since 1.0.0
+ * @return string HTML.
+ */
+function htax_get_archive_description_html(): string {
+    static $done = false;
+    if ( $done || ! htax_handles_archive_description() ) {
+        return '';
     }
 
-    $term_id = get_queried_object_id();
-    $term    = get_queried_object();
-
-    if ( '1' !== get_term_meta( $term_id, '_htax_show_description', true ) ) {
-        return;
+    $term = get_queried_object();
+    if ( ! $term instanceof WP_Term || '1' !== get_term_meta( $term->term_id, '_htax_show_description', true ) ) {
+        return '';
     }
 
     $description = '';
     if ( ! empty( $term->description ) ) {
-        $allowed_html = htax_get_allowed_description_html();
-        $description  = htax_process_term_description( $term->description, $allowed_html );
+        $description = htax_process_term_description( $term->description, htax_get_allowed_description_html() );
     }
 
     /**
@@ -988,18 +1058,20 @@ function htax_display_archive_description() {
     // native description area is suppressed, so appended content (e.g. links added by
     // other plugins) has nowhere else to appear even when the term has no description.
     if ( '' === $description && '' === trim( $append ) ) {
-        return;
+        return '';
     }
-    ?>
-    <div class="archive-description htax-archive-description">
-        <?php echo wp_kses_post( $description ); ?>
-        <?php echo wp_kses( $append, htax_allowed_form_html() ); ?>
-    </div>
-    <?php
+
+    $done = true;
+    return '<div class="archive-description htax-archive-description">'
+        . wp_kses_post( $description )
+        . wp_kses( $append, htax_allowed_form_html() )
+        . '</div>';
 }
 
 /**
  * Get allowed HTML tags for term descriptions
+ *
+ * @since 1.0.0
  */
 function htax_get_allowed_description_html() {
     $allowed_tags = array(
@@ -1058,6 +1130,8 @@ function htax_get_allowed_description_html() {
  *
  * Strips disallowed HTML, converts bare line breaks to <br>, and runs shortcodes.
  *
+ * @since 1.0.0
+ *
  * @param string $description Raw term description.
  * @param array  $allowed_html Allowed HTML tags (from htax_get_allowed_description_html()).
  * @return string Processed description HTML.
@@ -1073,30 +1147,59 @@ function htax_process_term_description( $description, $allowed_html ) {
 }
 
 /**
- * Integrate description display with themes
+ * Show the archive description where the theme shows one.
+ *
+ * Block themes: in place of the template's Term Description block. Classic themes: the
+ * native description (get_the_archive_description) is emptied, and the block is printed by
+ * the archive_description action or, for themes without it, at the start of the main loop.
+ *
+ * @since 1.0.0
  */
 function htax_integrate_description_display() {
-    // For block themes and FSE
-    add_filter( 'render_block', 'htax_filter_query_title_block', 10, 2 );
+    add_filter( 'render_block_core/term-description', 'htax_filter_term_description_block' );
 
     // Suppress native WordPress description when HT's block handles it, preventing
     // duplication. Runs at priority 5 so TC's see-also (priority 10) and suggest-form
     // (priority 20) hooks on get_the_archive_description bail via the global flag.
     add_filter( 'get_the_archive_description', 'htax_suppress_native_archive_description', 5 );
 
-    // Fallback: Use loop_start hook
-    add_action( 'loop_start', function( $query ) {
-        if ( $query->is_main_query() && ( is_tag() || is_category() || is_tax() ) ) {
-            static $displayed = false;
-            if ( ! $displayed ) {
-                htax_maybe_display_archive_description();
-                $displayed = true;
-            }
-        }
-    }, 5 );
+    add_action( 'archive_description', 'htax_print_archive_description', 5 );
 
-    // Alternative hook for themes that don't use loop_start
-    add_action( 'archive_description', 'htax_maybe_display_archive_description', 5 );
+    // Block themes render their template, loop included, before the page starts: printing
+    // there would put the description above the document. They use the block filter above.
+    if ( ! wp_is_block_theme() ) {
+        add_action( 'loop_start', function ( $query ) {
+            if ( $query->is_main_query() && ( is_tag() || is_category() || is_tax() ) ) {
+                htax_print_archive_description();
+            }
+        }, 5 );
+    }
+}
+
+/**
+ * Print the archive description block (htax_get_archive_description_html()).
+ *
+ * @since 1.0.0
+ */
+function htax_print_archive_description(): void {
+    echo wp_kses( htax_get_archive_description_html(), htax_allowed_description_block_html() );
+}
+
+/**
+ * Allowed HTML for the printed description block: the description's tags, the appended
+ * HTML's tags and the block's own div.
+ *
+ * @since 1.0.0
+ * @return array
+ */
+function htax_allowed_description_block_html(): array {
+    $allowed = wp_kses_allowed_html( 'post' );
+    foreach ( array( htax_get_allowed_description_html(), htax_allowed_form_html(), array( 'div' => array( 'class' => true ) ) ) as $more ) {
+        foreach ( $more as $tag => $attributes ) {
+            $allowed[ $tag ] = array_merge( (array) ( $allowed[ $tag ] ?? array() ), (array) $attributes );
+        }
+    }
+    return $allowed;
 }
 
 /**
@@ -1105,16 +1208,12 @@ function htax_integrate_description_display() {
  * Sets $htax_handling_archive_description so TC's hooks on this same filter can bail.
  *
  * @since 1.0.0
- * @param string $description
+ * @param string $description Archive description.
  * @return string
  */
 function htax_suppress_native_archive_description( string $description ): string {
     global $htax_handling_archive_description;
-    if ( empty( htax_get_setting( 'show_archive_description' ) ) ) {
-        return $description;
-    }
-    $taxonomy = htax_get_enabled_archive_taxonomy();
-    if ( false === $taxonomy || ! htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
+    if ( ! htax_handles_archive_description() ) {
         return $description;
     }
     // HT takes over description display for this taxonomy. When the per-term checkbox
@@ -1128,52 +1227,18 @@ function htax_suppress_native_archive_description( string $description ): string
 }
 
 /**
- * Conditionally display archive description
+ * Put HyperTaxonomy's description block in place of a block theme's Term Description block,
+ * on archives where it handles the description (empty when the term doesn't show one).
+ *
+ * @since 1.0.0
+ * @param string $block_content Rendered block content.
+ * @return string
  */
-function htax_maybe_display_archive_description() {
-    if ( empty( htax_get_setting( 'show_archive_description' ) ) ) {
-        return;
+function htax_filter_term_description_block( $block_content ) {
+    if ( ! is_tag() && ! is_category() && ! is_tax() ) {
+        return $block_content;
     }
-
-    $taxonomy = htax_get_enabled_archive_taxonomy();
-    if ( false === $taxonomy || ! htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
-        return;
-    }
-
-    $term_id = get_queried_object_id();
-    $show_description = get_term_meta( $term_id, '_htax_show_description', true );
-
-    if ( '1' === $show_description ) {
-        htax_display_archive_description();
-    }
-}
-
-/**
- * Filter Query Title block for FSE themes
- */
-function htax_filter_query_title_block( $block_content, $block ) {
-    if ( 'core/query-title' === $block['blockName'] ) {
-        $taxonomy = htax_get_enabled_archive_taxonomy();
-        if ( false === $taxonomy ) {
-            return $block_content;
-        }
-
-        $term_id = get_queried_object_id();
-        $term = get_queried_object();
-        $show_description = get_term_meta( $term_id, '_htax_show_description', true );
-
-        if ( ! empty( htax_get_setting( 'show_archive_description' ) ) && '1' === $show_description && ! empty( $term->description ) && htax_taxonomy_has_feature( $taxonomy, 'customize_archives' ) ) {
-            $allowed_html = htax_get_allowed_description_html();
-            $description = htax_process_term_description( $term->description, $allowed_html );
-
-            $description_html = '<div class="htax-archive-description">' . $description . '</div>';
-
-            // Inject description after the title block
-            $block_content .= $description_html;
-        }
-    }
-
-    return $block_content;
+    return htax_handles_archive_description() ? htax_get_archive_description_html() : $block_content;
 }
 
 

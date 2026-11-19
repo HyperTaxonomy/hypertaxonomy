@@ -15,10 +15,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
+    /**
+     * Register the [htax_term_cloud] shortcode.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_term_cloud', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_term_cloud', array( $this, 'shortcode_handler' ) );
     }
 
+    /**
+     * Default shortcode attributes, with the cloud font sizes.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         return array_merge( parent::get_default_atts(), array(
             // Cloud-specific parameters
@@ -35,6 +46,9 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Main shortcode handler
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         $transient_batch = new HyperTaxonomy_Transient_Batch();
@@ -61,10 +75,13 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
             return '';
         }
 
-        // Limit displayed terms if max_results is set
+        // max_results keeps the most-used terms, as WordPress's tag cloud does, in display order.
         $max_results = intval( $this->htax_atts['max_results'] );
         if ( $max_results > 0 && count( $terms ) > $max_results ) {
-            $terms = array_slice( $terms, 0, $max_results );
+            $by_count = $terms;
+            usort( $by_count, static fn( $a, $b ) => (int) $b->count <=> (int) $a->count );
+            $keep  = array_flip( wp_list_pluck( array_slice( $by_count, 0, $max_results ), 'term_id' ) );
+            $terms = array_values( array_filter( $terms, static fn( $term ) => isset( $keep[ $term->term_id ] ) ) );
         }
 
         // Calculate font sizes
@@ -76,6 +93,9 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Calculate font sizes for terms based on post counts
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $terms Term objects.
      */
     private function calculate_font_sizes( &$terms ) {
         if ( empty( $terms ) ) {
@@ -98,7 +118,7 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
         // Get font size range
         $smallest = floatval( $this->htax_atts['smallest'] );
-        $largest = floatval( $this->htax_atts['largest'] );
+        $largest  = floatval( $this->htax_atts['largest'] );
 
         // Calculate font size for each term
         foreach ( $terms as $term ) {
@@ -117,11 +137,14 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render the cloud
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $terms Term objects.
      */
     private function render_cloud( $terms ) {
-        $unit = esc_attr( $this->htax_atts['unit'] );
+        $unit      = esc_attr( $this->htax_atts['unit'] );
         $separator = wp_kses_post( $this->htax_atts['separator'] );
-        $taxonomy = $this->htax_atts['taxonomy'];
+        $taxonomy  = $this->htax_atts['taxonomy'];
 
         // Build container classes
         $classes = $this->build_container_classes( 'htax-cloud', false );
@@ -132,12 +155,12 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
         // Show header if header parameter is specified
         if ( ! empty( $this->htax_atts['header'] ) ) {
             $header_text = $this->process_header_placeholders( $this->htax_atts['header'], $terms, $taxonomy );
-            $output .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
+            $output     .= '<h3>' . wp_kses_post( $header_text ) . '</h3>';
         }
 
         // Render terms
         $output .= '<div class="htax-cloud-tags">';
-        $first = true;
+        $first   = true;
 
         foreach ( $terms as $term ) {
             // Add separator
@@ -158,6 +181,10 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render a single term in the cloud
+     *
+     * @since 1.0.0
+     * @param WP_Term $term Term object.
+     * @param string  $unit CSS font-size unit, such as 'pt'.
      */
     private function render_term( $term, $unit ) {
         $classes    = $this->build_term_item_classes( $term, 'htax-cloud-term' );
@@ -166,25 +193,26 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
         // Determine link behavior for redirects
         $link_attrs_result = $this->build_redirect_link_attributes( $term, $classes );
-        $link_tag = $link_attrs_result['link_tag'];
-        $link_href = $link_attrs_result['link_href'];
-        $link_attrs = $link_attrs_result['link_attrs'];
+        $link_tag          = $link_attrs_result['link_tag'];
+        $link_href         = $link_attrs_result['link_href'];
+        $link_attrs        = $link_attrs_result['link_attrs'];
 
         // Process prepend/append content
         $prepend_content = ! empty( $this->htax_atts['prepend'] )
             ? $this->process_placeholders( $this->htax_atts['prepend'], $term )
             : '';
-        $append_content = ! empty( $this->htax_atts['append'] )
+        $append_content  = ! empty( $this->htax_atts['append'] )
             ? $this->process_placeholders( $this->htax_atts['append'], $term )
             : '';
 
         // Build output
-        $output = '<span class="' . esc_attr( implode( ' ', $classes ) ) . '"';
+        $output  = '<span class="' . esc_attr( implode( ' ', $classes ) ) . '"';
         $output .= ' style="' . esc_attr( implode( '; ', $styles ) ) . '">';
 
         if ( ! empty( $prepend_content ) ) {
             $output .= $prepend_content;
         }
+        $output .= $this->term_marker_html( $term );
 
         $output .= '<' . $link_tag;
         if ( 'a' === $link_tag ) {
@@ -206,9 +234,7 @@ class HyperTaxonomy_Cloud extends HyperTaxonomy_Term_Display_Base {
 
         return $output;
     }
-
 }
 
 // Initialize class
 new HyperTaxonomy_Cloud();
-

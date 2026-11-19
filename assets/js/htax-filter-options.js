@@ -1,8 +1,8 @@
 /**
  * HyperTaxonomy Filter Options JavaScript
  *
- * Manages filter panel interactions for [ht_filter_options] and the inline
- * filter panels rendered adjacent to [ht_post_list] / [ht_search_results].
+ * Manages filter panel interactions for [htax_filter_options] and the inline
+ * filter panels rendered adjacent to [htax_post_list] / [htax_search_results].
  *
  * Each element with [data-htax-filter-root] gets its own FilterPanel instance.
  *
@@ -340,7 +340,7 @@
             $wrapper = $root.siblings('.htax-post-list-block').find('.htax-post-list-wrapper').first();
         }
         if (!$wrapper.length) {
-            // The filters= inline shorthand on [ht_post_list] renders the filter panel
+            // The filters= inline shorthand on [htax_post_list] renders the filter panel
             // inside its own .htax-controls-bar, which is itself a sibling of
             // .htax-post-list-wrapper — not a parent of it — so parent().find() (which
             // only searches descendants) never finds it. Scope to the shared
@@ -355,7 +355,7 @@
     });
 
     /**
-     * Find the search results a filter panel controls. A [ht_filter_options] panel sits
+     * Find the search results a filter panel controls. A [htax_filter_options] panel sits
      * beside the results, or beside .htax-search-results-block when the results have their
      * own controls; the filters= shorthand sits in a controls bar inside that block.
      */

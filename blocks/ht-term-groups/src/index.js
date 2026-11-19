@@ -13,7 +13,6 @@ function DisplayPanel( { attributes, setAttributes } ) {
 		show_empty_groups,
 		show_group_count,
 		show_term_count,
-		show_term_icons,
 		class: cssClass,
 	} = attributes;
 
@@ -49,17 +48,6 @@ function DisplayPanel( { attributes, setAttributes } ) {
 				label={ __( 'Show term post count', 'hypertaxonomy' ) }
 				checked={ toBool( show_term_count ) }
 				onChange={ ( val ) => setAttributes( { show_term_count: fromBool( val ) } ) }
-			/>
-			<SelectControl
-				label={ __( 'Term icons', 'hypertaxonomy' ) }
-				help={ __( 'Use uploaded icons for each term; falls back to the term icon emoji when no icon is set.', 'hypertaxonomy' ) }
-				value={ show_term_icons }
-				options={ [
-					{ label: __( 'Emoji / text only', 'hypertaxonomy' ),            value: 'never' },
-					{ label: __( 'Icons, with emoji fallback', 'hypertaxonomy' ), value: 'auto' },
-				] }
-				onChange={ ( val ) => setAttributes( { show_term_icons: val } ) }
-				__nextHasNoMarginBottom
 			/>
 			<TextControl
 				label={ __( 'Additional CSS class', 'hypertaxonomy' ) }

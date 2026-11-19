@@ -12,10 +12,14 @@
  * and form-restoration code run unchanged.
  *
  * Token formats:
- *   z<base64url(deflate(json))>  — the state itself, used when it is short enough
- *                                  for a URL (durable: needs no storage)
- *   k<16 hex>                    — key of a transient holding a larger state
- *                                  (content-addressed; expires after HTAX_SEARCH_STATE_TTL)
+ *   z<base64url(deflate(json))>.<signature>
+ *                                — the state itself, used when it is short enough for a
+ *                                  URL (durable: needs no storage). The signature is an
+ *                                  HMAC with the site's salt, so only states this site
+ *                                  issued after a verified submission are accepted.
+ *   k<16 hex>                    — key of a transient holding a larger state, which only
+ *                                  a verified submission stores (content-addressed;
+ *                                  expires after HTAX_SEARCH_STATE_TTL)
  *
  * @package HyperTaxonomy
  * @since 1.0.0
@@ -43,7 +47,8 @@ const HTAX_SEARCH_STATE_TTL = 30 * DAY_IN_SECONDS;
  */
 function htax_search_state_encode( array $state ): string {
     $json   = (string) wp_json_encode( $state );
-    $inline = 'z' . rtrim( strtr( base64_encode( (string) gzdeflate( $json, 9 ) ), '+/', '-_' ), '=' );
+    $body   = rtrim( strtr( base64_encode( (string) gzdeflate( $json, 9 ) ), '+/', '-_' ), '=' );
+    $inline = 'z' . $body . '.' . htax_search_state_signature( $body );
     if ( strlen( $inline ) <= HTAX_SEARCH_STATE_MAX_INLINE ) {
         return $inline;
     }
@@ -51,6 +56,17 @@ function htax_search_state_encode( array $state ): string {
     $key = substr( md5( $json ), 0, 16 );
     htax_set_transient( 'htax_ss_' . $key, $state, HTAX_SEARCH_STATE_TTL );
     return 'k' . $key;
+}
+
+/**
+ * Signature of an inline search state token's body.
+ *
+ * @since 1.0.0
+ * @param string $body Token body (base64url of the deflated state).
+ * @return string 20 hex characters.
+ */
+function htax_search_state_signature( string $body ): string {
+    return substr( hash_hmac( 'sha256', 'htax_search_state|' . $body, wp_salt( 'nonce' ) ), 0, 20 );
 }
 
 /**
@@ -66,7 +82,13 @@ function htax_search_state_decode( string $token ): ?array {
     $body = substr( $token, 1 );
 
     if ( 'z' === $type && '' !== $body && strlen( $body ) <= HTAX_SEARCH_STATE_MAX_INLINE ) {
-        $raw = base64_decode( strtr( $body, '-_', '+/' ), true );
+        // Only states this site signed: an unsigned or altered token is ignored.
+        $parts = explode( '.', $body, 2 );
+        if ( 2 !== count( $parts ) || ! hash_equals( htax_search_state_signature( $parts[0] ), $parts[1] ) ) {
+            return null;
+        }
+        $body = $parts[0];
+        $raw  = base64_decode( strtr( $body, '-_', '+/' ), true );
         // Cap the inflated size: a crafted token must not expand without limit.
         $json  = false !== $raw ? @gzinflate( $raw, 65536 ) : false;
         $state = false !== $json ? json_decode( $json, true ) : null;
@@ -84,8 +106,9 @@ function htax_search_state_decode( string $token ): ?array {
 /**
  * Whether the current request's search state was restored from a token.
  *
- * Such requests were verified (nonce) when the form was submitted; the POST-mode
- * handlers skip their own nonce check for them, since a results URL is opened later,
+ * Such requests were verified (nonce) when the form was submitted, and only tokens this
+ * site issued then are restored (signed inline states, or stored states). The POST-mode
+ * handlers accept them in place of a nonce, since a results URL is opened later,
  * possibly by another visitor, after the nonce has expired.
  *
  * @since 1.0.0
@@ -118,10 +141,10 @@ function htax_redirect_search_submission(): void {
 
     if ( ! empty( $_POST['htax_post_search'] ) ) {
         $nonce_field  = 'htax_search_nonce';
-        $nonce_action = 'htax-search-widget';
+        $nonce_action = 'htax_search_widget';
     } elseif ( ! empty( $_POST['htax_power_post_search'] ) ) {
         $nonce_field  = 'htax_power_search_nonce';
-        $nonce_action = 'htax-power-search';
+        $nonce_action = 'htax_power_search';
     } else {
         return;
     }
@@ -131,9 +154,12 @@ function htax_redirect_search_submission(): void {
         return;
     }
 
+    // Field names are identifiers (letters, digits, '_' and '-'); others are not ours and are
+    // dropped. Values are plain text, sanitized as the POST-mode handlers read them.
     $state = array();
-    foreach ( wp_unslash( $_POST ) as $key => $value ) {
-        if ( in_array( $key, array( $nonce_field, '_wp_http_referer' ), true ) || false !== strpos( (string) $key, '_termdata' ) ) {
+    foreach ( map_deep( wp_unslash( $_POST ), 'sanitize_text_field' ) as $key => $value ) {
+        $key = (string) $key;
+        if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $key ) || in_array( $key, array( $nonce_field, '_wp_http_referer' ), true ) || false !== strpos( $key, '_termdata' ) ) {
             continue;
         }
         $state[ $key ] = $value;
@@ -168,6 +194,9 @@ function htax_restore_search_state(): void {
     if ( null === $state || ( empty( $state['htax_post_search'] ) && empty( $state['htax_power_post_search'] ) ) ) {
         return;
     }
+    $state = htax_sanitize_decoded_json( $state, static function ( string $value ): string {
+        return sanitize_text_field( $value );
+    } );
     foreach ( wp_slash( $state ) as $key => $value ) {
         $_POST[ $key ]    = $value;
         $_REQUEST[ $key ] = $value;
@@ -201,7 +230,7 @@ function htax_apply_search_page_to_query( WP_Query $query, array $post_ids, int 
     }
     $query->set( 'post__in', $post_ids );
     $query->set( 'orderby', 'post__in' );
-    $query->set( 'posts_per_page', max( 1, $posts_per_page ) );
+    $query->set( 'posts_per_page', htax_clamp_search_page_size( $posts_per_page ) );
     $query->set( 'paged', max( 1, $paged ) );
     $query->set( 'htax_search_total', max( 0, $total ) );
 }

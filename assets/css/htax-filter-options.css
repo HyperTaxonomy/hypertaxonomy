@@ -1,7 +1,7 @@
 /**
  * HyperTaxonomy Filter Options Styles
  *
- * Filter panel rendered by [ht_filter_options] and htax_render_filter_options().
+ * Filter panel rendered by [htax_filter_options] and htax_render_filter_options().
  *
  * @package HyperTaxonomy
  * @since 1.0.0
@@ -99,12 +99,6 @@
 /* ==========================================================================
    Pills (flat taxonomy term filter)
    ========================================================================== */
-
-.htax-filter-pills-mode .htax-filter-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3em;
-}
 
 .htax-filter-pill {
     background: none;
@@ -206,6 +200,7 @@
     margin-bottom: 0;
 }
 
-.htax-controls-bar .htax-align-right  { margin-left: auto; }
-.htax-controls-bar .htax-align-left   { margin-right: auto; }
-.htax-controls-bar .htax-align-center { margin-left: auto; margin-right: auto; }
+/* Left and right mirror in right-to-left languages, as WordPress's own justification does */
+.htax-controls-bar .htax-align-right  { margin-inline-start: auto; }
+.htax-controls-bar .htax-align-left   { margin-inline-end: auto; }
+.htax-controls-bar .htax-align-center { margin-inline: auto; }

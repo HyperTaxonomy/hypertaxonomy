@@ -15,10 +15,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
+    /**
+     * Register the [htax_term_index] shortcode.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        add_shortcode( 'ht_term_index', array( $this, 'shortcode_handler' ) );
+        add_shortcode( 'htax_term_index', array( $this, 'shortcode_handler' ) );
     }
 
+    /**
+     * Default shortcode attributes, with the A-Z navigation options.
+     *
+     * @since 1.0.0
+     * @return array
+     */
     protected function get_default_atts() {
         return array_merge( parent::get_default_atts(), array(
             // Index-specific parameters
@@ -40,6 +51,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Main shortcode handler
+     *
+     * @since 1.0.0
+     * @param array|string $atts Shortcode attributes.
      */
     public function shortcode_handler( $atts ) {
         // One instance serves every use of this shortcode on a page, and each starts fresh.
@@ -82,6 +96,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Group terms by first letter
+     *
+     * @since 1.0.0
+     * @param WP_Term[] $terms Term objects.
      */
     private function group_by_letter( $terms ) {
         $grouped = array();
@@ -127,6 +144,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render the complete index
+     *
+     * @since 1.0.0
+     * @param array $grouped_terms Terms grouped by first letter.
      */
     private function render_index( $grouped_terms ) {
         // Build container classes
@@ -145,7 +165,7 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
                 $all_terms,
                 $this->htax_atts['taxonomy']
             );
-            $output .= '<h3 class="htax-index-header">' . wp_kses_post( $header_text ) . '</h3>';
+            $output     .= '<h3 class="htax-index-header">' . wp_kses_post( $header_text ) . '</h3>';
         }
 
         // Add navigation at top if requested
@@ -173,6 +193,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render the A-Z navigation
+     *
+     * @since 1.0.0
+     * @param array $grouped_terms Terms grouped by first letter.
      */
     private function render_navigation( $grouped_terms ) {
         $available_letters = array_keys( $grouped_terms );
@@ -181,7 +204,7 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
         // Generate all letters A-Z
         foreach ( range( 'A', 'Z' ) as $letter ) {
-            $is_available = in_array( $letter, $available_letters );
+            $is_available = in_array( $letter, $available_letters, true );
 
             if ( $is_available ) {
                 $output .= '<a href="#htax-letter-' . strtolower( $letter ) . '" class="htax-nav-letter htax-nav-available">';
@@ -195,13 +218,13 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
         }
 
         // Add 0-9 if present
-        if ( in_array( '0-9', $available_letters ) ) {
+        if ( in_array( '0-9', $available_letters, true ) ) {
             $output .= '<a href="#htax-letter-09" class="htax-nav-letter htax-nav-available">';
             $output .= '0-9</a> ';
         }
 
         // Add # if present
-        if ( in_array( '#', $available_letters ) ) {
+        if ( in_array( '#', $available_letters, true ) ) {
             $output .= '<a href="#htax-letter-special" class="htax-nav-letter htax-nav-available">';
             $output .= '#</a>';
         }
@@ -213,6 +236,10 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render a letter section with its terms
+     *
+     * @since 1.0.0
+     * @param string    $letter Index letter.
+     * @param WP_Term[] $terms  Term objects.
      */
     private function render_letter_section( $letter, $terms ) {
         // Determine anchor ID
@@ -227,9 +254,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
         $output = '<div class="htax-letter-section" id="' . esc_attr( $anchor_id ) . '">';
 
         // Add letter header
-        if ( $this->htax_atts['show_letter_headers'] === 'true' ) {
-            $display_letter = $this->htax_atts['uppercase_letters'] === 'true' ? $letter : strtolower( $letter );
-            $output .= '<h3 class="htax-letter-header">' . esc_html( $display_letter ) . '</h3>';
+        if ( 'true' === $this->htax_atts['show_letter_headers'] ) {
+            $display_letter = 'true' === $this->htax_atts['uppercase_letters'] ? $letter : strtolower( $letter );
+            $output        .= '<h3 class="htax-letter-header">' . esc_html( $display_letter ) . '</h3>';
         }
 
         // Render terms
@@ -240,21 +267,21 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
             foreach ( $terms as $term ) {
                 if ( ! isset( $this->processed_terms[ $term->term_id ] ) ) {
                     $this->processed_terms[ $term->term_id ] = true;
-                    $output .= '<li>' . $this->render_term( $term ) . '</li>';
+                    $output                                 .= '<li>' . $this->render_term( $term ) . '</li>';
                 }
             }
             $output .= '</' . $tag . '>';
         } else {
-            $output .= '<div class="htax-letter-terms">';
+            $output   .= '<div class="htax-letter-terms">';
             $separator = wp_kses_post( $this->htax_atts['separator'] );
-            $first = true;
+            $first     = true;
             foreach ( $terms as $term ) {
                 if ( ! isset( $this->processed_terms[ $term->term_id ] ) ) {
                     $this->processed_terms[ $term->term_id ] = true;
                     if ( ! $first && ! empty( $separator ) ) {
                         $output .= $separator;
                     }
-                    $first = false;
+                    $first   = false;
                     $output .= $this->render_term( $term );
                 }
             }
@@ -268,6 +295,9 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
     /**
      * Render a single term
+     *
+     * @since 1.0.0
+     * @param WP_Term $term Term object.
      */
     private function render_term( $term ) {
         $classes    = $this->build_term_item_classes( $term, 'htax-term-item' );
@@ -276,15 +306,15 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
         // Determine link behavior for redirects
         $link_attrs_result = $this->build_redirect_link_attributes( $term, $classes );
-        $link_tag = $link_attrs_result['link_tag'];
-        $link_href = $link_attrs_result['link_href'];
-        $link_attrs = $link_attrs_result['link_attrs'];
+        $link_tag          = $link_attrs_result['link_tag'];
+        $link_href         = $link_attrs_result['link_href'];
+        $link_attrs        = $link_attrs_result['link_attrs'];
 
         // Process prepend/append content
         $prepend_content = ! empty( $this->htax_atts['prepend'] )
             ? $this->process_placeholders( $this->htax_atts['prepend'], $term )
             : '';
-        $append_content = ! empty( $this->htax_atts['append'] )
+        $append_content  = ! empty( $this->htax_atts['append'] )
             ? $this->process_placeholders( $this->htax_atts['append'], $term )
             : '';
 
@@ -299,6 +329,7 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
         if ( ! empty( $prepend_content ) ) {
             $output .= $prepend_content;
         }
+        $output .= $this->term_marker_html( $term );
 
         $output .= '<' . $link_tag;
         if ( 'a' === $link_tag ) {
@@ -312,7 +343,7 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
         }
         $output .= '>' . $this->build_term_name_html( $term );
 
-        if ( $this->htax_atts['show_count'] === 'true' ) {
+        if ( 'true' === $this->htax_atts['show_count'] ) {
             $output .= $this->no_italic( $term, ' <span class="htax-term-count">(' . $term->count . ')</span>' );
         }
 
@@ -325,7 +356,6 @@ class HyperTaxonomy_Term_Index extends HyperTaxonomy_Term_Display_Base {
 
         return $output;
     }
-
 }
 
 // Initialize class

@@ -33,31 +33,50 @@ function htax_register_tag_suggestions_rest_route(): void {
     register_rest_route( 'htax/v1', '/suggested-tags', array(
         'methods'             => WP_REST_Server::READABLE,
         'callback'            => 'htax_rest_suggested_tags',
-        'permission_callback' => function() {
-            return current_user_can( 'edit_posts' );
+        // Suggestions are built from the post's text and list the taxonomy's terms, so
+        // require edit access to that post and the right to assign that taxonomy's terms.
+        'permission_callback' => function ( WP_REST_Request $request ) {
+            $taxonomy = get_taxonomy( sanitize_key( (string) $request['taxonomy'] ) );
+            return current_user_can( 'edit_post', absint( $request['post_id'] ) )
+                && $taxonomy
+                && current_user_can( $taxonomy->cap->assign_terms );
         },
         'args' => array(
-            'post_id'  => array( 'required' => true, 'sanitize_callback' => 'absint' ),
-            'taxonomy' => array( 'default' => 'post_tag', 'sanitize_callback' => 'sanitize_key' ),
-            'per_page' => array( 'default' => 10, 'sanitize_callback' => 'absint' ),
+            'post_id'  => array(
+                'required' => true,
+                'sanitize_callback' => 'absint',
+            ),
+            'taxonomy' => array(
+                'default' => 'post_tag',
+                'sanitize_callback' => 'sanitize_key',
+                'validate_callback' => 'taxonomy_exists',
+            ),
+            'per_page' => array(
+                'default' => 10,
+                'sanitize_callback' => 'absint',
+            ),
         ),
     ) );
 }
 
 /**
  * Return tags not assigned to the post, ranked by how often their name
- * appears in the post's title, excerpt, and body.
+ * appears, as whole words, in the post's title, excerpt, and body.
  *
  * Ignore words (comma-separated, from settings) are stripped from the post
  * text before matching. Tags with zero matches are not returned. Response
  * format mirrors /wp/v2/tags so Gutenberg can consume it directly.
  *
  * @since 1.0.0
- * @param WP_REST_Request $request
+ * @param WP_REST_Request $request REST request.
  * @return WP_REST_Response|WP_Error
  */
 function htax_rest_suggested_tags( WP_REST_Request $request ) {
     global $wpdb;
+
+    if ( empty( htax_get_setting( 'content_tag_suggestions' ) ) ) {
+        return rest_ensure_response( array() );
+    }
 
     $post_id  = $request['post_id'];
     $taxonomy = $request['taxonomy'];
@@ -81,24 +100,20 @@ function htax_rest_suggested_tags( WP_REST_Request $request ) {
         );
     }
 
-    $ignore_raw = trim( htax_get_setting( 'tag_suggestion_ignore_words', '' ) );
+    // Ignore words and tag names match whole words only, in any case and any script: "Lion"
+    // doesn't match "million".
+    $words = array_filter( array_map( 'trim', explode( ',', (string) htax_get_setting( 'tag_suggestion_ignore_words' ) ) ) );
 
-    $apply_ignore = function( string $text ) use ( $ignore_raw ): string {
-        if ( $ignore_raw === '' ) {
-            return $text;
-        }
-        $words = array_filter( array_map( 'trim', explode( ',', strtolower( $ignore_raw ) ) ) );
+    $apply_ignore = static function ( string $text ) use ( $words ): string {
         foreach ( $words as $word ) {
-            if ( $word !== '' ) {
-                $text = preg_replace( '/\b' . preg_quote( $word, '/' ) . '\b/u', ' ', $text );
-            }
+            $text = (string) preg_replace( htax_whole_word_pattern( $word ), ' ', $text );
         }
         return $text;
     };
 
-    $title_text   = $apply_ignore( strtolower( $row['title'] ) );
-    $excerpt_text = $apply_ignore( strtolower( $row['excerpt'] ) );
-    $body_text    = $apply_ignore( strtolower( $row['body'] ) );
+    $title_text   = $apply_ignore( (string) $row['title'] );
+    $excerpt_text = $apply_ignore( (string) $row['excerpt'] );
+    $body_text    = $apply_ignore( (string) $row['body'] );
 
     if ( trim( $title_text . $excerpt_text . $body_text ) === '' ) {
         return rest_ensure_response( array() );
@@ -122,10 +137,10 @@ function htax_rest_suggested_tags( WP_REST_Request $request ) {
 
     $scored = array();
     foreach ( $terms as $term ) {
-        $name          = strtolower( $term->name );
-        $title_count   = substr_count( $title_text, $name );
-        $excerpt_count = substr_count( $excerpt_text, $name );
-        $body_count    = substr_count( $body_text, $name );
+        $pattern       = htax_whole_word_pattern( $term->name );
+        $title_count   = (int) preg_match_all( $pattern, $title_text );
+        $excerpt_count = (int) preg_match_all( $pattern, $excerpt_text );
+        $body_count    = (int) preg_match_all( $pattern, $body_text );
 
         if ( $title_count > 0 ) {
             $group = 0;
@@ -140,14 +155,18 @@ function htax_rest_suggested_tags( WP_REST_Request $request ) {
             continue;
         }
 
-        $scored[] = array( 'term' => $term, 'group' => $group, 'count' => $count );
+        $scored[] = array(
+            'term' => $term,
+            'group' => $group,
+            'count' => $count,
+        );
     }
 
     if ( empty( $scored ) ) {
         return rest_ensure_response( array() );
     }
 
-    usort( $scored, function( $a, $b ) {
+    usort( $scored, function ( $a, $b ) {
         if ( $a['group'] !== $b['group'] ) {
             return $a['group'] - $b['group'];
         }
@@ -167,6 +186,18 @@ function htax_rest_suggested_tags( WP_REST_Request $request ) {
     return rest_ensure_response( $data );
 }
 
+/**
+ * A case-insensitive regular expression matching a phrase as whole words: not preceded
+ * or followed by a letter or digit of any script.
+ *
+ * @since 1.0.0
+ * @param string $phrase Phrase.
+ * @return string Pattern.
+ */
+function htax_whole_word_pattern( string $phrase ): string {
+    return '/(?<![\p{L}\p{N}])' . preg_quote( $phrase, '/' ) . '(?![\p{L}\p{N}])/iu';
+}
+
 // ============================================================================
 // TERM META (editor badge data)
 // ============================================================================
@@ -180,8 +211,11 @@ function htax_register_term_meta_route(): void {
     register_rest_route( 'htax/v1', '/term-meta', array(
         'methods'             => WP_REST_Server::READABLE,
         'callback'            => 'htax_rest_term_meta',
-        'permission_callback' => function() {
-            return current_user_can( 'edit_posts' );
+        // Badge data is for the post editor's term boxes, so require the same right core
+        // requires to show them: assigning that taxonomy's terms.
+        'permission_callback' => function ( WP_REST_Request $request ) {
+            $taxonomy = get_taxonomy( sanitize_key( (string) $request['taxonomy'] ) );
+            return $taxonomy && current_user_can( $taxonomy->cap->assign_terms );
         },
         'args' => array(
             'taxonomy' => array(
@@ -205,7 +239,7 @@ function htax_register_term_meta_route(): void {
  * Only terms with something to show are included (see htax_get_editor_term_badges()).
  *
  * @since 1.0.0
- * @param WP_REST_Request $request
+ * @param WP_REST_Request $request REST request.
  * @return WP_REST_Response
  */
 function htax_rest_term_meta( WP_REST_Request $request ): WP_REST_Response {

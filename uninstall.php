@@ -7,7 +7,7 @@
  * added to core tables) is removed only when "Delete all data on uninstall" is enabled
  * (Settings → HyperTaxonomy). On multisite every site is cleaned with its own setting.
  *
- * HyperTaxonomy's code is not loaded here, so its taxonomies (e.g. `group`) are not
+ * HyperTaxonomy's code is not loaded here, so its taxonomies (e.g. `htax_group`) are not
  * registered: term data is removed with direct SQL rather than get_terms()/wp_delete_term(),
  * which refuse unregistered taxonomies.
  *
@@ -21,6 +21,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 /**
  * Clean up the current site.
+ *
+ * @since 1.0.0
  */
 function htax_uninstall_cleanup() {
     global $wpdb;
@@ -54,11 +56,11 @@ function htax_uninstall_cleanup() {
         }
     }
 
-    // Always clean up scheduled hooks.
-    wp_clear_scheduled_hook( 'htax_rebuild_indexes' );
-    wp_clear_scheduled_hook( 'htax_process_reindex_batch' );
-    wp_clear_scheduled_hook( 'htax_async_rebuild_term_caches' );
-    wp_clear_scheduled_hook( 'htax_async_group_propagate' );
+    // Always clean up scheduled hooks. wp_unschedule_hook() removes every event of a hook
+    // whatever its arguments (htax_async_rebuild_term_caches is scheduled with a queue argument).
+    wp_unschedule_hook( 'htax_rebuild_indexes' );
+    wp_unschedule_hook( 'htax_process_reindex_batch' );
+    wp_unschedule_hook( 'htax_async_rebuild_term_caches' );
 
     // Always remove HT transients — caches, plus stored POST-mode search states (htax_ss_*).
     $wpdb->query(
@@ -72,7 +74,11 @@ function htax_uninstall_cleanup() {
     // under the site's table prefix.
     $prefs_key = $wpdb->get_blog_prefix() . 'persisted_preferences';
     // blog_id 0: every user holding the key, including network admins who aren't site members.
-    foreach ( get_users( array( 'fields' => 'ID', 'meta_key' => $prefs_key, 'blog_id' => 0 ) ) as $user_id ) {
+    foreach ( get_users( array(
+        'fields' => 'ID',
+        'meta_key' => $prefs_key,
+        'blog_id' => 0,
+    ) ) as $user_id ) {
         $prefs = get_user_meta( $user_id, $prefs_key, true );
         if ( ! is_array( $prefs ) ) {
             continue;
@@ -99,19 +105,20 @@ function htax_uninstall_cleanup() {
         // Custom relationship type definitions go with the relationships that use them.
         delete_option( 'htax_custom_relationship_types' );
 
+        // WordPress's cache of the group hierarchy ({taxonomy}_children).
+        delete_option( 'htax_group_children' );
+
         // The group taxonomy: its terms, their relationships and their meta.
-        $group_tt_ids   = array_map( 'intval', $wpdb->get_col( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'group'" ) );
-        $group_term_ids = array_map( 'intval', $wpdb->get_col( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'group'" ) );
+        $group_tt_ids   = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s", 'htax_group' ) ) );
+        $group_term_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s", 'htax_group' ) ) );
         if ( $group_tt_ids ) {
-            $tt_list = implode( ',', $group_tt_ids );
-            $wpdb->query( "DELETE FROM {$wpdb->term_relationships} WHERE term_taxonomy_id IN ($tt_list)" );
-            $wpdb->query( "DELETE FROM {$wpdb->term_taxonomy} WHERE term_taxonomy_id IN ($tt_list)" );
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->term_relationships} WHERE term_taxonomy_id IN (" . implode( ',', array_fill( 0, count( $group_tt_ids ), '%d' ) ) . ')', $group_tt_ids ) );
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->term_taxonomy} WHERE term_taxonomy_id IN (" . implode( ',', array_fill( 0, count( $group_tt_ids ), '%d' ) ) . ')', $group_tt_ids ) );
         }
         if ( $group_term_ids ) {
-            $term_list = implode( ',', $group_term_ids );
-            $wpdb->query( "DELETE FROM {$wpdb->termmeta} WHERE term_id IN ($term_list)" );
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->termmeta} WHERE term_id IN (" . implode( ',', array_fill( 0, count( $group_term_ids ), '%d' ) ) . ')', $group_term_ids ) );
             // A term row can be shared by another taxonomy (pre-4.2 shared terms); keep those.
-            $wpdb->query( "DELETE FROM {$wpdb->terms} WHERE term_id IN ($term_list) AND term_id NOT IN ( SELECT term_id FROM {$wpdb->term_taxonomy} )" );
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->terms} WHERE term_id IN (" . implode( ',', array_fill( 0, count( $group_term_ids ), '%d' ) ) . ") AND term_id NOT IN ( SELECT term_id FROM {$wpdb->term_taxonomy} )", $group_term_ids ) );
         }
 
         // HT term meta on every taxonomy (archive settings, icons, hidden flag, redirects,
@@ -151,7 +158,10 @@ function htax_uninstall_cleanup() {
 }
 
 if ( is_multisite() ) {
-    foreach ( get_sites( array( 'number' => 0, 'fields' => 'ids' ) ) as $htax_site_id ) {
+    foreach ( get_sites( array(
+        'number' => 0,
+        'fields' => 'ids',
+    ) ) as $htax_site_id ) {
         switch_to_blog( $htax_site_id );
         htax_uninstall_cleanup();
         restore_current_blog();
@@ -160,8 +170,9 @@ if ( is_multisite() ) {
     htax_uninstall_cleanup();
 }
 
-// Per-user state that isn't per site: dismissed admin notices.
-foreach ( array( '_htax_dismissed_tag_groups_notice', '_htax_dismissed_taxopress_merge_notice', '_htax_prefs_callout_dismissed' ) as $htax_user_meta_key ) {
+// Per-user state that isn't per site: dismissed admin notices and the Synonyms screen's
+// "Number of items per page" option.
+foreach ( array( '_htax_dismissed_tag_groups_notice', '_htax_dismissed_taxopress_merge_notice', '_htax_prefs_callout_dismissed', 'htax_synonyms_per_page' ) as $htax_user_meta_key ) {
     delete_metadata( 'user', 0, $htax_user_meta_key, '', true );
 }
 

@@ -21,9 +21,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Loads on any post type that has at least one HT-enabled taxonomy, so that
  * redirect and hidden-term markers appear in taxonomy pills/checklists for
  * custom post types, not just the built-in 'post' type.
+ *
+ * @since 1.0.0
+ * @param string $hook Admin page hook suffix.
  */
 function htax_enqueue_post_editor_assets( $hook ) {
-    if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ) ) ) {
+    if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
         return;
     }
 
@@ -51,7 +54,7 @@ function htax_enqueue_post_editor_assets( $hook ) {
 
     // Enqueue tag suggestions first so its registerPlugin fires before Sticky for
     // Terms — this makes Document settings preferences list them in sidebar order.
-    $suggestions_enabled = ! empty( htax_get_setting( 'content_tag_suggestions', true ) );
+    $suggestions_enabled = ! empty( htax_get_setting( 'content_tag_suggestions' ) );
     if ( $is_block_editor && $suggestions_enabled ) {
         wp_enqueue_script(
             'htax-tag-suggestions-js',
@@ -100,7 +103,12 @@ function htax_enqueue_post_editor_assets( $hook ) {
     $script_deps = array( 'jquery' );
     if ( $is_block_editor ) {
         $script_deps = array_merge( $script_deps, array(
-            'wp-plugins', 'wp-edit-post', 'wp-data', 'wp-element', 'wp-components', 'wp-i18n',
+            'wp-plugins',
+            'wp-edit-post',
+            'wp-data',
+            'wp-element',
+            'wp-components',
+            'wp-i18n',
         ) );
         if ( $suggestions_enabled ) {
             $script_deps[] = 'htax-tag-suggestions-js';
@@ -173,8 +181,8 @@ function htax_enqueue_post_editor_assets( $hook ) {
 
     $term_metadata = array();
 
-    // Exclude 'group' (internal taxonomy)
-    $enabled_taxonomies = array_values( array_diff( $enabled_taxonomies, array( 'group' ) ) );
+    // Exclude Term Groups (internal taxonomy)
+    $enabled_taxonomies = array_values( array_diff( $enabled_taxonomies, array( HTAX_GROUP_TAXONOMY ) ) );
     if ( empty( $enabled_taxonomies ) ) {
         wp_localize_script( 'htax-post-edit-js', 'htaxTermMeta', $term_metadata );
         return;
@@ -417,7 +425,7 @@ function htax_enqueue_post_editor_assets( $hook ) {
         $sticky_config = array();
         $tax_objects   = get_object_taxonomies( $screen->post_type, 'objects' );
         foreach ( $tax_objects as $tax_obj ) {
-            if ( 'group' === $tax_obj->name ) {
+            if ( HTAX_GROUP_TAXONOMY === $tax_obj->name ) {
                 continue;
             }
             if ( ! htax_taxonomy_has_feature( $tax_obj->name, 'customize_archives' ) ) {
@@ -441,6 +449,8 @@ function htax_enqueue_post_editor_assets( $hook ) {
 
 /**
  * Register the htax_sticky_terms REST field on all eligible post types.
+ *
+ * @since 1.0.0
  */
 function htax_register_sticky_rest_field() {
     $post_types = get_post_types( array( 'public' => true ), 'names' );
@@ -453,7 +463,7 @@ function htax_register_sticky_rest_field() {
         $taxonomies = get_object_taxonomies( $post_type, 'names' );
         $has_sticky = false;
         foreach ( $taxonomies as $tax ) {
-            if ( 'group' !== $tax && htax_taxonomy_has_feature( $tax, 'customize_archives' ) ) {
+            if ( HTAX_GROUP_TAXONOMY !== $tax && htax_taxonomy_has_feature( $tax, 'customize_archives' ) ) {
                 $has_sticky = true;
                 break;
             }
@@ -487,7 +497,11 @@ add_action( 'rest_api_init', 'htax_register_sticky_rest_field' );
 /**
  * REST GET: return sticky term assignments for a post.
  *
- * @param array $post_arr Post data array from the REST API.
+ * @since 1.0.0
+ *
+ * @param array           $post_arr   Post data array from the REST API.
+ * @param string          $field_name REST field name.
+ * @param WP_REST_Request $request    REST request.
  * @return object Assignments keyed by taxonomy slug, e.g. {"post_tag":[12,34]}.
  */
 function htax_rest_get_sticky_terms( $post_arr, string $field_name, WP_REST_Request $request ) {
@@ -506,19 +520,8 @@ function htax_rest_get_sticky_terms( $post_arr, string $field_name, WP_REST_Requ
  * @return array Assignments keyed by taxonomy slug, e.g. ['post_tag' => [12, 34]].
  */
 function htax_get_sticky_terms_by_taxonomy( int $post_id ): array {
-    $result        = array();
-    $all_meta      = get_post_meta( $post_id );
-    $sticky_prefix = '_htax_sticky_';
-    $prefix_len    = strlen( $sticky_prefix );
-
-    foreach ( $all_meta as $key => $values ) {
-        if ( 0 !== strpos( $key, $sticky_prefix ) ) {
-            continue;
-        }
-        $term_id = (int) substr( $key, $prefix_len );
-        if ( $term_id <= 0 || empty( $values[0] ) ) {
-            continue;
-        }
+    $result = array();
+    foreach ( htax_get_post_sticky_term_ids( $post_id ) as $term_id ) {
         $term = get_term( $term_id );
         if ( $term && ! is_wp_error( $term ) ) {
             $result[ $term->taxonomy ][] = $term_id;
@@ -530,6 +533,8 @@ function htax_get_sticky_terms_by_taxonomy( int $post_id ): array {
 
 /**
  * REST UPDATE: write sticky term assignments for a post.
+ *
+ * @since 1.0.0
  *
  * @param mixed   $value New assignments, e.g. {"post_tag":[12,34]}.
  * @param WP_Post $post  Post object.
@@ -561,18 +566,18 @@ function htax_rest_update_sticky_terms( $value, $post ) {
             $new_sticky = array_values( array_intersect( $new_sticky, $assigned ) );
         }
 
-        foreach ( $new_sticky as $term_id ) {
+        // The meta writes clear the terms' sticky caches (htax_invalidate_sticky_cache_on_meta()).
+        $added   = array_diff( $new_sticky, $old_sticky );
+        $removed = array_diff( $old_sticky, $new_sticky );
+        foreach ( $added as $term_id ) {
             update_post_meta( $post->ID, htax_get_sticky_assignment_key( $term_id ), 1 );
         }
-        foreach ( array_diff( $old_sticky, $new_sticky ) as $term_id ) {
+        foreach ( $removed as $term_id ) {
             delete_post_meta( $post->ID, htax_get_sticky_assignment_key( $term_id ) );
         }
 
-        foreach ( array_unique( array_merge( $old_sticky, $new_sticky ) ) as $term_id ) {
-            if ( $term_id ) {
-                htax_delete_transient( 'htax_sticky_' . (int) $term_id );
-                do_action( 'htax_term_archive_changed', (int) $term_id, $taxonomy );
-            }
+        foreach ( array_merge( $added, $removed ) as $term_id ) {
+            do_action( 'htax_term_archive_changed', (int) $term_id, $taxonomy );
         }
     }
 }
@@ -583,6 +588,8 @@ function htax_rest_update_sticky_terms( $value, $post ) {
 
 /**
  * Mark the post-editor ··· menu indicator callout as dismissed for the current user.
+ *
+ * @since 1.0.0
  */
 function htax_ajax_dismiss_prefs_callout() {
     check_ajax_referer( 'htax_dismiss_prefs_callout', 'nonce' );
@@ -619,7 +626,14 @@ function htax_remove_new_tags_from_post_request() {
         return;
     }
 
-    $tags = wp_unslash( $_POST['tax_input']['post_tag'] );
+    // Act only on a genuine save of this post: the nonce post.php itself verifies, and edit access.
+    $post_id = isset( $_POST['post_ID'] ) ? absint( $_POST['post_ID'] ) : 0;
+    $nonce   = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+    if ( ! $post_id || ! wp_verify_nonce( $nonce, 'update-post_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+        return;
+    }
+
+    $tags = map_deep( wp_unslash( $_POST['tax_input']['post_tag'] ), 'sanitize_text_field' );
     if ( ! is_array( $tags ) ) {
         $delimiter = translate_with_gettext_context( ',', 'tag delimiter', 'default' );
         $tags      = explode( ',', str_replace( $delimiter, ',', (string) $tags ) );

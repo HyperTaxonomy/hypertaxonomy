@@ -38,8 +38,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0.0
  *
- * @param int    $count Number of placeholders to generate
- * @param string $type  Placeholder type: 'd' for %d (integer), 's' for %s (string), 'f' for %f (float)
+ * @param int    $count Number of placeholders to generate.
+ * @param string $type  Placeholder type: 'd' for %d (integer), 's' for %s (string), 'f' for %f (float).
  * @return string Comma-separated placeholders (e.g., "%d,%d,%d"), empty string if count < 1
  *
  * @example
@@ -74,7 +74,7 @@ function htax_sql_placeholders( $count, $type = 'd' ) {
  *
  * @since 1.0.0
  *
- * @param array $term_ids Array of term IDs (can be strings, ints, or mixed)
+ * @param array $term_ids Array of term IDs (can be strings, ints, or mixed).
  * @return array Array of unique positive integers, empty array if no valid IDs
  *
  * @example
@@ -97,7 +97,7 @@ function htax_sanitize_term_ids( $term_ids ) {
     }
 
     // Convert to integers and filter out invalid values (0, negative, non-numeric)
-    $sanitized = array_filter( array_map( 'intval', $term_ids ), function( $id ) {
+    $sanitized = array_filter( array_map( 'intval', $term_ids ), function ( $id ) {
         return $id > 0;
     } );
 
@@ -132,7 +132,9 @@ function htax_parse_term_ids( $meta_value, $taxonomy = '' ) {
 
     // Fast path: no taxonomy context, or a pure numeric list — keep IDs only.
     if ( '' === $taxonomy || ctype_digit( str_replace( array( ',', ' ' ), '', $meta_value ) ) ) {
-        return array_values( array_filter( array_map( 'intval', explode( ',', $meta_value ) ), function( $id ) { return $id > 0; } ) );
+        return array_values( array_filter( array_map( 'intval', explode( ',', $meta_value ) ), function ( $id ) {
+            return $id > 0;
+        } ) );
     }
 
     // Slug-aware: numeric tokens are IDs; everything else is a slug in $taxonomy.
@@ -266,9 +268,9 @@ function htax_clear_request_cache( string $group, $key = null ): void {
  *
  * @since 1.0.0
  *
- * @param string $message Message to display (will be escaped with esc_html)
- * @param string $type Notice type: 'error', 'warning', 'success', 'info' (default: 'error')
- * @param bool $queue Whether to queue the notice for next page load (default: false)
+ * @param string $message Message to display (will be escaped with esc_html).
+ * @param string $type    Notice type: 'error', 'warning', 'success', 'info' (default: 'error').
+ * @param bool   $queue   Whether to queue the notice for next page load (default: false).
  *
  * @example
  * // Display error immediately
@@ -305,7 +307,7 @@ function htax_add_admin_notice( $message, $type = 'error', $queue = true ) {
         }
     } else {
         // Immediate display via admin_notices hook
-        add_action( 'admin_notices', function() use ( $message, $type ) {
+        add_action( 'admin_notices', function () use ( $message, $type ) {
             ?>
             <div class="notice notice-<?php echo esc_attr( $type ); ?> is-dismissible">
                 <p><?php echo esc_html( $message ); ?></p>
@@ -361,33 +363,25 @@ function htax_display_queued_notices() {
  * }
  */
 function htax_verify_term_nonce( $term_id = 0 ) {
-    $nonce_verified = false;
+    // Each WordPress term form sends its own nonce field for its own action:
+    // the edit form, the AJAX add-term form, and Quick Edit.
+    $forms = array(
+        'editedtag'       => array( '_wpnonce', 'update-tag_' . (int) $term_id ),
+        'add-tag'         => array( '_wpnonce_add-tag', 'add-tag' ),
+        'inline-save-tax' => array( '_inline_edit', 'taxinlineeditnonce' ),
+    );
 
-    // Check edit form nonce (used when editing existing terms)
-    if ( isset( $_POST['_wpnonce'] ) ) {
-        $nonce_verified = wp_verify_nonce(
-            sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ),
-            'update-tag_' . $term_id
-        );
+    $action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+    if ( ! isset( $forms[ $action ] ) ) {
+        return false;
     }
 
-    // Check AJAX add-tag nonce (used when adding new terms via AJAX)
-    if ( ! $nonce_verified && isset( $_POST['_wpnonce_add-tag'] ) ) {
-        $nonce_verified = wp_verify_nonce(
-            sanitize_text_field( wp_unslash( $_POST['_wpnonce_add-tag'] ) ),
-            'add-tag'
-        );
+    list( $field, $nonce_action ) = $forms[ $action ];
+    if ( ! isset( $_POST[ $field ] ) ) {
+        return false;
     }
 
-    // Check inline-edit nonce (used by Quick Edit — WP sends _inline_edit, not _wpnonce)
-    if ( ! $nonce_verified && isset( $_POST['_inline_edit'] ) ) {
-        $nonce_verified = wp_verify_nonce(
-            sanitize_text_field( wp_unslash( $_POST['_inline_edit'] ) ),
-            'taxinlineeditnonce'
-        );
-    }
-
-    return $nonce_verified;
+    return false !== wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ $field ] ) ), $nonce_action );
 }
 
 // ==================================================
@@ -398,16 +392,16 @@ function htax_verify_term_nonce( $term_id = 0 ) {
  * Log debug messages
  *
  * @since 1.0.0
- * @param string $message The debug message
- * @param array $context Additional context data
- * @param bool $backtrace Whether to include backtrace (only in verbose mode)
+ * @param string $message   The debug message.
+ * @param array  $context   Additional context data.
+ * @param bool   $backtrace Whether to include backtrace (only in verbose mode).
  */
 function htax_log_debug( $message, $context = array(), $backtrace = false ) {
     if ( defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
         $log_message = 'HyperTaxonomy: ' . $message;
 
         if ( ! empty( $context ) ) {
-            $log_message .= ' | Context: ' . json_encode( $context );
+            $log_message .= ' | Context: ' . wp_json_encode( $context );
         }
 
         // Add backtrace in verbose mode
@@ -427,9 +421,9 @@ function htax_log_debug( $message, $context = array(), $backtrace = false ) {
         static $query_monitor_registered = false;
         if ( ! $query_monitor_registered ) {
             $query_monitor_registered = true;
-            $pending_start = null;
-            $pending_query = null;
-            add_filter( 'query', function( $query ) use ( &$pending_start, &$pending_query ) {
+            $pending_start            = null;
+            $pending_query            = null;
+            add_filter( 'query', function ( $query ) use ( &$pending_start, &$pending_query ) {
                 if ( strpos( $query, 'htax' ) !== false || strpos( $query, 'term' ) !== false ) {
                     $pending_start = microtime( true );
                     $pending_query = $query;
@@ -439,7 +433,7 @@ function htax_log_debug( $message, $context = array(), $backtrace = false ) {
                 }
                 return $query;
             } );
-            add_filter( 'query_results', function( $results ) use ( &$pending_start, &$pending_query ) {
+            add_filter( 'query_results', function ( $results ) use ( &$pending_start, &$pending_query ) {
                 if ( null !== $pending_start ) {
                     $time = microtime( true ) - $pending_start;
                     if ( $time > 0.01 ) { // Log slow queries (>10ms)
@@ -459,18 +453,148 @@ function htax_log_debug( $message, $context = array(), $backtrace = false ) {
 }
 
 /**
+ * Add a page-specific inline script through the script API.
+ *
+ * Registers a source-less script handle that prints in the footer and attaches $js
+ * to it. Each call gets its own handle, so each script prints as its own element.
+ * Call it before the footer scripts are printed, e.g. while rendering a screen.
+ *
+ * @since 1.0.0
+ *
+ * @param string   $name Short name for the handle ('htax-{name}-{n}').
+ * @param string   $js   JavaScript code, without the script element tags.
+ * @param string[] $deps Script dependencies.
+ */
+function htax_add_inline_script( string $name, string $js, array $deps = array( 'jquery' ) ): void {
+    static $count = 0;
+    $handle       = 'htax-' . $name . '-' . ( ++$count );
+    wp_register_script( $handle, false, $deps, HTAX_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( $handle );
+    wp_add_inline_script( $handle, $js );
+}
+
+/**
+ * HTML from a shortcode or block attribute, for a data attribute that JavaScript inserts
+ * as HTML (result templates, the no-results message).
+ *
+ * The attribute text may hold entities that post-content filtering left alone, such as
+ * &lt;img onerror=...&gt;: the browser decodes the data attribute, so JavaScript would get
+ * live markup. Decode first, filter with the post-content rules, then escape for the
+ * attribute.
+ *
+ * @since 1.0.0
+ * @param mixed $html Attribute value.
+ * @return string Escaped attribute value.
+ */
+function htax_esc_attr_html( $html ): string {
+    return esc_attr( wp_kses_post( wp_specialchars_decode( (string) $html, ENT_QUOTES ) ) );
+}
+
+/**
+ * Enqueue an admin page's script file, with the page's data as a JS object.
+ *
+ * The script, admin/js/htax-{name}.js, is static and cacheable. Everything that
+ * varies per request (nonces, translated strings, current settings and records) goes
+ * in $data, which is printed inline just before it as `var {js_var} = {...};`.
+ * Called while the page renders; the script loads in the footer.
+ *
+ * @since 1.0.0
+ *
+ * @param string   $name   Script name: file admin/js/htax-{name}.js, handle htax-{name}.
+ * @param string   $js_var Global JS variable that receives $data.
+ * @param array    $data   Values the script reads (nothing is printed when empty).
+ * @param string[] $deps   Script dependencies.
+ */
+function htax_enqueue_page_script( string $name, string $js_var, array $data, array $deps = array( 'jquery' ) ): void {
+    $handle = 'htax-' . $name;
+    wp_enqueue_script( $handle, HTAX_PLUGIN_URL . 'admin/js/htax-' . $name . '.js', $deps, HTAX_VERSION, array( 'in_footer' => true ) );
+    if ( $data ) {
+        wp_add_inline_script( $handle, 'var ' . $js_var . ' = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+    }
+}
+
+/**
+ * Print an inline stylesheet through the style API.
+ *
+ * For styles generated in wp_head or admin_head: registers a source-less style
+ * handle, attaches $css and prints it at once.
+ *
+ * @since 1.0.0
+ *
+ * @param string $handle Style handle.
+ * @param string $css    CSS, without the style element tags.
+ */
+function htax_print_inline_style( string $handle, string $css ): void {
+    wp_register_style( $handle, false, array(), HTAX_VERSION );
+    wp_add_inline_style( $handle, wp_strip_all_tags( $css ) );
+    wp_print_styles( $handle );
+}
+
+/**
+ * Decode a JSON request value and sanitize everything in it.
+ *
+ * Every string value is passed through $sanitize_string (with its key), and every
+ * key through sanitize_text_field(). Integers, floats, booleans and nulls keep their
+ * types. Use it for JSON submitted in $_POST/$_GET, passing the value through
+ * wp_unslash() first; callers still validate the shape.
+ *
+ * @since 1.0.0
+ *
+ * @param mixed         $raw             Unslashed request value.
+ * @param callable|null $sanitize_string Sanitizer for string values: fn( string $value, string $key ): string.
+ *                                       Defaults to sanitize_text_field().
+ * @return array|null The sanitized data, or null when $raw isn't a JSON object or array.
+ */
+function htax_decode_json_request( $raw, ?callable $sanitize_string = null ): ?array {
+    if ( ! is_string( $raw ) ) {
+        return null;
+    }
+    $data = json_decode( $raw, true );
+    if ( ! is_array( $data ) ) {
+        return null;
+    }
+    return htax_sanitize_decoded_json( $data, $sanitize_string ?? static function ( string $value ): string {
+        return sanitize_text_field( $value );
+    } );
+}
+
+/**
+ * Recursively sanitize decoded JSON data. See htax_decode_json_request().
+ *
+ * @since 1.0.0
+ *
+ * @param array    $data            Decoded data.
+ * @param callable $sanitize_string Sanitizer for string values: fn( string $value, string $key ): string.
+ * @return array
+ */
+function htax_sanitize_decoded_json( array $data, callable $sanitize_string ): array {
+    $clean = array();
+    foreach ( $data as $key => $value ) {
+        $key = is_int( $key ) ? $key : sanitize_text_field( (string) $key );
+        if ( is_array( $value ) ) {
+            $clean[ $key ] = htax_sanitize_decoded_json( $value, $sanitize_string );
+        } elseif ( is_string( $value ) ) {
+            $clean[ $key ] = $sanitize_string( $value, (string) $key );
+        } elseif ( is_int( $value ) || is_float( $value ) || is_bool( $value ) || null === $value ) {
+            $clean[ $key ] = $value;
+        }
+    }
+    return $clean;
+}
+
+/**
  * Log errors
  *
  * @since 1.0.0
- * @param string $message The error message
- * @param array $context Additional context data
- * @param bool $backtrace Whether to include backtrace (only in verbose mode)
+ * @param string $message   The error message.
+ * @param array  $context   Additional context data.
+ * @param bool   $backtrace Whether to include backtrace (only in verbose mode).
  */
 function htax_log_error( $message, $context = array(), $backtrace = true ) {
     $log_message = 'HyperTaxonomy Error: ' . $message;
 
     if ( ! empty( $context ) ) {
-        $log_message .= ' | Context: ' . json_encode( $context );
+        $log_message .= ' | Context: ' . wp_json_encode( $context );
     }
 
     // Add backtrace in verbose mode (enabled by default for errors)
@@ -494,7 +618,7 @@ function htax_get_filtered_backtrace() {
     $trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS );
 
     // Filter out logging functions themselves from trace
-    $filtered = array();
+    $filtered       = array();
     $skip_functions = array( 'htax_log_debug', 'htax_log_error', 'htax_get_filtered_backtrace' );
 
     foreach ( $trace as $frame ) {
@@ -504,8 +628,8 @@ function htax_get_filtered_backtrace() {
         }
 
         // Format frame
-        $file = isset( $frame['file'] ) ? basename( $frame['file'] ) : '[internal]';
-        $line = isset( $frame['line'] ) ? $frame['line'] : '?';
+        $file     = isset( $frame['file'] ) ? basename( $frame['file'] ) : '[internal]';
+        $line     = isset( $frame['line'] ) ? $frame['line'] : '?';
         $function = isset( $frame['function'] ) ? $frame['function'] : '[unknown]';
 
         if ( isset( $frame['class'] ) ) {
@@ -544,7 +668,7 @@ function htax_handle_db_error( $operation, $default = array() ) {
     if ( $wpdb->last_error ) {
         htax_log_error( 'Database operation failed: ' . $operation, array(
             'error' => $wpdb->last_error,
-            'last_query' => $wpdb->last_query
+            'last_query' => $wpdb->last_query,
         ) );
 
         // Add admin notice if in admin context
@@ -594,20 +718,6 @@ function htax_throw_on_db_error( string $operation ): void {
 }
 
 /**
- * Return the post meta key for a sticky term assignment.
- *
- * The key encodes only the term ID. Each assignment is stored with meta_value = 1,
- * which avoids LIKE queries on meta_value and enables an exact index lookup.
- *
- * @since 1.0.0
- * @param int $term_id Term ID.
- * @return string Meta key, e.g. '_htax_sticky_5'.
- */
-function htax_get_sticky_assignment_key( int $term_id ): string {
-    return '_htax_sticky_' . $term_id;
-}
-
-/**
  * Check and count one AJAX request against a per-minute rate limit.
  *
  * Logged-in users are counted per user, visitors per IP address. Counts are kept
@@ -623,7 +733,7 @@ function htax_get_sticky_assignment_key( int $term_id ): string {
  */
 function htax_check_ajax_rate_limit( string $action, int $limit = 0 ): bool {
     if ( $limit <= 0 ) {
-        $limit = max( 10, (int) htax_get_setting( 'rate_limit', 30 ) );
+        $limit = max( 10, (int) htax_get_setting( 'rate_limit' ) );
     }
 
     $user_id = get_current_user_id();
@@ -702,7 +812,7 @@ function htax_allowed_form_html(): array {
         'aria-disabled'    => true,
         'data-*'           => true,
     );
-    $input = array_merge( $common, array(
+    $input  = array_merge( $common, array(
         'type'        => true,
         'name'        => true,
         'value'       => true,
@@ -733,15 +843,37 @@ function htax_allowed_form_html(): array {
         'ul'     => $common,
         'ol'     => $common,
         'li'     => $common,
-        'a'      => array_merge( $common, array( 'href' => true, 'target' => true, 'rel' => true ) ),
+        'a'      => array_merge( $common, array(
+            'href' => true,
+            'target' => true,
+            'rel' => true,
+        ) ),
         'label'  => array_merge( $common, array( 'for' => true ) ),
         'input'  => $input,
         'button' => $input,
         'select' => $input,
         'textarea' => $input,
-        'form'   => array_merge( $common, array( 'action' => true, 'method' => true, 'novalidate' => true, 'autocomplete' => true ) ),
-        'option' => array_merge( $common, array( 'value' => true, 'selected' => true, 'disabled' => true ) ),
-        'img'    => array_merge( $common, array( 'src' => true, 'srcset' => true, 'sizes' => true, 'alt' => true, 'width' => true, 'height' => true, 'loading' => true, 'decoding' => true ) ),
+        'form'   => array_merge( $common, array(
+            'action' => true,
+            'method' => true,
+            'novalidate' => true,
+            'autocomplete' => true,
+        ) ),
+        'option' => array_merge( $common, array(
+            'value' => true,
+            'selected' => true,
+            'disabled' => true,
+        ) ),
+        'img'    => array_merge( $common, array(
+            'src' => true,
+            'srcset' => true,
+            'sizes' => true,
+            'alt' => true,
+            'width' => true,
+            'height' => true,
+            'loading' => true,
+            'decoding' => true,
+        ) ),
     );
 }
 
@@ -756,4 +888,126 @@ function htax_allowed_form_html(): array {
 function htax_allow_form_css( $properties ) {
     $properties[] = 'box-sizing';
     return $properties;
+}
+
+/**
+ * Take a named lock for this site, so overlapping requests change shared data one at a time.
+ * A MySQL user lock (GET_LOCK), held until htax_release_lock() or the end of the request. The
+ * same request can take a lock it already holds (MySQL 5.7+, MariaDB 10.0.2+); release it as
+ * many times.
+ *
+ * @since 1.0.0
+ * @param string $name    Lock name, unique to its purpose.
+ * @param int    $timeout Seconds to wait for another request to release it.
+ * @return bool Whether the lock was taken.
+ */
+function htax_acquire_lock( string $name, int $timeout = 5 ): bool {
+    global $wpdb;
+    return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', htax_lock_name( $name ), $timeout ) );
+}
+
+/**
+ * Release a lock taken with htax_acquire_lock().
+ *
+ * @since 1.0.0
+ * @param string $name Lock name.
+ */
+function htax_release_lock( string $name ): void {
+    global $wpdb;
+    $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', htax_lock_name( $name ) ) );
+}
+
+/**
+ * A lock name scoped to this site (database and table prefix), within MySQL's 64-character limit.
+ *
+ * @since 1.0.0
+ * @param string $name Lock name.
+ * @return string
+ */
+function htax_lock_name( string $name ): string {
+    global $wpdb;
+    return substr( 'htax_' . md5( DB_NAME . '|' . $wpdb->prefix ) . '_' . $name, 0, 64 );
+}
+
+/**
+ * An option's current value in the database. get_option() serves the value cached when the
+ * request first read it (all autoloaded options load at its start), which another request may
+ * have changed since; a change based on that value would undo theirs.
+ *
+ * @since 1.0.0
+ * @param string $option  Option name.
+ * @param mixed  $default Value when the option doesn't exist.
+ * @return mixed
+ */
+function htax_get_option_fresh( string $option, $default = false ) {
+    wp_cache_delete( $option, 'options' );
+    $notoptions = wp_cache_get( 'notoptions', 'options' );
+    if ( is_array( $notoptions ) && isset( $notoptions[ $option ] ) ) {
+        unset( $notoptions[ $option ] );
+        wp_cache_set( 'notoptions', $notoptions, 'options' );
+    }
+    if ( array_key_exists( $option, wp_load_alloptions() ) ) {
+        wp_cache_delete( 'alloptions', 'options' );
+    }
+    return get_option( $option, $default );
+}
+
+/**
+ * Change an option safely when other requests may change it too: under a lock, read its
+ * current value, apply $change, and save the result.
+ *
+ * @since 1.0.0
+ * @param string    $option   Option name.
+ * @param callable  $change   Receives the current value; returns the new value, or null to
+ *                            leave the option as it is.
+ * @param mixed     $default  Value when the option doesn't exist.
+ * @param bool|null $autoload Autoload setting for update_option() (null leaves it).
+ * @param string    $lock     Lock name; by default one per option.
+ * @return bool False when the lock couldn't be taken (nothing was changed).
+ */
+function htax_update_option_locked( string $option, callable $change, $default = array(), ?bool $autoload = null, string $lock = '' ): bool {
+    $lock = '' !== $lock ? $lock : 'option_' . $option;
+    if ( ! htax_acquire_lock( $lock ) ) {
+        return false;
+    }
+    try {
+        $value = $change( htax_get_option_fresh( $option, $default ) );
+        if ( null !== $value ) {
+            update_option( $option, $value, $autoload );
+        }
+    } finally {
+        htax_release_lock( $lock );
+    }
+    return true;
+}
+
+/**
+ * Hold an option's lock (the one htax_update_option_locked() uses) from now until the option
+ * is saved, for a save that merges a form into the stored value, such as a Settings API
+ * sanitize callback. Released once WordPress has written the option, or at the end of the
+ * request if the value didn't change. Calling it again before then does nothing.
+ *
+ * @since 1.0.0
+ * @param string $option Option name.
+ * @return bool Whether the lock is held (false when another request kept it too long).
+ */
+function htax_lock_option_until_saved( string $option ): bool {
+    static $held = array();
+    if ( ! empty( $held[ $option ] ) ) {
+        return true;
+    }
+    if ( ! htax_acquire_lock( 'option_' . $option, 10 ) ) {
+        return false;
+    }
+    $held[ $option ] = true;
+    $release         = static function () use ( $option, &$held ): void {
+        if ( ! empty( $held[ $option ] ) ) {
+            $held[ $option ] = false;
+            htax_release_lock( 'option_' . $option );
+        }
+    };
+    add_action( "update_option_{$option}", $release, PHP_INT_MAX, 0 );
+    add_action( "add_option_{$option}", $release, PHP_INT_MAX, 0 );
+    add_action( 'shutdown', $release, 0, 0 );
+    return true;
 }

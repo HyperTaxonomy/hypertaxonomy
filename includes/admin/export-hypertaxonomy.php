@@ -16,8 +16,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Generate export data for HyperTaxonomy
  *
- * @param array $taxonomies Array of taxonomy names to export (empty = all)
- * @param bool $include_term_posts Whether to include term-to-post assignments
+ * @since 1.0.0
+ *
+ * @param array $taxonomies         Array of taxonomy names to export (empty = all).
+ * @param bool  $include_term_posts Whether to include term-to-post assignments.
  * @return array Export data structure
  */
 function htax_generate_export_data( $taxonomies = array(), $include_term_posts = false ) {
@@ -174,19 +176,43 @@ function htax_generate_export_data( $taxonomies = array(), $include_term_posts =
             ORDER BY source_term_id, relationship_type"
         );
 
-        if ( ! empty( $relationships ) ) {
-            foreach ( $relationships as $rel ) {
-                // Only export if we have both source and target terms
-                if ( isset( $all_terms[ $rel->source_term_id ] ) && isset( $all_terms[ $rel->target_term_id ] ) ) {
-                    $export_data['relationships'][] = array(
-                        'source_slug'     => $all_terms[ $rel->source_term_id ]['slug'],
-                        'source_taxonomy' => $rel->source_taxonomy,
-                        'target_slug'     => $all_terms[ $rel->target_term_id ]['slug'],
-                        'target_taxonomy' => $rel->target_taxonomy,
-                        'type'            => $rel->relationship_type,
-                    );
+        // A relationship is exported when either of its terms is: the other one may live in a
+        // taxonomy left out of the export (a group the target site already has, say), so it is
+        // named by slug and the import links it to the matching term there, if any.
+        $relationships = array_values( array_filter(
+            $relationships,
+            static fn( $rel ) => isset( $all_terms[ $rel->source_term_id ] ) || isset( $all_terms[ $rel->target_term_id ] )
+        ) );
+        $outside_ids   = array();
+        foreach ( $relationships as $rel ) {
+            foreach ( array( (int) $rel->source_term_id, (int) $rel->target_term_id ) as $id ) {
+                if ( ! isset( $all_terms[ $id ] ) ) {
+                    $outside_ids[ $id ] = true;
                 }
             }
+        }
+        _prime_term_caches( array_keys( $outside_ids ) );
+        $slug_of = static function ( int $id ) use ( $all_terms ): ?string {
+            if ( isset( $all_terms[ $id ] ) ) {
+                return $all_terms[ $id ]['slug'];
+            }
+            $term = get_term( $id );
+            return $term instanceof WP_Term ? $term->slug : null;
+        };
+
+        foreach ( $relationships as $rel ) {
+            $source_slug = $slug_of( (int) $rel->source_term_id );
+            $target_slug = $slug_of( (int) $rel->target_term_id );
+            if ( null === $source_slug || null === $target_slug ) {
+                continue;
+            }
+            $export_data['relationships'][] = array(
+                'source_slug'     => $source_slug,
+                'source_taxonomy' => $rel->source_taxonomy,
+                'target_slug'     => $target_slug,
+                'target_taxonomy' => $rel->target_taxonomy,
+                'type'            => $rel->relationship_type,
+            );
         }
     }
 
@@ -213,8 +239,10 @@ function htax_generate_export_data( $taxonomies = array(), $include_term_posts =
 /**
  * Download export file
  *
- * @param array $taxonomies Array of taxonomy names to export
- * @param bool $include_term_posts Whether to include term-to-post assignments
+ * @since 1.0.0
+ *
+ * @param array $taxonomies         Array of taxonomy names to export.
+ * @param bool  $include_term_posts Whether to include term-to-post assignments.
  */
 function htax_download_export( $taxonomies = array(), $include_term_posts = false ) {
     // Generate export data

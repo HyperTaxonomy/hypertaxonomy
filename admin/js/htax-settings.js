@@ -421,8 +421,8 @@
             'transition': 'all 0.3s ease-in-out'
         }).siblings('p').text(wp.i18n.sprintf(/* translators: %1$d: width in pixels, %2$d: height in pixels */ wp.i18n.__('Full (%1$d×%2$d)', 'hypertaxonomy'), width, height));
 
-        // Update colored placeholder squares at small size
-        $('.htax-placeholder-square').css({
+        // Resize the colored placeholders to the small icon size
+        $('.htax-placeholder-preview').css({
             'width': smallWidth + 'px',
             'height': smallHeight + 'px',
             'border-radius': borderRadius,
@@ -430,7 +430,7 @@
         });
 
         // Update the line-height of the "+ 15 more colors" text
-        $('.htax-placeholder-square').siblings('span').css('line-height', smallHeight + 'px');
+        $('.htax-placeholder-preview').siblings('span').css('line-height', smallHeight + 'px');
     }
 
     /**
@@ -657,8 +657,7 @@
             var isHierarchical = $button.data('hierarchical') === true || $button.data('hierarchical') === 'true';
             var showTextColumn = $button.data('show-text') === true || $button.data('show-text') === 'true';
 
-            // The defaults search and the index use (htax_get_default_relevance_weights()),
-            // with description weights at 70% of the name weight, rounded as PHP's round() does.
+            // The weights the taxonomy has when none are saved (htax_get_relevance_weights()).
             var defaults = $button.data('defaults') || {};
             var prefix = 'htax_settings[relevance_multipliers][taxonomies][' + taxonomy + ']';
             var types = ['direct', 'hierarchy', 'container', 'redirect'];
@@ -671,7 +670,7 @@
                 $('input[name="' + prefix + '[' + type + '][explicit]"]').val(d.explicit);
                 if (showTextColumn) {
                     $('input[name="' + prefix + '[' + type + '][text]"]').val(d.text);
-                    $('input[name="' + prefix + '[' + type + '][description]"]').val(Math.round(Number((d.text * 0.7).toFixed(10)) * 100) / 100);
+                    $('input[name="' + prefix + '[' + type + '][description]"]').val(d.description);
                 }
             });
 

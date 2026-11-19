@@ -17,10 +17,10 @@ class HyperTaxonomy_Settings {
      */
     private static $instance = null;
 
-    private static $cached_options = null;
-
     /**
      * Get singleton instance
+     *
+     * @since 1.0.0
      */
     public static function get_instance() {
         if ( null === self::$instance ) {
@@ -31,300 +31,36 @@ class HyperTaxonomy_Settings {
 
     /**
      * Initialize the module (private constructor for singleton)
+     *
+     * @since 1.0.0
      */
     private function __construct() {
         add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
         add_action( 'admin_init', array( $this, 'register_settings' ) );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_scripts' ) );
 
-        // Clear cache when options are updated
-        add_action( 'update_option_htax_settings', array( $this, 'clear_options_cache' ) );
+        // Once new icon sizes are saved, regenerate the icons queued for it.
+        add_action( 'update_option_htax_settings', array( $this, 'regenerate_pending_icon_sizes' ) );
     }
-    
+
     /**
-     * Get default settings
-     */
-    private function get_defaults() {
-        $text_weights = htax_get_default_text_weights();
-
-        return array(
-            // General
-            'enabled_taxonomies' => array( 'post_tag' => true, 'category' => true ),
-            'taxonomy_features' => array(
-                'post_tag' => array(
-                    'redirects'          => true,
-                    'term_relationships' => true,
-                    'group_assignment'   => true,
-                    'icons'              => true,
-                    'visibility'         => true,
-                    'search_enhancement' => true,
-                    'customize_archives' => false,
-                ),
-                'category' => array(
-                    'redirects'          => true,
-                    'term_relationships' => true,
-                    'group_assignment'   => true,
-                    'icons'              => true,
-                    'visibility'         => true,
-                    'search_enhancement' => true,
-                    'customize_archives' => false,
-                ),
-                'group' => array(
-                    'redirects'          => false,
-                    'term_relationships' => false,
-                    'group_assignment'   => false,
-                    'icons'              => true,
-                    'visibility'         => false,
-                    'search_enhancement' => false,
-                    'customize_archives' => false,
-                ),
-            ),
-            // Display
-            'show_contributing_terms'    => true,
-            /* translators: %s: comma-separated list of term names */
-            'contributing_terms_template' => __( ' (including: %s)', 'hypertaxonomy' ),
-            'hidden_terms_visibility'    => 'post_editors',  // Options: 'all', 'post_editors', 'none'
-            'show_archive_description'   => true,   // Global gate for per-term _htax_show_description
-            'show_sticky_posts'          => true,   // Global display gate for sticky post archives
-            'disable_sticky_styles'      => false,
-            'max_sticky_posts'           => 10,     // Maximum number of sticky posts to show on first page of archives
-            'expand_secondary_queries' => false,
-
-            // Icons - per-taxonomy settings
-            'icon_settings' => array(
-                'post_tag' => array(
-                    'enabled' => true,
-                    'display' => 'when_available', // 'always', 'when_available', 'never'
-                    'width' => 96,   // Large size width in pixels (medium and small generated from this)
-                    'height' => 96,  // Large size height in pixels
-                    'border_radius' => array(
-                        'style' => 'rounded',
-                        'top_left' => 20,
-                        'top_right' => 20,
-                        'bottom_left' => 20,
-                        'bottom_right' => 20,
-                    ),
-                ),
-                'category' => array(
-                    'enabled' => true,
-                    'display' => 'when_available',
-                    'width' => 24,
-                    'height' => 24,
-                    'border_radius' => array(
-                        'style' => 'rounded',
-                        'top_left' => 20,
-                        'top_right' => 20,
-                        'bottom_left' => 20,
-                        'bottom_right' => 20,
-                    ),
-                ),
-            ),
-
-            // Term Links
-
-            // Search
-            'indexed_post_types' => array( 'post', 'page' ),
-            'always_enhance_search' => false,
-            'enhanced_search_orderby' => 'relevance:desc,date:desc',
-            'always_load_search_assets' => false,
-            'rate_limit' => 30,
-            'strength_model' => HTAX_DEFAULT_STRENGTH_MODEL,
-            'relevance_multipliers' => array(
-                'title' => $text_weights['title'],
-                'content' => $text_weights['content'],
-                'excerpt' => $text_weights['excerpt'],
-                'taxonomies' => array(
-                    'post_tag' => array(
-                        'direct' => array(
-                            'explicit' => 1.0,
-                            'text' => 0.6,
-                        ),
-                        'container' => array(
-                            'explicit' => 0.75,
-                            'text' => 0.5,
-                        ),
-                        'redirect' => array(
-                            'explicit' => 0.6,
-                            'text' => 0.35,
-                        ),
-                    ),
-                    'category' => array(
-                        'direct' => array(
-                            'explicit' => 1.0,
-                            'text' => 0.5,
-                        ),
-                        'hierarchy' => array(
-                            'explicit' => 0.7,
-                            'text' => 0.4,
-                        ),
-                        'container' => array(
-                            'explicit' => 0.6,
-                            'text' => 0.35,
-                        ),
-                        'redirect' => array(
-                            'explicit' => 0.5,
-                            'text' => 0.3,
-                        ),
-                    ),
-                ),
-                'custom_taxonomies_text' => array(
-                    'flat' => array(
-                        'direct' => 0.6,
-                        'container' => 0.5,
-                    ),
-                    'hierarchical' => array(
-                        'direct' => 0.5,
-                        'hierarchy' => 0.4,
-                        'container' => 0.35,
-                    ),
-                ),
-            ),
-            
-            // Performance
-            'cache_settings' => array(
-                'search_cache_duration'       => 30 * MINUTE_IN_SECONDS,
-                'autocomplete_cache_duration' => 5 * MINUTE_IN_SECONDS,
-                'relationship_cache_duration' => 0,
-                'sticky_cache_duration'       => 0,
-                'shortcode_cache_duration'    => HOUR_IN_SECONDS,
-            ),
-            'max_depth' => -1,
-
-            // Shortcodes
-            'disable_shortcode_styles' => false,
-
-            'preload_editor_terms'            => true,
-            'prevent_tag_creation'            => false,
-            'edit_lock_enabled'               => true,
-            'delete_on_uninstall'             => false,
-            'advertise_ht_presence'           => true,
-            'rest_include_relationship_data'  => true,
-            'rest_peer_sync_enabled'          => true,
-            'rest_expose_term_meta'           => false,
-        );
-    }
-    
-    /**
-     * Get plugin options with caching
+     * Get plugin options, with the defaults for anything never saved
+     *
+     * @since 1.0.0
+     * @return array
      */
     public function get_options() {
-        if ( null === self::$cached_options ) {
-            $saved    = get_option( 'htax_settings', array() );
-            $defaults = $this->get_defaults();
-            $merged   = wp_parse_args( $saved, $defaults );
-
-            // Deep-merge taxonomy_features: apply per-feature defaults for every
-            // taxonomy that has defaults, whether or not it already exists in saved
-            // data. This ensures e.g. 'group' appears with its defaults even when
-            // taxonomy_features['group'] was never written to the DB.
-            if ( isset( $defaults['taxonomy_features'] ) ) {
-                foreach ( $defaults['taxonomy_features'] as $taxonomy => $default_features ) {
-                    $saved_tax = isset( $merged['taxonomy_features'][ $taxonomy ] )
-                        ? $merged['taxonomy_features'][ $taxonomy ]
-                        : array();
-                    $merged['taxonomy_features'][ $taxonomy ] = wp_parse_args(
-                        $saved_tax,
-                        $default_features
-                    );
-                }
-            }
-
-            // Deep-merge cache_settings so new duration keys added after a site's
-            // first install are filled in from defaults rather than silently absent.
-            if ( isset( $defaults['cache_settings'] ) ) {
-                $merged['cache_settings'] = wp_parse_args(
-                    isset( $merged['cache_settings'] ) ? $merged['cache_settings'] : array(),
-                    $defaults['cache_settings']
-                );
-            }
-
-            // Deep-merge icon_settings: per-taxonomy → then border_radius within each.
-            if ( isset( $defaults['icon_settings'] ) ) {
-                foreach ( $defaults['icon_settings'] as $taxonomy => $default_tax_icons ) {
-                    $saved_tax = isset( $merged['icon_settings'][ $taxonomy ] )
-                        ? $merged['icon_settings'][ $taxonomy ]
-                        : array();
-                    $merged_tax = wp_parse_args( $saved_tax, $default_tax_icons );
-
-                    // One more level for border_radius sub-array.
-                    if ( isset( $default_tax_icons['border_radius'] ) ) {
-                        $merged_tax['border_radius'] = wp_parse_args(
-                            isset( $saved_tax['border_radius'] ) ? $saved_tax['border_radius'] : array(),
-                            $default_tax_icons['border_radius']
-                        );
-                    }
-
-                    $merged['icon_settings'][ $taxonomy ] = $merged_tax;
-                }
-            }
-
-            // Deep-merge relevance_multipliers so new match types (e.g. 'redirect'
-            // added after a site's first save) are filled in from defaults.
-            if ( isset( $defaults['relevance_multipliers'] ) ) {
-                $def_mults  = $defaults['relevance_multipliers'];
-                $saved_mults = isset( $merged['relevance_multipliers'] )
-                    ? $merged['relevance_multipliers']
-                    : array();
-
-                // Merge top-level scalar keys (title, content, excerpt).
-                $merged_mults = wp_parse_args( $saved_mults, $def_mults );
-
-                // Deep-merge per-taxonomy match types.
-                if ( isset( $def_mults['taxonomies'] ) ) {
-                    foreach ( $def_mults['taxonomies'] as $taxonomy => $def_tax ) {
-                        $saved_tax   = isset( $saved_mults['taxonomies'][ $taxonomy ] )
-                            ? $saved_mults['taxonomies'][ $taxonomy ]
-                            : array();
-                        $merged_tax  = wp_parse_args( $saved_tax, $def_tax );
-
-                        // Merge explicit/text within each match type.
-                        foreach ( $def_tax as $match_type => $def_sources ) {
-                            $saved_sources = isset( $saved_tax[ $match_type ] )
-                                ? $saved_tax[ $match_type ]
-                                : array();
-                            $merged_tax[ $match_type ] = wp_parse_args( $saved_sources, $def_sources );
-                        }
-
-                        $merged_mults['taxonomies'][ $taxonomy ] = $merged_tax;
-                    }
-                }
-
-                // Deep-merge custom_taxonomies_text (flat/hierarchical).
-                if ( isset( $def_mults['custom_taxonomies_text'] ) ) {
-                    foreach ( $def_mults['custom_taxonomies_text'] as $kind => $def_kind ) {
-                        $saved_kind = isset( $saved_mults['custom_taxonomies_text'][ $kind ] )
-                            ? $saved_mults['custom_taxonomies_text'][ $kind ]
-                            : array();
-                        $merged_mults['custom_taxonomies_text'][ $kind ] = wp_parse_args( $saved_kind, $def_kind );
-                    }
-                }
-
-                $merged['relevance_multipliers'] = $merged_mults;
-            }
-
-            self::$cached_options = $merged;
-        }
-
-        return self::$cached_options;
+        return htax_get_settings();
     }
-    
+
     /**
-     * Clear options cache and process any queued icon thumbnail regenerations.
-     * Fires on update_option_htax_settings so new settings are already in the DB.
+     * Regenerate the icon sizes of the taxonomies whose icon dimensions changed.
+     *
+     * Runs on update_option_htax_settings, so the new dimensions are already saved.
+     *
+     * @since 1.0.0
      */
-    public function clear_options_cache() {
-        self::$cached_options = null;
-
-        // Static flag prevents double-run: WP's register_setting() calls the sanitize
-        // callback twice per save (once before update_option, once inside it via
-        // sanitize_option filter), and the update_option_htax_settings hook fires a third
-        // time. Only the first execution should process the regeneration queue.
-        static $regen_ran = false;
-        if ( $regen_ran ) {
-            return;
-        }
-        $regen_ran = true;
-
+    public function regenerate_pending_icon_sizes() {
         $pending = htax_get_transient( 'htax_icon_regen_pending' );
         if ( is_array( $pending ) && ! empty( $pending ) ) {
             htax_delete_transient( 'htax_icon_regen_pending' );
@@ -347,9 +83,11 @@ class HyperTaxonomy_Settings {
             }
         }
     }
-    
+
     /**
      * Add settings page to WordPress admin
+     *
+     * @since 1.0.0
      */
     public function add_settings_page() {
         add_options_page(
@@ -360,13 +98,15 @@ class HyperTaxonomy_Settings {
             array( $this, 'render_settings_page' )
         );
     }
-    
+
     /**
      * Render settings page with tabs
+     *
+     * @since 1.0.0
      */
     public function render_settings_page() {
         // Get current tab
-        $valid_tabs = array( 'features', 'display', 'icons', 'search', 'cache', 'export-import', 'advanced' );
+        $valid_tabs    = array( 'features', 'display', 'icons', 'search', 'cache', 'export-import', 'advanced' );
         $requested_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
         $active_tab    = in_array( $requested_tab, $valid_tabs, true ) ? $requested_tab : 'features';
 
@@ -401,8 +141,8 @@ class HyperTaxonomy_Settings {
                 echo '<input type="hidden" name="htax_current_tab" value="' . esc_attr( $active_tab ) . '" />';
 
                 $general_subtab = isset( $_GET['general_subtab'] ) ? sanitize_key( wp_unslash( $_GET['general_subtab'] ) ) : '';
-                $search_subtab = isset( $_GET['search_subtab'] ) ? sanitize_key( wp_unslash( $_GET['search_subtab'] ) ) : '';
-                $icons_subtab = isset( $_GET['icons_subtab'] ) ? sanitize_key( wp_unslash( $_GET['icons_subtab'] ) ) : '';
+                $search_subtab  = isset( $_GET['search_subtab'] ) ? sanitize_key( wp_unslash( $_GET['search_subtab'] ) ) : '';
+                $icons_subtab   = isset( $_GET['icons_subtab'] ) ? sanitize_key( wp_unslash( $_GET['icons_subtab'] ) ) : '';
 
                 if ( $general_subtab ) {
                     echo '<input type="hidden" name="htax_current_subtab" value="general_subtab=' . esc_attr( $general_subtab ) . '" />';
@@ -452,27 +192,29 @@ class HyperTaxonomy_Settings {
         </div>
         <?php
     }
-    
+
     /**
      * Render General tab
+     *
+     * @since 1.0.0
      */
     private function render_features_tab() {
-        $options = $this->get_options();
+        $options              = $this->get_options();
         $available_taxonomies = htax_get_available_taxonomies();
 
         // Get current sub-tab - default to 'overview'
         $general_subtab = isset( $_GET['general_subtab'] ) ? sanitize_key( wp_unslash( $_GET['general_subtab'] ) ) : 'overview';
 
         // Build subtabs list - Overview first, then only enabled taxonomies
-        $subtabs = array();
+        $subtabs             = array();
         $subtabs['overview'] = __( 'General', 'hypertaxonomy' );
 
         // Add Term Groups first (always present as it's built-in and always enabled)
-        $subtabs['group'] = __( 'Term Groups', 'hypertaxonomy' );
+        $subtabs[ HTAX_GROUP_TAXONOMY ] = __( 'Term Groups', 'hypertaxonomy' );
 
         // Add Tags if it exists and is enabled
         if ( isset( $available_taxonomies['post_tag'] ) ) {
-            $is_enabled = isset( $options['enabled_taxonomies']['post_tag'] ) && $options['enabled_taxonomies']['post_tag'];
+            $is_enabled = ! empty( $options['enabled_taxonomies']['post_tag'] );
             if ( $is_enabled ) {
                 $subtabs['post_tag'] = __( 'Tags', 'hypertaxonomy' );
             }
@@ -480,7 +222,7 @@ class HyperTaxonomy_Settings {
 
         // Add Categories if it exists and is enabled
         if ( isset( $available_taxonomies['category'] ) ) {
-            $is_enabled = isset( $options['enabled_taxonomies']['category'] ) && $options['enabled_taxonomies']['category'];
+            $is_enabled = ! empty( $options['enabled_taxonomies']['category'] );
             if ( $is_enabled ) {
                 $subtabs['category'] = __( 'Categories', 'hypertaxonomy' );
             }
@@ -488,10 +230,10 @@ class HyperTaxonomy_Settings {
 
         // Add custom taxonomies individually if enabled
         foreach ( $available_taxonomies as $tax_slug => $tax_obj ) {
-            if ( ! in_array( $tax_slug, array( 'post_tag', 'category', 'group' ), true ) ) {
-                $is_enabled = isset( $options['enabled_taxonomies'][$tax_slug] ) && $options['enabled_taxonomies'][$tax_slug];
+            if ( ! in_array( $tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ) {
+                $is_enabled = ! empty( $options['enabled_taxonomies'][ $tax_slug ] );
                 if ( $is_enabled ) {
-                    $subtabs[$tax_slug] = $tax_obj->label;
+                    $subtabs[ $tax_slug ] = $tax_obj->label;
                 }
             }
         }
@@ -515,15 +257,15 @@ class HyperTaxonomy_Settings {
         // Validate that the requested subtab is valid and enabled
         if ( 'overview' === $general_subtab ) {
             $this->render_general_overview( $available_taxonomies );
-        } elseif ( isset( $subtabs[$general_subtab] ) ) {
+        } elseif ( isset( $subtabs[ $general_subtab ] ) ) {
             // Subtab exists and taxonomy is enabled, render it
             $this->render_general_taxonomy_settings( $general_subtab, $available_taxonomies );
         } else {
             // Requested subtab doesn't exist or taxonomy is disabled, redirect to overview
             ?>
-            <script type="text/javascript">
+            <?php ob_start(); ?>
                 window.location.href = '?page=hypertaxonomy&tab=features&general_subtab=overview';
-            </script>
+            <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
             <?php
         }
         ?>
@@ -532,6 +274,9 @@ class HyperTaxonomy_Settings {
 
     /**
      * Render General overview with taxonomy enable/disable checklist
+     *
+     * @since 1.0.0
+     * @param array $available_taxonomies Taxonomies to offer, keyed by slug.
      */
     private function render_general_overview( $available_taxonomies ) {
         $options = $this->get_options();
@@ -604,7 +349,7 @@ class HyperTaxonomy_Settings {
 
                 // Custom taxonomies.
                 foreach ( $available_taxonomies as $tax_slug => $tax_obj ) {
-                    if ( in_array( $tax_slug, array( 'post_tag', 'category', 'group' ), true ) ) {
+                    if ( in_array( $tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ) {
                         continue;
                     }
                     $info        = htax_get_taxonomy_info( $tax_slug );
@@ -687,7 +432,7 @@ class HyperTaxonomy_Settings {
                                    name="htax_settings[taxonomy_features][<?php echo esc_attr( $tax_slug ); ?>][<?php echo esc_attr( $feature ); ?>]"
                                    value="1"
                                    <?php foreach ( $attrs as $attr => $value ) : ?>
-                                   <?php echo esc_attr( $attr ); ?>="<?php echo esc_attr( $value ); ?>"
+                                        <?php echo esc_attr( $attr ); ?>="<?php echo esc_attr( $value ); ?>"
                                    <?php endforeach; ?>
                                    <?php checked( ! empty( $features[ $feature ] ) ); ?> />
                             <?php echo esc_html( $label ); ?>
@@ -700,21 +445,25 @@ class HyperTaxonomy_Settings {
 
     /**
      * Render general settings for a specific taxonomy (post_tag or category)
+     *
+     * @since 1.0.0
+     * @param string $tax_slug             Taxonomy slug.
+     * @param array  $available_taxonomies Taxonomies to offer, keyed by slug.
      */
     private function render_general_taxonomy_settings( $tax_slug, $available_taxonomies ) {
         $options = $this->get_options();
 
-        // Handle 'group' taxonomy specially (it's not in available_taxonomies from htax_get_available_taxonomies)
-        if ( 'group' === $tax_slug ) {
-            $tax_obj = get_taxonomy( 'group' );
+        // Handle the Term Groups taxonomy specially (it's not in available_taxonomies from htax_get_available_taxonomies)
+        if ( HTAX_GROUP_TAXONOMY === $tax_slug ) {
+            $tax_obj = get_taxonomy( HTAX_GROUP_TAXONOMY );
             if ( ! $tax_obj ) {
                 return;
             }
         } else {
-            if ( ! isset( $available_taxonomies[$tax_slug] ) ) {
+            if ( ! isset( $available_taxonomies[ $tax_slug ] ) ) {
                 return;
             }
-            $tax_obj = $available_taxonomies[$tax_slug];
+            $tax_obj = $available_taxonomies[ $tax_slug ];
         }
 
         $info = htax_get_taxonomy_info( $tax_slug );
@@ -722,7 +471,7 @@ class HyperTaxonomy_Settings {
             return;
         }
 
-        $features = isset( $options['taxonomy_features'][$tax_slug] ) ? $options['taxonomy_features'][$tax_slug] : array();
+        $features = htax_get_taxonomy_features( $tax_slug );
 
         // Get rewrite slug
         $rewrite_slug = '';
@@ -748,7 +497,7 @@ class HyperTaxonomy_Settings {
                 <?php
                 if ( empty( $info['object_types'] ) ) {
                     // Special case for Term Groups or other taxonomies with no object types
-                    if ( 'group' === $tax_slug ) {
+                    if ( HTAX_GROUP_TAXONOMY === $tax_slug ) {
                         esc_html_e( 'Terms (from other taxonomies)', 'hypertaxonomy' );
                     } else {
                         esc_html_e( 'None', 'hypertaxonomy' );
@@ -765,7 +514,7 @@ class HyperTaxonomy_Settings {
             </p>
         </div>
 
-        <?php if ( 'group' === $tax_slug ) : ?>
+        <?php if ( HTAX_GROUP_TAXONOMY === $tax_slug ) : ?>
             <!-- Term Groups specific settings -->
             <h3><?php esc_html_e( 'Term Groups Features', 'hypertaxonomy' ); ?></h3>
             <p class="description">
@@ -780,10 +529,13 @@ class HyperTaxonomy_Settings {
                     </th>
                     <td>
                         <?php
-                        $this->render_feature_checkbox( 'group', 'icons', $features, __( 'Enable Term Group icons', 'hypertaxonomy' ), __( 'Allow setting custom icons for term groups (used in group archives and in displaying Term Groups if supported by your theme).', 'hypertaxonomy' ) );
-                        $this->render_feature_checkbox( 'group', 'redirects', $features, __( 'Allow Term Group redirects', 'hypertaxonomy' ), __( 'Term Group archive pages can redirect to other term groups\' archives - this allows to consolidate content, reorganize group hierarchies or rename groups without invalidating the original URLs.', 'hypertaxonomy' ), array( 'class' => 'htax-enable-redirects', 'data-taxonomy' => 'group' ) );
-                        $this->render_feature_checkbox( 'group', 'visibility', $features, __( 'Enable Term Group visibility options', 'hypertaxonomy' ), __( 'Allow hiding individual groups and their subgroups from public view. Hidden group archives return 404 to unauthorized users and are excluded from REST API responses and sitemaps. Does not affect which posts appear in term archives that include the group — group expansion behavior is unchanged.', 'hypertaxonomy' ) );
-                        $this->render_feature_checkbox( 'group', 'customize_archives', $features, __( 'Archive customization', 'hypertaxonomy' ), __( 'Per-group archive description display, sticky posts, posts per page, and sort order.', 'hypertaxonomy' ) );
+                        $this->render_feature_checkbox( HTAX_GROUP_TAXONOMY, 'icons', $features, __( 'Enable Term Group icons', 'hypertaxonomy' ), __( 'Allow setting custom icons for term groups (used in group archives and in displaying Term Groups if supported by your theme).', 'hypertaxonomy' ) );
+                        $this->render_feature_checkbox( HTAX_GROUP_TAXONOMY, 'redirects', $features, __( 'Allow Term Group redirects', 'hypertaxonomy' ), __( 'Term Group archive pages can redirect to other term groups\' archives - this allows to consolidate content, reorganize group hierarchies or rename groups without invalidating the original URLs.', 'hypertaxonomy' ), array(
+                            'class' => 'htax-enable-redirects',
+                            'data-taxonomy' => HTAX_GROUP_TAXONOMY,
+                        ) );
+                        $this->render_feature_checkbox( HTAX_GROUP_TAXONOMY, 'visibility', $features, __( 'Enable Term Group visibility options', 'hypertaxonomy' ), __( 'Allow hiding individual groups and their subgroups from public view. Hidden group archives return 404 to unauthorized users and are excluded from REST API responses and sitemaps. Does not affect which posts appear in term archives that include the group — group expansion behavior is unchanged.', 'hypertaxonomy' ) );
+                        $this->render_feature_checkbox( HTAX_GROUP_TAXONOMY, 'customize_archives', $features, __( 'Archive customization', 'hypertaxonomy' ), __( 'Per-group archive description display, sticky posts, posts per page, and sort order.', 'hypertaxonomy' ) );
                         ?>
                     </td>
                 </tr>
@@ -872,9 +624,11 @@ class HyperTaxonomy_Settings {
         <?php
     }
 
-    
+
     /**
      * Render Display tab
+     *
+     * @since 1.0.0
      */
     private function render_display_tab() {
         $options = $this->get_options();
@@ -898,7 +652,7 @@ class HyperTaxonomy_Settings {
                             <?php esc_html_e( 'Template:', 'hypertaxonomy' ); ?><br>
                             <input type="text" 
                                    name="htax_settings[contributing_terms_template]" 
-                                   value="<?php echo esc_attr( $options['contributing_terms_template'] ); ?>" 
+                                   value="<?php echo esc_attr( htax_get_contributing_terms_template() ); ?>" 
                                    class="regular-text" />
                         </label>
                         <p class="description">
@@ -957,7 +711,7 @@ class HyperTaxonomy_Settings {
                             <?php esc_html_e( 'Maximum sticky posts per archive (first page only)', 'hypertaxonomy' ); ?>
                             <input type="number"
                                    name="htax_settings[max_sticky_posts]"
-                                   value="<?php echo esc_attr( isset( $options['max_sticky_posts'] ) ? intval( $options['max_sticky_posts'] ) : 10 ); ?>"
+                                   value="<?php echo esc_attr( (int) $options['max_sticky_posts'] ); ?>"
                                    min="1"
                                    max="100"
                                    style="width:80px;margin-left:8px;" />
@@ -1007,10 +761,10 @@ class HyperTaxonomy_Settings {
                 <td>
                     <input type="number"
                            name="htax_settings[max_depth]"
-                           value="<?php echo esc_attr( isset( $options['max_depth'] ) ? $options['max_depth'] : -1 ); ?>"
+                           value="<?php echo esc_attr( (int) $options['max_depth'] ); ?>"
                            min="-1" max="99" step="1" style="width: 80px;" />
                     <p class="description">
-                        <?php esc_html_e( 'Default maximum nesting depth for the [ht_term_list] shortcode, the Term List block, and the search widget\'s hierarchical taxonomy checklists. Each can override this with its own max_depth attribute/setting. -1 = unlimited; 0 = top level only; 1-99 = limit to that many levels.', 'hypertaxonomy' ); ?>
+                        <?php esc_html_e( 'Default maximum nesting depth for the [htax_term_list] shortcode, the Term List block, and the search widget\'s hierarchical taxonomy checklists. Each can override this with its own max_depth attribute/setting. -1 = unlimited; 0 = top level only; 1-99 = limit to that many levels.', 'hypertaxonomy' ); ?>
                     </p>
                 </td>
             </tr>
@@ -1033,7 +787,7 @@ class HyperTaxonomy_Settings {
 
 
         </table>
-        <script>
+        <?php ob_start(); ?>
         (function() {
             var stickyCheck   = document.getElementById('htax-show-sticky-posts');
             var stickyOptions = document.getElementById('htax-sticky-suboptions');
@@ -1043,12 +797,14 @@ class HyperTaxonomy_Settings {
                 });
             }
         })();
-        </script>
+        <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
         <?php
     }
 
     /**
      * Render Icons tab
+     *
+     * @since 1.0.0
      *
      * @return bool True if there's content to save, false if empty state
      */
@@ -1058,9 +814,9 @@ class HyperTaxonomy_Settings {
         // Get taxonomies with icons feature enabled, using already-loaded $options
         // so defaults (e.g. group icons=true) are applied even before a first save.
         $enabled_taxonomies = htax_get_enabled_taxonomies();
-        $icon_taxonomies = array();
+        $icon_taxonomies    = array();
         foreach ( $enabled_taxonomies as $tax ) {
-            $tax_features = isset( $options['taxonomy_features'][ $tax ] ) ? $options['taxonomy_features'][ $tax ] : array();
+            $tax_features = htax_get_taxonomy_features( $tax );
             if ( ! empty( $tax_features['icons'] ) ) {
                 $icon_taxonomies[] = $tax;
             }
@@ -1113,10 +869,13 @@ class HyperTaxonomy_Settings {
                     <?php esc_html_e( 'General', 'hypertaxonomy' ); ?>
                 </a>
             </li>
-            <?php foreach ( $sorted_taxonomies as $taxonomy ) :
+            <?php
+            foreach ( $sorted_taxonomies as $taxonomy ) :
                 $tax_obj = get_taxonomy( $taxonomy );
-                if ( ! $tax_obj ) continue;
-            ?>
+                if ( ! $tax_obj ) {
+                    continue;
+                }
+                ?>
             <li>
                 <a href="?page=hypertaxonomy&tab=icons&icons_subtab=<?php echo esc_attr( $taxonomy ); ?>"
                    class="<?php echo $icons_subtab === $taxonomy ? 'current' : ''; ?>">
@@ -1141,7 +900,7 @@ if ( function_exists( 'htax_the_term_pills' ) ) {
         'before' => '&lt;div class="post-tags"&gt;',
         'after' => '&lt;/div&gt;',
         'separator' => ' ',
-        'show_placeholder' => false, // Set to true to show icon-shaped color placeholder when no icon
+        'show_icons' => '', // '' follows Icon Display; or 'always', 'when_available', 'never'
     ) );
 }
 
@@ -1151,7 +910,6 @@ if ( function_exists( 'htax_the_term_pills' ) ) {
         'before' => '&lt;div class="post-categories"&gt;',
         'after' => '&lt;/div&gt;',
         'separator' => ' ',
-        'show_placeholder' => false,
     ) );
 }
 ?&gt;</code></pre>
@@ -1180,43 +938,24 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             <h4><?php esc_html_e( 'Styling Pills', 'hypertaxonomy' ); ?></h4>
             <p><?php esc_html_e( 'Pills automatically inherit border-radius from your icon settings. The border-radius applies to both the icon and the pill container, creating a cohesive visual style. Icons and placeholders have a 1px border that matches their shape.', 'hypertaxonomy' ); ?></p>
 
-        <?php elseif ( in_array( $icons_subtab, $sorted_taxonomies, true ) ) :
+            <?php
+        elseif ( in_array( $icons_subtab, $sorted_taxonomies, true ) ) :
             // Per-taxonomy icon settings
             $taxonomy = $icons_subtab;
-            $tax_obj = get_taxonomy( $taxonomy );
+            $tax_obj  = get_taxonomy( $taxonomy );
             if ( ! $tax_obj ) {
                 echo '<p>' . esc_html__( 'Invalid taxonomy.', 'hypertaxonomy' ) . '</p>';
                 return;
             }
 
-            // Get current settings for this taxonomy
-            $icon_settings = isset( $options['icon_settings'][$taxonomy] )
-                ? $options['icon_settings'][$taxonomy]
-                : array(
-                    'enabled' => true,
-                    'display' => 'when_available',
-                    'border_radius' => array(
-                        'style' => 'rounded',
-                        'top_left' => 20,
-                        'top_right' => 20,
-                        'bottom_left' => 20,
-                        'bottom_right' => 20,
-                    ),
-                );
-
-            $enabled    = isset( $icon_settings['enabled'] ) ? $icon_settings['enabled'] : true;
-            $display    = isset( $icon_settings['display'] ) ? $icon_settings['display'] : 'when_available';
-            $width      = isset( $icon_settings['width'] ) ? $icon_settings['width'] : 96;
-            $height     = isset( $icon_settings['height'] ) ? $icon_settings['height'] : 96;
-            $small_pct  = isset( $icon_settings['small_pct'] ) ? $icon_settings['small_pct'] : 25;
-            $medium_pct = isset( $icon_settings['medium_pct'] ) ? $icon_settings['medium_pct'] : 50;
-            $border_radius = isset( $icon_settings['border_radius'] ) ? $icon_settings['border_radius'] : array(
-                'style' => 'rounded',
-                'top_left' => 20,
-                'top_right' => 20,
-                'bottom_left' => 20,
-                'bottom_right' => 20,
-            );
+            $icon_settings = htax_get_icon_settings( $taxonomy );
+            $enabled       = $icon_settings['enabled'];
+            $display       = $icon_settings['display'];
+            $width         = $icon_settings['width'];
+            $height        = $icon_settings['height'];
+            $small_pct     = $icon_settings['small_pct'];
+            $medium_pct    = $icon_settings['medium_pct'];
+            $border_radius = $icon_settings['border_radius'];
             ?>
 
         <table class="form-table" role="presentation">
@@ -1231,11 +970,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <?php esc_html_e( 'Enable icon uploads', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
-                        <?php printf(
+                        <?php
+                        printf(
                             /* translators: %s: taxonomy name, plural and lowercase */
-                            esc_html__( 'Allow uploading custom icons for %s.', 'hypertaxonomy' ),
+                            esc_html__( 'Let users upload, replace and remove icons on the edit screens of %s. When this is off, icons already set still show.', 'hypertaxonomy' ),
                             esc_html( mb_strtolower( $tax_obj->labels->name, 'UTF-8' ) )
-                        ); ?>
+                        );
+                        ?>
                     </p>
                 </td>
             </tr>
@@ -1308,7 +1049,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             ⚠ <?php esc_html_e( 'Warning:', 'hypertaxonomy' ); ?>
                         </p>
                         <p style="margin: 8px 0 0 0; color: #856404;">
-                            <?php esc_html_e( 'Changing icon dimensions will clear all previously assigned icons for this taxonomy. Image files will be preserved in the media library, but you will need to re-assign them to terms. Changing medium or small percentages will regenerate those sizes from the existing uploaded icons.', 'hypertaxonomy' ); ?>
+                            <?php esc_html_e( 'Changing icon dimensions will clear all previously assigned icons for this taxonomy, except SVG icons, which scale to any size. Image files will be preserved in the media library, but you will need to re-assign them to terms. Changing medium or small percentages will regenerate those sizes from the existing uploaded icons.', 'hypertaxonomy' ); ?>
                         </p>
                     </div>
 
@@ -1329,14 +1070,14 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <?php
                         $corner_styles = array(
                             'square'        => __( 'Square (sharp corners)', 'hypertaxonomy' ),
-                            'rounded'       => __( 'Rounded (4px radius)', 'hypertaxonomy' ),
-                            'extra_rounded' => __( 'Extra Rounded (8px radius)', 'hypertaxonomy' ),
+                            'rounded'       => __( 'Rounded (7% radius)', 'hypertaxonomy' ),
+                            'extra_rounded' => __( 'Extra Rounded (15% radius)', 'hypertaxonomy' ),
                             'circular'      => __( 'Circular (50% radius)', 'hypertaxonomy' ),
                             'custom'        => __( 'Custom (specify each corner)', 'hypertaxonomy' ),
                         );
                         foreach ( $corner_styles as $style_value => $style_label ) :
                             $style_mb = 'custom' === $style_value ? '12px' : '8px';
-                        ?>
+                            ?>
                         <label style="display: block; margin-bottom: <?php echo esc_attr( $style_mb ); ?>;">
                             <input type="radio"
                                    name="htax_settings[icon_settings][<?php echo esc_attr( $icons_subtab ); ?>][border_radius][style]"
@@ -1350,10 +1091,22 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <div id="htax-custom-corners" style="margin-left: 24px; <?php echo 'custom' !== $border_radius['style'] ? 'display:none;' : ''; ?>">
                             <?php
                             $corner_fields = array(
-                                'top_left'     => array( 'label' => __( 'Top Left:', 'hypertaxonomy' ),    'id' => 'tl' ),
-                                'top_right'    => array( 'label' => __( 'Top Right:', 'hypertaxonomy' ),   'id' => 'tr' ),
-                                'bottom_left'  => array( 'label' => __( 'Bottom Left:', 'hypertaxonomy' ),  'id' => 'bl' ),
-                                'bottom_right' => array( 'label' => __( 'Bottom Right:', 'hypertaxonomy' ), 'id' => 'br' ),
+                                'top_left'     => array(
+                                    'label' => __( 'Top Left:', 'hypertaxonomy' ),
+                                    'id' => 'tl',
+                                ),
+                                'top_right'    => array(
+                                    'label' => __( 'Top Right:', 'hypertaxonomy' ),
+                                    'id' => 'tr',
+                                ),
+                                'bottom_left'  => array(
+                                    'label' => __( 'Bottom Left:', 'hypertaxonomy' ),
+                                    'id' => 'bl',
+                                ),
+                                'bottom_right' => array(
+                                    'label' => __( 'Bottom Right:', 'hypertaxonomy' ),
+                                    'id' => 'br',
+                                ),
                             );
                             ?>
                             <table class="htax-corners-table">
@@ -1390,11 +1143,11 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         // Small: 0.5x, Medium: 1x (actual), Large: 2x
                         // Preserves aspect ratio - no artificial minimums/maximums
 
-                        $small_width  = (int) round( $width  * $small_pct  / 100 );
-                        $small_height = (int) round( $height * $small_pct  / 100 );
-                        $medium_width  = (int) round( $width  * $medium_pct / 100 );
+                        $small_width   = (int) round( $width * $small_pct / 100 );
+                        $small_height  = (int) round( $height * $small_pct / 100 );
+                        $medium_width  = (int) round( $width * $medium_pct / 100 );
                         $medium_height = (int) round( $height * $medium_pct / 100 );
-                        $preview_br = htax_resolve_border_radius_css( $border_radius );
+                        $preview_br    = htax_resolve_border_radius_css( $border_radius );
                         ?>
                         <div id="htax-icon-preview-box" style="margin-top: 20px; padding: 20px; background: #f5f5f5; border-radius: 4px; display: inline-block;">
                             <p style="margin: 0 0 12px 0; font-weight: 600;">
@@ -1453,7 +1206,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     </fieldset>
 
                     <p class="description">
-                        <?php esc_html_e( 'Widget shortcodes can override these settings using:', 'hypertaxonomy' ); ?>
+                        <?php esc_html_e( 'Term lists, the search widget and other term displays follow this unless they set their own, for example:', 'hypertaxonomy' ); ?>
                         <br><code>show_icons="always"</code>
                     </p>
 
@@ -1463,8 +1216,8 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <?php
                             $colors = array( '#e53935', '#1e88e5', '#43a047', '#fdd835', '#6d4c41' );
                             foreach ( $colors as $color ) :
-                            ?>
-                                <div class="htax-placeholder-square" style="width: <?php echo esc_attr( $small_width ); ?>px; height: <?php echo esc_attr( $small_height ); ?>px; background: <?php echo esc_attr( $color ); ?>; border-radius: <?php echo esc_attr( $preview_br ); ?>;"></div>
+                                ?>
+                                <div class="htax-placeholder-preview" style="width: <?php echo esc_attr( $small_width ); ?>px; height: <?php echo esc_attr( $small_height ); ?>px; background: <?php echo esc_attr( $color ); ?>; border-radius: <?php echo esc_attr( $preview_br ); ?>;"></div>
                             <?php endforeach; ?>
                             <span style="line-height: <?php echo esc_attr( $small_height ); ?>px; margin-left: 5px;">
                                 <?php
@@ -1493,7 +1246,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <?php esc_html_e( 'Delete All Icons for This Taxonomy', 'hypertaxonomy' ); ?>
                     </button>
                     <p class="description">
-                        <?php esc_html_e( 'Permanently delete all uploaded icons for this taxonomy. This action cannot be undone.', 'hypertaxonomy' ); ?>
+                        <?php esc_html_e( 'Unassign all icons for this taxonomy and permanently delete their images from the media library. Images that another term or your content uses (featured images, images in posts, the site icon or logo) are kept. This action cannot be undone.', 'hypertaxonomy' ); ?>
                     </p>
                     <div class="htax-delete-icons-status" style="margin-top: 10px;"></div>
                 </td>
@@ -1501,14 +1254,14 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
         </table>
 
         <?php else : // Requested subtab doesn't have icons enabled or doesn't exist ?>
-            <script type="text/javascript">
+            <?php ob_start(); ?>
                 // Redirect to first available taxonomy with icons or back to general tab
                 <?php if ( ! empty( $sorted_taxonomies ) ) : ?>
                 window.location.href = '?page=hypertaxonomy&tab=icons&icons_subtab=<?php echo esc_js( $sorted_taxonomies[0] ); ?>';
                 <?php else : ?>
                 window.location.href = '?page=hypertaxonomy&tab=features';
                 <?php endif; ?>
-            </script>
+            <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
         <?php endif; // End of icon settings conditional ?>
 
         <?php
@@ -1517,6 +1270,8 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
     /**
      * Render Performance tab
+     *
+     * @since 1.0.0
      */
     private function render_search_tab() {
         $options = $this->get_options();
@@ -1528,7 +1283,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
         $search_taxonomies = htax_get_enabled_taxonomies_with_search();
 
         // Check if we have custom taxonomies with search enhancement
-        $has_custom_flat_search = false;
+        $has_custom_flat_search         = false;
         $has_custom_hierarchical_search = false;
         foreach ( $search_taxonomies as $taxonomy ) {
             if ( ! in_array( $taxonomy, array( 'post_tag', 'category' ), true ) ) {
@@ -1568,10 +1323,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     <?php esc_html_e( 'General', 'hypertaxonomy' ); ?>
                 </a>
             </li>
-            <?php foreach ( $search_taxonomies as $taxonomy ) :
+            <?php
+            foreach ( $search_taxonomies as $taxonomy ) :
                 $tax_obj = get_taxonomy( $taxonomy );
-                if ( ! $tax_obj ) continue;
-            ?>
+                if ( ! $tax_obj ) {
+                    continue;
+                }
+                ?>
             <li>
                 <a href="?page=hypertaxonomy&tab=search&search_subtab=<?php echo esc_attr( $taxonomy ); ?>"
                    class="<?php echo $search_subtab === $taxonomy ? 'current' : ''; ?>">
@@ -1605,9 +1363,9 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                 <th scope="row"><?php esc_html_e( 'Indexed Post Types', 'hypertaxonomy' ); ?></th>
                 <td>
                     <?php
-                    $indexed     = isset( $options['indexed_post_types'] ) ? (array) $options['indexed_post_types'] : array( 'post', 'page' );
-                    $post_types  = get_post_types( array( 'public' => true ), 'objects' );
-                    $skip_types  = array( 'attachment' );
+                    $indexed    = htax_get_indexed_post_types();
+                    $post_types = get_post_types( array( 'public' => true ), 'objects' );
+                    $skip_types = array( 'attachment' );
                     foreach ( $post_types as $pt_slug => $pt_obj ) :
                         if ( in_array( $pt_slug, $skip_types, true ) ) {
                             continue;
@@ -1646,7 +1404,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             <tr>
                 <th scope="row"><?php esc_html_e( 'Default Match Mode', 'hypertaxonomy' ); ?></th>
                 <td>
-                    <?php $default_match = isset( $options['default_match_mode'] ) ? $options['default_match_mode'] : 'any'; ?>
+                    <?php $default_match = htax_get_default_match_mode(); ?>
                     <label style="margin-right: 16px;">
                         <input type="radio"
                                name="htax_settings[default_match_mode]"
@@ -1671,9 +1429,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                 <th scope="row"><?php esc_html_e( 'Term Relationship Expansion', 'hypertaxonomy' ); ?></th>
                 <td>
                     <?php
-                    $expand_types = isset( $options['search_expand_types'] )
-                        ? (array) $options['search_expand_types']
-                        : array( 'container', 'hierarchy', 'redirect_target' );
+                    $expand_types = htax_get_default_expand_types();
                     ?>
                     <label style="display: block; margin-bottom: 4px;">
                         <input type="checkbox"
@@ -1707,9 +1463,9 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                 <td>
                     <input type="text"
                            name="htax_settings[enhanced_search_orderby]"
-                           value="<?php echo esc_attr( ! empty( $options['enhanced_search_orderby'] ) ? $options['enhanced_search_orderby'] : 'relevance:desc,date:desc' ); ?>"
+                           value="<?php echo esc_attr( $options['enhanced_search_orderby'] ); ?>"
                            class="regular-text"
-                           placeholder="relevance:desc,date:desc" />
+                           placeholder="<?php echo esc_attr( HTAX_DEFAULT_ORDERBY ); ?>" />
                     <p class="description">
                         <?php esc_html_e( 'Default sort order for enhanced search: relevance:desc,date:desc', 'hypertaxonomy' ); ?><br/>
                         <?php esc_html_e( 'Valid fields: relevance, date, modified, title, author, comment_count, last_comment, last_activity, ID', 'hypertaxonomy' ); ?><br/>
@@ -1729,7 +1485,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[relevance_multipliers][title]"
-                                       value="<?php echo esc_attr( isset( $options['relevance_multipliers']['title'] ) ? $options['relevance_multipliers']['title'] : 1.0 ); ?>"
+                                       value="<?php echo esc_attr( $options['relevance_multipliers']['title'] ); ?>"
                                        min="0" max="1" step="0.05" style="width: 60px;" />
                             </td>
                         </tr>
@@ -1738,7 +1494,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[relevance_multipliers][content]"
-                                       value="<?php echo esc_attr( isset( $options['relevance_multipliers']['content'] ) ? $options['relevance_multipliers']['content'] : 0.8 ); ?>"
+                                       value="<?php echo esc_attr( $options['relevance_multipliers']['content'] ); ?>"
                                        min="0" max="1" step="0.05" style="width: 60px;" />
                             </td>
                         </tr>
@@ -1747,7 +1503,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[relevance_multipliers][excerpt]"
-                                       value="<?php echo esc_attr( isset( $options['relevance_multipliers']['excerpt'] ) ? $options['relevance_multipliers']['excerpt'] : 0.7 ); ?>"
+                                       value="<?php echo esc_attr( $options['relevance_multipliers']['excerpt'] ); ?>"
                                        min="0" max="1" step="0.05" style="width: 60px;" />
                             </td>
                         </tr>
@@ -1807,13 +1563,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                 }
             }
             $selected_model    = htax_get_strength_model();
-            $saved_model       = isset( $options['strength_model'] ) ? (string) $options['strength_model'] : HTAX_DEFAULT_STRENGTH_MODEL;
+            $saved_model       = (string) $options['strength_model'];
             $external_coverage = array();
             foreach ( $strength_models as $model_key => $model_args ) {
                 if ( HTAX_DEFAULT_STRENGTH_MODEL === $model_key ) {
                     continue;
                 }
-                $by_taxonomy = htax_get_strength_model_coverage( $model_key );
+                $by_taxonomy                     = htax_get_strength_model_coverage( $model_key );
                 $external_coverage[ $model_key ] = array(
                     'by_taxonomy' => $by_taxonomy,
                     'scored'      => (int) array_sum( wp_list_pluck( $by_taxonomy, 'scored' ) ),
@@ -1823,12 +1579,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             $panel_style = function ( $model_key ) use ( $selected_model ) {
                 return $model_key === $selected_model ? '' : 'display:none;';
             };
-            ?>
+    ?>
             <tr>
                 <th scope="row"><label for="htax-strength-model"><?php esc_html_e( 'Strength Model', 'hypertaxonomy' ); ?></label></th>
                 <td>
                     <select name="htax_settings[strength_model]" id="htax-strength-model" <?php disabled( count( $strength_models ) < 2 ); ?>>
-                        <?php foreach ( $strength_models as $model_key => $model_args ) :
+                        <?php
+                        foreach ( $strength_models as $model_key => $model_args ) :
                             $label = $model_args['label'];
                             if ( ! empty( $model_args['inactive'] ) ) {
                                 $label = sprintf(
@@ -1853,11 +1610,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     <input type="hidden" name="htax_settings[strength_model_changed]" id="htax-strength-model-changed" value="0" />
                     <?php if ( $saved_model !== $selected_model ) : ?>
                         <p class="description" style="color:#996800;">
-                            <?php echo esc_html( sprintf(
+                            <?php
+                            echo esc_html( sprintf(
                                 /* translators: %s: strength model key */
                                 __( 'The selected model "%s" is inactive (its plugin may be deactivated), so the built-in model is in use. It takes effect again when its plugin is reactivated.', 'hypertaxonomy' ),
                                 $saved_model
-                            ) ); ?>
+                            ) );
+                            ?>
                         </p>
                     <?php endif; ?>
                     <p class="description">
@@ -1898,78 +1657,93 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     $total_pairs       = (int) array_sum( wp_list_pluck( (array) $pairs_by_taxonomy, 'pairs' ) );
                     $missing           = max( 0, $eligible - $indexed );
                     $pct               = $eligible > 0 ? (int) floor( $indexed / $eligible * 100 ) : 100;
-                    $color             = $missing === 0 ? '#46b450' : ( $missing < 10 ? '#ffb900' : '#d63638' );
+                    $color             = 0 === $missing ? '#46b450' : ( $missing < 10 ? '#ffb900' : '#d63638' );
                     ?>
                     <span style="color:<?php echo esc_attr( $color ); ?>; font-weight:600;">
                         <?php echo esc_html( number_format_i18n( $indexed ) ); ?> / <?php echo esc_html( number_format_i18n( $eligible ) ); ?>
                         <?php /* translators: %d: percentage of posts indexed */ echo esc_html( sprintf( __( 'posts indexed (%d%%)', 'hypertaxonomy' ), $pct ) ); ?>
                     </span>
                     <br><span style="font-weight:600;">
-                        <?php echo esc_html( sprintf(
+                        <?php
+                        echo esc_html( sprintf(
                             /* translators: 1: number of post-term pairs, 2: number of rows in the term relationship index */
                             _n( '%1$s post–term pair (%2$s index rows)', '%1$s post–term pairs (%2$s index rows)', $total_pairs, 'hypertaxonomy' ),
                             number_format_i18n( $total_pairs ),
                             number_format_i18n( $term_rows )
-                        ) ); ?>
+                        ) );
+                        ?>
                     </span>
-                    <?php foreach ( (array) $pairs_by_taxonomy as $pairs_row ) :
+                    <?php
+                    foreach ( (array) $pairs_by_taxonomy as $pairs_row ) :
                         $pairs_tax_obj = get_taxonomy( $pairs_row->taxonomy );
                         ?>
                         <br><span style="color:#666;font-size:12px;">
-                            <?php echo esc_html( sprintf(
+                            <?php
+                            echo esc_html( sprintf(
                                 /* translators: 1: taxonomy name, 2: number of post-term pairs */
                                 __( '%1$s: %2$s', 'hypertaxonomy' ),
                                 $pairs_tax_obj ? $pairs_tax_obj->labels->name : $pairs_row->taxonomy,
                                 number_format_i18n( (int) $pairs_row->pairs )
-                            ) ); ?>
+                            ) );
+                            ?>
                         </span>
                     <?php endforeach; ?>
                     <?php if ( $missing > 0 ) : ?>
                         <br><span style="color:#d63638;">
-                            <?php echo esc_html( sprintf(
+                            <?php
+                            echo esc_html( sprintf(
                                 /* translators: %d: number of posts */
                                 _n( '%d post is missing from the index — rebuild to include it.', '%d posts are missing from the index — rebuild to include them.', $missing, 'hypertaxonomy' ),
                                 $missing
-                            ) ); ?>
+                            ) );
+                            ?>
                         </span>
                     <?php endif; ?>
                     </div>
 
-                    <?php foreach ( $external_coverage as $model_key => $cov ) :
+                    <?php
+                    foreach ( $external_coverage as $model_key => $cov ) :
                         $unscored  = max( 0, $cov['total'] - $cov['scored'] );
                         $model_pct = $cov['total'] > 0 ? (int) floor( $cov['scored'] / $cov['total'] * 100 ) : 0;
                         $color     = 0 === $unscored && $cov['total'] > 0 ? '#46b450' : '#d63638';
                         ?>
                         <div class="htax-strength-model-panel" data-model="<?php echo esc_attr( $model_key ); ?>" style="<?php echo esc_attr( $panel_style( $model_key ) ); ?>">
                             <span style="color:<?php echo esc_attr( $color ); ?>; font-weight:600;">
-                                <?php echo esc_html( sprintf(
+                                <?php
+                                echo esc_html( sprintf(
                                     /* translators: 1: scored post-term pairs, 2: total post-term pairs, 3: percentage */
                                     __( '%1$s / %2$s post–term pairs scored (%3$d%%)', 'hypertaxonomy' ),
                                     number_format_i18n( $cov['scored'] ),
                                     number_format_i18n( $cov['total'] ),
                                     $model_pct
-                                ) ); ?>
+                                ) );
+                                ?>
                             </span>
-                            <?php foreach ( $cov['by_taxonomy'] as $cov_taxonomy => $counts ) :
+                            <?php
+                            foreach ( $cov['by_taxonomy'] as $cov_taxonomy => $counts ) :
                                 $cov_tax_obj = get_taxonomy( $cov_taxonomy );
                                 ?>
                                 <br><span style="color:#666;font-size:12px;">
-                                    <?php echo esc_html( sprintf(
+                                    <?php
+                                    echo esc_html( sprintf(
                                         /* translators: 1: taxonomy name, 2: scored pairs, 3: total pairs */
                                         __( '%1$s: %2$s / %3$s', 'hypertaxonomy' ),
                                         $cov_tax_obj ? $cov_tax_obj->labels->name : $cov_taxonomy,
                                         number_format_i18n( $counts['scored'] ),
                                         number_format_i18n( $counts['total'] )
-                                    ) ); ?>
+                                    ) );
+                                    ?>
                                 </span>
                             <?php endforeach; ?>
                             <?php if ( $unscored > 0 ) : ?>
                                 <br><span style="color:#d63638;">
-                                    <?php echo esc_html( sprintf(
+                                    <?php
+                                    echo esc_html( sprintf(
                                         /* translators: %s: number of unscored post-term pairs */
                                         _n( '%s post–term pair is not scored yet.', '%s post–term pairs are not scored yet.', $unscored, 'hypertaxonomy' ),
                                         number_format_i18n( $unscored )
-                                    ) ); ?>
+                                    ) );
+                                    ?>
                                     <?php if ( ! empty( $strength_models[ $model_key ]['inactive'] ) ) : ?>
                                         <?php esc_html_e( 'This model is inactive and can\'t be selected.', 'hypertaxonomy' ); ?>
                                     <?php elseif ( $model_key !== $selected_model ) : ?>
@@ -2009,11 +1783,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             </button>
                             <span class="htax-clear-strength-model-status" style="margin-left:8px;"></span>
                             <p class="description">
-                                <?php echo esc_html( sprintf(
+                                <?php
+                                echo esc_html( sprintf(
                                     /* translators: %s: strength model name */
                                     __( 'Scores for "%s" are produced by the plugin that provides this model, so HyperTaxonomy can\'t rebuild them — to rescore posts, use that plugin\'s own tools. Clear Scores removes every score stored for this model; if it is the selected strength model, the selection switches back to the built-in model.', 'hypertaxonomy' ),
                                     $strength_models[ $model_key ]['label']
-                                ) ); ?>
+                                ) );
+                                ?>
                             </p>
                         </div>
                     <?php endforeach; ?>
@@ -2021,63 +1797,48 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             </tr>
         </table>
 
-        <?php elseif ( in_array( $search_subtab, $search_taxonomies, true ) ) :
+            <?php
+        elseif ( in_array( $search_subtab, $search_taxonomies, true ) ) :
             // Per-taxonomy relevance weights sub-tab
             $taxonomy = $search_subtab;
-            $tax_obj = get_taxonomy( $taxonomy );
+            $tax_obj  = get_taxonomy( $taxonomy );
             if ( ! $tax_obj ) {
                 echo '<p>' . esc_html__( 'Invalid taxonomy.', 'hypertaxonomy' ) . '</p>';
                 return;
             }
-
-            // Get current weights for this taxonomy
-            $tax_weights = isset( $options['relevance_multipliers']['taxonomies'][$taxonomy] )
-                ? $options['relevance_multipliers']['taxonomies'][$taxonomy]
-                : array( 'text_match' => 0.6, 'widget_selected' => 1.2 );
             ?>
 
         <table class="form-table" role="presentation">
-            <?php if ( htax_taxonomy_has_feature( $taxonomy, 'redirects' ) && htax_taxonomy_has_feature( $taxonomy, 'search_enhancement' ) ) :
-            ?>
+            <?php
+            if ( htax_taxonomy_has_feature( $taxonomy, 'redirects' ) && htax_taxonomy_has_feature( $taxonomy, 'search_enhancement' ) ) :
+                ?>
 
             <tr>
                 <th scope="row"><?php esc_html_e( 'Relevance Weights', 'hypertaxonomy' ); ?></th>
                 <td>
                     <p class="description" style="margin-top: 0;">
-                        <?php printf(
+                        <?php
+                        printf(
                             /* translators: %s: taxonomy name, plural and lowercase */
                             esc_html__( 'Configure how much weight to give to %s matches in search results.', 'hypertaxonomy' ),
                             esc_html( mb_strtolower( $tax_obj->labels->name, 'UTF-8' ) )
-                        ); ?>
+                        );
+                        ?>
                     </p>
                     <?php
-                    // Get weights with proper defaults
-                    $is_hierarchical = is_taxonomy_hierarchical( $taxonomy );
+                    $is_hierarchical        = is_taxonomy_hierarchical( $taxonomy );
                     $has_term_relationships = htax_taxonomy_has_feature( $taxonomy, 'term_relationships' );
-                    $has_term_groups = htax_taxonomy_has_feature( $taxonomy, 'group_assignment' );
-                    $has_redirects = htax_taxonomy_has_feature( $taxonomy, 'redirects' );
-                    $is_core_taxonomy = in_array( $taxonomy, array( 'post_tag', 'category' ), true );
-                    $show_text_column = $is_core_taxonomy; // Only show name/description weight columns for core taxonomies
+                    $has_term_groups        = htax_taxonomy_has_feature( $taxonomy, 'group_assignment' );
+                    $has_redirects          = htax_taxonomy_has_feature( $taxonomy, 'redirects' );
+                    $is_core_taxonomy       = in_array( $taxonomy, array( 'post_tag', 'category' ), true );
+                    $show_text_column       = $is_core_taxonomy; // Only show name/description weight columns for core taxonomies
 
-                    $use_description = isset( $tax_weights['use_description'] ) ? (bool) $tax_weights['use_description'] : false;
-
-                    // Unsaved weights fall back to the values search and the index use.
-                    $default_weights = htax_get_default_relevance_weights( $taxonomy );
-                    $direct_weights  = isset( $tax_weights['direct'] ) ? $tax_weights['direct'] : $default_weights['direct'];
-                    if ( $is_hierarchical ) {
-                        $hierarchy_weights = isset( $tax_weights['hierarchy'] ) ? $tax_weights['hierarchy'] : $default_weights['hierarchy'];
-                    }
-                    $container_weights = isset( $tax_weights['container'] ) ? $tax_weights['container'] : $default_weights['container'];
-                    $redirect_weights  = isset( $tax_weights['redirect'] )  ? $tax_weights['redirect']  : $default_weights['redirect'];
-                    // Ensure description key exists in loaded weights (upgrade path for saved settings without it).
-                    foreach ( array( 'direct_weights', 'container_weights', 'redirect_weights' ) as $wvar ) {
-                        if ( ! isset( $$wvar['description'] ) ) {
-                            $$wvar['description'] = round( (float) ( $$wvar['text'] ?? 0.5 ) * 0.7, 2 );
-                        }
-                    }
-                    if ( $is_hierarchical && ! isset( $hierarchy_weights['description'] ) ) {
-                        $hierarchy_weights['description'] = round( (float) ( $hierarchy_weights['text'] ?? 0.4 ) * 0.7, 2 );
-                    }
+                    $tax_weights       = htax_get_relevance_weights( $taxonomy );
+                    $use_description   = $tax_weights['use_description'];
+                    $direct_weights    = $tax_weights['direct'];
+                    $hierarchy_weights = $tax_weights['hierarchy'] ?? array();
+                    $container_weights = $tax_weights['container'];
+                    $redirect_weights  = $tax_weights['redirect'];
                     ?>
                     <p>
                         <label>
@@ -2249,7 +2010,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <strong><?php esc_html_e( 'Text Search Matching:', 'hypertaxonomy' ); ?></strong> <?php esc_html_e( 'Posts are indexed with all their associated terms (direct assignments, hierarchy, inclusions, redirects). When a user searches for text, MySQL\'s FULLTEXT engine matches against all indexed term names and automatically scores higher when the search term appears in multiple places. Our tier weights then multiply these base scores to calculate final relevance.', 'hypertaxonomy' ); ?>
                     </p>
                     <?php if ( $show_text_column ) : ?>
-                    <script>
+                        <?php ob_start(); ?>
                     (function() {
                         var cb = document.getElementById('htax-use-desc-<?php echo esc_js( $taxonomy ); ?>');
                         if ( ! cb ) { return; }
@@ -2260,7 +2021,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             }
                         });
                     })();
-                    </script>
+                        <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
                     <?php endif; ?>
                     <button type="button"
                             class="button htax-reset-weights"
@@ -2269,7 +2030,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             data-inclusion="<?php echo $has_term_relationships ? 'true' : 'false'; ?>"
                             data-tag-groups="<?php echo $has_term_groups ? 'true' : 'false'; ?>"
                             data-show-text="<?php echo $show_text_column ? 'true' : 'false'; ?>"
-                            data-defaults="<?php echo esc_attr( wp_json_encode( $default_weights ) ); ?>"
+                            data-defaults="<?php echo esc_attr( wp_json_encode( htax_get_relevance_weights( $taxonomy, array( 'relevance_multipliers' => array( 'custom_taxonomies_text' => $options['relevance_multipliers']['custom_taxonomies_text'] ) ) ) ) ); ?>"
                             style="margin-top: 12px;">
                         <?php esc_html_e( 'Reset to Default Values', 'hypertaxonomy' ); ?>
                     </button>
@@ -2279,23 +2040,13 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             <?php endif; ?>
         </table>
 
-        <?php elseif ( 'custom_flat' === $search_subtab ) :
+            <?php
+        elseif ( 'custom_flat' === $search_subtab ) :
             // Custom flat taxonomies text match weights
-            $cft = isset( $options['relevance_multipliers']['custom_taxonomies_text']['flat'] )
-                ? $options['relevance_multipliers']['custom_taxonomies_text']['flat']
-                : array();
-            $custom_flat_use_desc = isset( $cft['use_description'] ) ? (bool) $cft['use_description'] : false;
-            $custom_flat_weights  = array(
-                'direct'    => $cft['direct']    ?? 0.6,
-                'container' => $cft['container'] ?? 0.5,
-                'redirect'  => $cft['redirect']  ?? 0.35,
-            );
-            $custom_flat_desc = isset( $cft['description'] ) ? $cft['description'] : array();
-            $custom_flat_desc_weights = array(
-                'direct'    => $custom_flat_desc['direct']    ?? round( $custom_flat_weights['direct']    * 0.7, 2 ),
-                'container' => $custom_flat_desc['container'] ?? round( $custom_flat_weights['container'] * 0.7, 2 ),
-                'redirect'  => $custom_flat_desc['redirect']  ?? round( $custom_flat_weights['redirect']  * 0.7, 2 ),
-            );
+            $cft                      = $options['relevance_multipliers']['custom_taxonomies_text']['flat'];
+            $custom_flat_use_desc     = ! empty( $cft['use_description'] );
+            $custom_flat_weights      = array_intersect_key( $cft, array_flip( array( 'direct', 'container', 'redirect' ) ) );
+            $custom_flat_desc_weights = $cft['description'];
             ?>
 
         <table class="form-table" role="presentation">
@@ -2384,7 +2135,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     <p class="description" style="margin-top: 12px;">
                         <?php esc_html_e( 'These weights apply globally to all custom flat taxonomies during indexed text search. Explicit selection weights are configured per-taxonomy. The "Match term descriptions" checkbox can be overridden per-taxonomy in each taxonomy\'s own tab.', 'hypertaxonomy' ); ?>
                     </p>
-                    <script>
+                    <?php ob_start(); ?>
                     (function() {
                         var cb = document.getElementById('htax-use-desc-custom-flat');
                         if ( ! cb ) { return; }
@@ -2395,30 +2146,18 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             }
                         });
                     })();
-                    </script>
+                    <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
                 </td>
             </tr>
         </table>
 
-        <?php elseif ( 'custom_hierarchical' === $search_subtab ) :
+            <?php
+        elseif ( 'custom_hierarchical' === $search_subtab ) :
             // Custom hierarchical taxonomies text match weights
-            $cht = isset( $options['relevance_multipliers']['custom_taxonomies_text']['hierarchical'] )
-                ? $options['relevance_multipliers']['custom_taxonomies_text']['hierarchical']
-                : array();
-            $custom_hier_use_desc = isset( $cht['use_description'] ) ? (bool) $cht['use_description'] : false;
-            $custom_hier_weights  = array(
-                'direct'    => $cht['direct']    ?? 0.5,
-                'hierarchy' => $cht['hierarchy'] ?? 0.4,
-                'container' => $cht['container'] ?? 0.35,
-                'redirect'  => $cht['redirect']  ?? 0.3,
-            );
-            $custom_hier_desc = isset( $cht['description'] ) ? $cht['description'] : array();
-            $custom_hier_desc_weights = array(
-                'direct'    => $custom_hier_desc['direct']    ?? round( $custom_hier_weights['direct']    * 0.7, 2 ),
-                'hierarchy' => $custom_hier_desc['hierarchy'] ?? round( $custom_hier_weights['hierarchy'] * 0.7, 2 ),
-                'container' => $custom_hier_desc['container'] ?? round( $custom_hier_weights['container'] * 0.7, 2 ),
-                'redirect'  => $custom_hier_desc['redirect']  ?? round( $custom_hier_weights['redirect']  * 0.7, 2 ),
-            );
+            $cht                      = $options['relevance_multipliers']['custom_taxonomies_text']['hierarchical'];
+            $custom_hier_use_desc     = ! empty( $cht['use_description'] );
+            $custom_hier_weights      = array_intersect_key( $cht, array_flip( array( 'direct', 'hierarchy', 'container', 'redirect' ) ) );
+            $custom_hier_desc_weights = $cht['description'];
             ?>
 
         <table class="form-table" role="presentation">
@@ -2525,7 +2264,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     <p class="description" style="margin-top: 12px;">
                         <?php esc_html_e( 'These weights apply globally to all custom hierarchical taxonomies during indexed text search. Explicit selection weights are configured per-taxonomy. The "Match term descriptions" checkbox can be overridden per-taxonomy in each taxonomy\'s own tab.', 'hypertaxonomy' ); ?>
                     </p>
-                    <script>
+                    <?php ob_start(); ?>
                     (function() {
                         var cb = document.getElementById('htax-use-desc-custom-hier');
                         if ( ! cb ) { return; }
@@ -2536,23 +2275,28 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             }
                         });
                     })();
-                    </script>
+                    <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
                 </td>
             </tr>
         </table>
 
         <?php else : // Invalid search subtab - redirect to general ?>
-            <script type="text/javascript">
+            <?php ob_start(); ?>
                 window.location.href = '?page=hypertaxonomy&tab=search&search_subtab=general';
-            </script>
+            <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
         <?php endif; ?>
         <?php
         return true; // Has content to save
     }
 
 
+    /**
+     * Render the Cache tab: cache durations and the controls to clear each cache.
+     *
+     * @since 1.0.0
+     */
     private function render_cache_tab() {
-        $options = $this->get_options();
+        $options        = $this->get_options();
         $cache_settings = $options['cache_settings'];
         ?>
         <input type="hidden" name="htax_settings[_cache_tab_present]" value="1" />
@@ -2591,12 +2335,12 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[cache_settings][autocomplete_cache_duration]"
-                                       value="<?php echo esc_attr( $cache_settings['autocomplete_cache_duration'] ?? 300 ); ?>"
+                                       value="<?php echo esc_attr( $cache_settings['autocomplete_cache_duration'] ); ?>"
                                        min="60" max="86400" style="width: 80px;" />
                                 <?php esc_html_e( 'seconds', 'hypertaxonomy' ); ?>
                             </td>
                             <td style="padding-left: 12px; color: #646970; font-size: 12px;">
-                                <?php esc_html_e( 'Tag and term autocomplete suggestions in the admin post editor.', 'hypertaxonomy' ); ?>
+                                <?php esc_html_e( 'Term autocomplete suggestions on term edit screens and the Merge Terms page.', 'hypertaxonomy' ); ?>
                             </td>
                             <td style="padding-left: 12px;">
                                 <a href="<?php echo esc_url( $type_base . 'autocomplete' ); ?>" class="button button-small"><?php esc_html_e( 'Clear', 'hypertaxonomy' ); ?></a>
@@ -2609,7 +2353,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[cache_settings][relationship_cache_duration]"
-                                       value="<?php echo esc_attr( $cache_settings['relationship_cache_duration'] ?? 0 ); ?>"
+                                       value="<?php echo esc_attr( $cache_settings['relationship_cache_duration'] ); ?>"
                                        min="0" max="2592000" style="width: 80px;" />
                                 <?php esc_html_e( 'seconds', 'hypertaxonomy' ); ?>
                             </td>
@@ -2627,7 +2371,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[cache_settings][sticky_cache_duration]"
-                                       value="<?php echo esc_attr( $cache_settings['sticky_cache_duration'] ?? 0 ); ?>"
+                                       value="<?php echo esc_attr( $cache_settings['sticky_cache_duration'] ); ?>"
                                        min="0" max="2592000" style="width: 80px;" />
                                 <?php esc_html_e( 'seconds', 'hypertaxonomy' ); ?>
                             </td>
@@ -2645,12 +2389,12 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             <td>
                                 <input type="number"
                                        name="htax_settings[cache_settings][shortcode_cache_duration]"
-                                       value="<?php echo esc_attr( $cache_settings['shortcode_cache_duration'] ?? HOUR_IN_SECONDS ); ?>"
+                                       value="<?php echo esc_attr( $cache_settings['shortcode_cache_duration'] ); ?>"
                                        min="0" max="2592000" style="width: 80px;" />
                                 <?php esc_html_e( 'seconds', 'hypertaxonomy' ); ?>
                             </td>
                             <td style="padding-left: 12px; color: #646970; font-size: 12px;">
-                                <?php esc_html_e( '[ht_post_list] and [ht_related_posts] rendered output. 0 = never expire (use Clear below when posts change).', 'hypertaxonomy' ); ?>
+                                <?php esc_html_e( '[htax_post_list] and [htax_related_posts] query results (post IDs and totals), cleared when their posts or terms change. 0 = keep them until then (at most 30 days); pages loaded over AJAX are kept a day at most.', 'hypertaxonomy' ); ?>
                             </td>
                             <td style="padding-left: 12px;">
                                 <a href="<?php echo esc_url( $type_base . 'shortcode' ); ?>" class="button button-small"><?php esc_html_e( 'Clear', 'hypertaxonomy' ); ?></a>
@@ -2678,6 +2422,8 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
     /**
      * Render Export / Import tab with its subtabs (Export, Import, Migrate, Sync).
+     *
+     * @since 1.0.0
      */
     private function render_export_import_tab() {
         $valid_subtabs = array( 'export', 'import', 'migrate', 'sync' );
@@ -2721,12 +2467,30 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
     /**
      * Clear icon metadata for all terms in a taxonomy
      * Note: Does NOT delete the actual image files, only the term meta
+     *
+     * @since 1.0.0
      */
     private function render_advanced_tab() {
         $options = $this->get_options();
         ?>
         <input type="hidden" name="htax_settings[_advanced_tab_present]" value="1" />
         <table class="form-table" role="presentation">
+            <tr>
+                <th scope="row"><?php esc_html_e( 'Terms Menu Position', 'hypertaxonomy' ); ?></th>
+                <td>
+                    <label>
+                        <input type="checkbox"
+                               name="htax_settings[menu_below_posts]"
+                               value="1"
+                               <?php checked( ! empty( $options['menu_below_posts'] ) ); ?> />
+                        <?php esc_html_e( 'Show the Terms menu directly below Posts', 'hypertaxonomy' ); ?>
+                    </label>
+                    <p class="description">
+                        <?php esc_html_e( 'By default the Terms menu appears after the core WordPress menus, with other plugins. Turn this on if you work with terms as often as with posts.', 'hypertaxonomy' ); ?>
+                    </p>
+                </td>
+            </tr>
+
             <tr>
                 <th scope="row"><?php esc_html_e( 'Concurrent Edit Locking', 'hypertaxonomy' ); ?></th>
                 <td>
@@ -2750,7 +2514,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <input type="checkbox"
                                name="htax_settings[preload_editor_terms]"
                                value="1"
-                               <?php checked( ! isset( $options['preload_editor_terms'] ) || ! empty( $options['preload_editor_terms'] ) ); ?> />
+                               <?php checked( ! empty( $options['preload_editor_terms'] ) ); ?> />
                         <?php esc_html_e( 'Pre-load assigned tag data from PHP to avoid per-term REST requests', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
@@ -2783,7 +2547,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                                id="htax-content-tag-suggestions"
                                name="htax_settings[content_tag_suggestions]"
                                value="1"
-                               <?php checked( ! isset( $options['content_tag_suggestions'] ) || ! empty( $options['content_tag_suggestions'] ) ); ?> />
+                               <?php checked( ! empty( $options['content_tag_suggestions'] ) ); ?> />
                         <?php esc_html_e( 'Replace "most used tags" suggestions in the post editor with suggestions based on the post content', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
@@ -2798,14 +2562,14 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                                id="htax-ignore-words"
                                name="htax_settings[tag_suggestion_ignore_words]"
                                class="regular-text"
-                               value="<?php echo esc_attr( $options['tag_suggestion_ignore_words'] ?? '' ); ?>"
+                               value="<?php echo esc_attr( $options['tag_suggestion_ignore_words'] ); ?>"
                                placeholder="<?php esc_attr_e( 'e.g. post, page, article, the, a', 'hypertaxonomy' ); ?>"
-                               <?php disabled( isset( $options['content_tag_suggestions'] ) && empty( $options['content_tag_suggestions'] ) ); ?> />
+                               <?php disabled( empty( $options['content_tag_suggestions'] ) ); ?> />
                         <p class="description">
                             <?php esc_html_e( 'Comma-separated. Occurrences of these words are removed from the post text before matching.', 'hypertaxonomy' ); ?>
                         </p>
                     </div>
-                    <script>
+                    <?php ob_start(); ?>
                     ( function() {
                         var cb    = document.getElementById( 'htax-content-tag-suggestions' );
                         var input = document.getElementById( 'htax-ignore-words' );
@@ -2815,7 +2579,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                             } );
                         }
                     } )();
-                    </script>
+                    <?php htax_add_inline_script( 'settings', ob_get_clean() ); ?>
                 </td>
             </tr>
 
@@ -2842,7 +2606,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <input type="checkbox"
                                name="htax_settings[advertise_ht_presence]"
                                value="1"
-                               <?php checked( ! isset( $options['advertise_ht_presence'] ) || ! empty( $options['advertise_ht_presence'] ) ); ?> />
+                               <?php checked( ! empty( $options['advertise_ht_presence'] ) ); ?> />
                         <?php esc_html_e( 'Add X-HyperTaxonomy header to REST API responses', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
@@ -2858,7 +2622,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <input type="checkbox"
                                name="htax_settings[rest_include_relationship_data]"
                                value="1"
-                               <?php checked( ! isset( $options['rest_include_relationship_data'] ) || ! empty( $options['rest_include_relationship_data'] ) ); ?> />
+                               <?php checked( ! empty( $options['rest_include_relationship_data'] ) ); ?> />
                         <?php esc_html_e( 'Include term inclusion and synonym relationships in REST term responses', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
@@ -2874,7 +2638,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         <input type="checkbox"
                                name="htax_settings[rest_peer_sync_enabled]"
                                value="1"
-                               <?php checked( ! isset( $options['rest_peer_sync_enabled'] ) || ! empty( $options['rest_peer_sync_enabled'] ) ); ?> />
+                               <?php checked( ! empty( $options['rest_peer_sync_enabled'] ) ); ?> />
                         <?php esc_html_e( 'Expose custom relationship type definitions via REST and include custom term relationships in REST term responses', 'hypertaxonomy' ); ?>
                     </label>
                     <p class="description">
@@ -2952,7 +2716,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     }
                     ?>
                     <p class="description">
-                        <?php esc_html_e( 'System status report: database table presence, search index state, and configuration validity.', 'hypertaxonomy' ); ?>
+                        <?php esc_html_e( 'Checks that HyperTaxonomy’s database tables exist and that the Term Groups taxonomy is registered.', 'hypertaxonomy' ); ?>
                     </p>
                 </td>
             </tr>
@@ -2967,6 +2731,8 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
      */
     /**
      * Render External Links tab.
+     *
+     * @since 1.0.0
      */
     public function register_settings() {
         register_setting(
@@ -2983,14 +2749,25 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
     /**
      * Sanitize settings before saving
+     *
+     * @since 1.0.0
+     * @param array $input Submitted settings.
      */
     public function sanitize_settings( $input ) {
+        // Each save merges its tab into the stored settings, so two at once (two admins, or a
+        // save and another change to the settings) would undo one another. Hold the settings'
+        // lock until WordPress writes them, and merge into what is stored now.
+        if ( htax_lock_option_until_saved( 'htax_settings' ) ) {
+            htax_get_option_fresh( 'htax_settings', array() );
+            htax_clear_settings_request_caches();
+        }
+
         // Get existing options first to preserve unchanged values
         $existing = $this->get_options();
-        
+
         // Start with existing values
         $sanitized = $existing;
-        
+
         // Sanitize taxonomy settings - only update fields that were actually submitted
         if ( ! empty( $input['_general_tab_present'] ) ) {
             // Only update settings for taxonomies that are present in the form submission
@@ -3001,9 +2778,6 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             }
             if ( ! isset( $sanitized['taxonomy_features'] ) ) {
                 $sanitized['taxonomy_features'] = array();
-            }
-            if ( ! isset( $sanitized['show_redirect_counts'] ) ) {
-                $sanitized['show_redirect_counts'] = array();
             }
 
             // Get list of taxonomies being edited in this form submission
@@ -3027,7 +2801,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             if ( $is_overview ) {
                 foreach ( $editing_taxonomies as $taxonomy ) {
                     // If checkbox is present in input, it's checked; otherwise it's unchecked
-                    $sanitized['enabled_taxonomies'][$taxonomy] = isset( $input['enabled_taxonomies'][$taxonomy] ) && ! empty( $input['enabled_taxonomies'][$taxonomy] );
+                    $sanitized['enabled_taxonomies'][ $taxonomy ] = isset( $input['enabled_taxonomies'][ $taxonomy ] ) && ! empty( $input['enabled_taxonomies'][ $taxonomy ] );
                 }
             }
 
@@ -3035,29 +2809,29 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             // Overview subtab doesn't have feature checkboxes, only enable/disable checkboxes
             if ( ! $is_overview ) {
                 foreach ( $editing_taxonomies as $taxonomy ) {
-                // Get submitted features for this taxonomy (might be empty if all unchecked)
-                $features = isset( $input['taxonomy_features'][$taxonomy] ) && is_array( $input['taxonomy_features'][$taxonomy] )
-                    ? $input['taxonomy_features'][$taxonomy]
+                    // Get submitted features for this taxonomy (might be empty if all unchecked)
+                    $features = isset( $input['taxonomy_features'][ $taxonomy ] ) && is_array( $input['taxonomy_features'][ $taxonomy ] )
+                    ? $input['taxonomy_features'][ $taxonomy ]
                     : array();
 
-				// Get feature states (checkboxes not submitted = false)
-				$search_enhancement = ! empty( $features['search_enhancement'] );
-				$icons              = ! empty( $features['icons'] );
-				$visibility         = ! empty( $features['visibility'] );
-				$term_relationships = ! empty( $features['term_relationships'] );
-				$group_assignment   = ! empty( $features['group_assignment'] );
-				$redirects          = ! empty( $features['redirects'] );
-				$customize_archives = ! empty( $features['customize_archives'] );
+                    // Get feature states (checkboxes not submitted = false)
+                    $search_enhancement = ! empty( $features['search_enhancement'] );
+                    $icons              = ! empty( $features['icons'] );
+                    $visibility         = ! empty( $features['visibility'] );
+                    $term_relationships = ! empty( $features['term_relationships'] );
+                    $group_assignment   = ! empty( $features['group_assignment'] );
+                    $redirects          = ! empty( $features['redirects'] );
+                    $customize_archives = ! empty( $features['customize_archives'] );
 
-				// Check if term_relationships is being re-enabled and has non-zero container weights.
-				$old_term_relationships = isset( $existing['taxonomy_features'][$taxonomy]['term_relationships'] ) ? $existing['taxonomy_features'][$taxonomy]['term_relationships'] : false;
-				if ( ! $old_term_relationships && $term_relationships ) {
-					$multipliers = isset( $existing['relevance_multipliers']['taxonomies'][$taxonomy] ) ? $existing['relevance_multipliers']['taxonomies'][$taxonomy] : array();
-                    $has_container_weight = ( isset( $multipliers['container']['explicit'] ) && $multipliers['container']['explicit'] > 0 ) ||
+                    // Check if term_relationships is being re-enabled and has non-zero container weights.
+                    $old_term_relationships = isset( $existing['taxonomy_features'][ $taxonomy ]['term_relationships'] ) ? $existing['taxonomy_features'][ $taxonomy ]['term_relationships'] : false;
+                    if ( ! $old_term_relationships && $term_relationships ) {
+                        $multipliers          = isset( $existing['relevance_multipliers']['taxonomies'][ $taxonomy ] ) ? $existing['relevance_multipliers']['taxonomies'][ $taxonomy ] : array();
+                        $has_container_weight = ( isset( $multipliers['container']['explicit'] ) && $multipliers['container']['explicit'] > 0 ) ||
                                            ( isset( $multipliers['container']['text'] ) && $multipliers['container']['text'] > 0 );
 
-                    if ( $has_container_weight ) {
-                        add_settings_error(
+                        if ( $has_container_weight ) {
+                            add_settings_error(
                             'htax_settings',
                             'htax_term_relationships_reindex_needed',
                             sprintf(
@@ -3066,36 +2840,35 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                                 mb_strtolower( get_taxonomy( $taxonomy )->labels->name, 'UTF-8' )
                             ),
                             'warning'
-                        );
+                            );
+                        }
                     }
-                }
 
-				// Groups cannot participate in term relationships or be assigned to other groups.
-				if ( 'group' === $taxonomy ) {
-					$term_relationships = false;
-					$group_assignment   = false;
-					// Note: Groups CAN have redirects, icons, visibility, and archive customization.
-				}
+                    // Groups cannot participate in term relationships or be assigned to other groups.
+                    if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
+                        $term_relationships = false;
+                        $group_assignment   = false;
+                        // Note: Groups CAN have redirects, icons, visibility, and archive customization.
+                    }
 
-				$sanitized['taxonomy_features'][$taxonomy] = array(
-					'search_enhancement' => $search_enhancement,
-					'icons'              => $icons,
-					'visibility'         => $visibility,
-					'term_relationships' => $term_relationships,
-					'group_assignment'   => $group_assignment,
-					'redirects'          => $redirects,
-					'customize_archives' => $customize_archives,
-					'share_locations'    => ! empty( $features['share_locations'] ),
-				);
+                    $sanitized['taxonomy_features'][ $taxonomy ] = array(
+                        'search_enhancement' => $search_enhancement,
+                        'icons'              => $icons,
+                        'visibility'         => $visibility,
+                        'term_relationships' => $term_relationships,
+                        'group_assignment'   => $group_assignment,
+                        'redirects'          => $redirects,
+                        'customize_archives' => $customize_archives,
+                        'share_locations'    => ! empty( $features['share_locations'] ),
+                    );
                 } // end foreach editing_taxonomies
             } // end if not overview
-
         }
-        
+
         // Sanitize display settings
         if ( ! empty( $input['_display_tab_present'] ) ) {
             $sanitized['show_contributing_terms'] = ! empty( $input['show_contributing_terms'] );
-            
+
             // Sanitize template - ensure it contains %s
             // The template is appended directly to the archive title, so a leading space is
             // significant; sanitize_text_field() trims it, so restore one when present.
@@ -3104,39 +2877,38 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             if ( '' !== $template && preg_match( '/^\s/', $raw_template ) ) {
                 $template = ' ' . $template;
             }
-            if ( false === strpos( $template, '%s' ) ) {
-                /* translators: %s: comma-separated list of term names */
-                $template = __( ' (including: %s)', 'hypertaxonomy' );
+            // Without %s, or unchanged from the default, store '' so the translated default applies.
+            if ( false === strpos( $template, '%s' ) || htax_get_default_contributing_terms_template() === $template ) {
+                $template = '';
             }
             $sanitized['contributing_terms_template'] = $template;
 
-            $valid_visibility = array( 'all', 'post_editors', 'none' );
+            $valid_visibility                     = array( 'all', 'post_editors', 'none' );
             $sanitized['hidden_terms_visibility'] = isset( $input['hidden_terms_visibility'] ) &&
-                in_array( $input['hidden_terms_visibility'], $valid_visibility ) ?
+                in_array( $input['hidden_terms_visibility'], $valid_visibility, true ) ?
                 $input['hidden_terms_visibility'] : 'post_editors';
 
             $sanitized['disable_sticky_styles'] = ! empty( $input['disable_sticky_styles'] );
 
             // Sanitize max sticky posts - must be between 1 and 100
-            $max_sticky = isset( $input['max_sticky_posts'] ) ? intval( $input['max_sticky_posts'] ) : 10;
-            $max_sticky = max( 1, min( 100, $max_sticky ) );
+            $max_sticky                            = isset( $input['max_sticky_posts'] ) ? intval( $input['max_sticky_posts'] ) : 10;
+            $max_sticky                            = max( 1, min( 100, $max_sticky ) );
             $sanitized['max_sticky_posts']         = $max_sticky;
-            $sanitized['disable_shortcode_styles']   = ! empty( $input['disable_shortcode_styles'] );
-            $sanitized['show_archive_description']   = ! empty( $input['show_archive_description'] );
-            $sanitized['show_sticky_posts']          = ! empty( $input['show_sticky_posts'] );
+            $sanitized['disable_shortcode_styles'] = ! empty( $input['disable_shortcode_styles'] );
+            $sanitized['show_archive_description'] = ! empty( $input['show_archive_description'] );
+            $sanitized['show_sticky_posts']        = ! empty( $input['show_sticky_posts'] );
         }
 
         // Sanitize icons - per-taxonomy structure
         if ( ! empty( $input['_icons_tab_present'] ) ) {
-            $valid_styles = array( 'square', 'rounded', 'extra_rounded', 'circular', 'custom' );
+            $valid_styles  = array( 'square', 'rounded', 'extra_rounded', 'circular', 'custom' );
             $valid_display = array( 'always', 'when_available', 'never' );
 
             if ( ! isset( $sanitized['icon_settings'] ) ) {
                 $sanitized['icon_settings'] = array();
             }
 
-            // Get old settings to detect dimension changes (use already-loaded $existing, not a second get_option).
-            $old_icon_settings = isset( $existing['icon_settings'] ) ? $existing['icon_settings'] : array();
+            $icon_defaults = htax_get_default_icon_settings();
 
             // Process icon settings for each taxonomy
             if ( isset( $input['icon_settings'] ) && is_array( $input['icon_settings'] ) ) {
@@ -3147,87 +2919,80 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                         continue;
                     }
 
-                    // Initialize taxonomy settings array
-                    $sanitized['icon_settings'][$taxonomy] = array();
+                    // The settings in effect before this save, to detect size changes.
+                    $old = htax_get_icon_settings( $taxonomy );
 
-                    // Sanitize enabled checkbox
-                    $sanitized['icon_settings'][$taxonomy]['enabled'] = ! empty( $settings['enabled'] );
+                    // Width and height 16–512 px; small and medium sizes 1–99% of them.
+                    $new_width      = isset( $settings['width'] ) ? max( 16, min( 512, intval( $settings['width'] ) ) ) : $icon_defaults['width'];
+                    $new_height     = isset( $settings['height'] ) ? max( 16, min( 512, intval( $settings['height'] ) ) ) : $icon_defaults['height'];
+                    $new_medium_pct = isset( $settings['medium_pct'] ) ? max( 1, min( 99, intval( $settings['medium_pct'] ) ) ) : $icon_defaults['medium_pct'];
+                    $new_small_pct  = isset( $settings['small_pct'] ) ? max( 1, min( 99, intval( $settings['small_pct'] ) ) ) : $icon_defaults['small_pct'];
 
-                    // Sanitize display setting
-                    if ( isset( $settings['display'] ) && in_array( $settings['display'], $valid_display, true ) ) {
-                        $sanitized['icon_settings'][$taxonomy]['display'] = $settings['display'];
-                    } else {
-                        $sanitized['icon_settings'][$taxonomy]['display'] = 'when_available';
-                    }
-
-                    // Sanitize width and height (min: 16px, max: 512px)
-                    $new_width  = isset( $settings['width'] )  ? max( 16, min( 512, intval( $settings['width'] ) ) )  : 96;
-                    $new_height = isset( $settings['height'] ) ? max( 16, min( 512, intval( $settings['height'] ) ) ) : 96;
-
-                    $sanitized['icon_settings'][$taxonomy]['width']  = $new_width;
-                    $sanitized['icon_settings'][$taxonomy]['height'] = $new_height;
-
-                    // Sanitize small/medium size percentages (1–99)
-                    $new_medium_pct = isset( $settings['medium_pct'] ) ? max( 1, min( 99, intval( $settings['medium_pct'] ) ) ) : 50;
-                    $new_small_pct  = isset( $settings['small_pct'] )  ? max( 1, min( 99, intval( $settings['small_pct'] ) ) )  : 25;
-
-                    $sanitized['icon_settings'][$taxonomy]['medium_pct'] = $new_medium_pct;
-                    $sanitized['icon_settings'][$taxonomy]['small_pct']  = $new_small_pct;
+                    $sanitized['icon_settings'][ $taxonomy ] = array(
+                        'enabled'    => ! empty( $settings['enabled'] ),
+                        'display'    => in_array( $settings['display'] ?? '', $valid_display, true ) ? $settings['display'] : $icon_defaults['display'],
+                        'width'      => $new_width,
+                        'height'     => $new_height,
+                        'medium_pct' => $new_medium_pct,
+                        'small_pct'  => $new_small_pct,
+                    );
 
                     // Check if dimensions changed — clear all icon assignments for this taxonomy
                     $dimensions_changed = false;
-                    if ( isset( $old_icon_settings[$taxonomy] ) ) {
-                        $old_width  = isset( $old_icon_settings[$taxonomy]['width'] )  ? $old_icon_settings[$taxonomy]['width']  : 96;
-                        $old_height = isset( $old_icon_settings[$taxonomy]['height'] ) ? $old_icon_settings[$taxonomy]['height'] : 96;
+                    if ( $old['width'] !== $new_width || $old['height'] !== $new_height ) {
+                        $dimensions_changed = true;
+                        $svg_kept           = $this->clear_taxonomy_icon_metadata( $taxonomy );
+                        $tax_label          = mb_strtolower( get_taxonomy( $taxonomy )->labels->name, 'UTF-8' );
 
-                        if ( $old_width !== $new_width || $old_height !== $new_height ) {
-                            $dimensions_changed = true;
-                            $this->clear_taxonomy_icon_metadata( $taxonomy );
-
-                            add_settings_error(
-                                'htax_settings',
-                                'htax_icons_cleared',
-                                sprintf(
+                        add_settings_error(
+                            'htax_settings',
+                            'htax_icons_cleared',
+                            $svg_kept
+                                ? sprintf(
+                                    /* translators: 1: taxonomy name, plural and lowercase, 2: number of SVG icons */
+                                    _n(
+                                        'Icon dimensions changed for %1$s. Icons other than SVG have been unassigned (image files preserved). %2$d SVG icon scales to the new size and is still assigned.',
+                                        'Icon dimensions changed for %1$s. Icons other than SVG have been unassigned (image files preserved). %2$d SVG icons scale to the new size and are still assigned.',
+                                        $svg_kept,
+                                        'hypertaxonomy'
+                                    ),
+                                    $tax_label,
+                                    $svg_kept
+                                )
+                                : sprintf(
                                     /* translators: %s: taxonomy name, plural and lowercase */
                                     __( 'Icon dimensions changed for %s. All icon assignments have been cleared (image files preserved).', 'hypertaxonomy' ),
-                                    mb_strtolower( get_taxonomy( $taxonomy )->labels->name, 'UTF-8' )
+                                    $tax_label
                                 ),
-                                'warning'
-                            );
-                        }
+                            'warning'
+                        );
                     }
 
                     // Check if only percentages changed — queue thumbnail regeneration
-                    if ( ! $dimensions_changed && isset( $old_icon_settings[$taxonomy] ) ) {
-                        $old_medium_pct = isset( $old_icon_settings[$taxonomy]['medium_pct'] ) ? $old_icon_settings[$taxonomy]['medium_pct'] : 50;
-                        $old_small_pct  = isset( $old_icon_settings[$taxonomy]['small_pct'] )  ? $old_icon_settings[$taxonomy]['small_pct']  : 25;
-
-                        if ( $old_medium_pct !== $new_medium_pct || $old_small_pct !== $new_small_pct ) {
-                            $pending   = htax_get_transient( 'htax_icon_regen_pending' );
-                            $pending   = is_array( $pending ) ? $pending : array();
-                            $pending[] = $taxonomy;
-                            htax_set_transient( 'htax_icon_regen_pending', $pending, 300 );
-                        }
+                    if ( ! $dimensions_changed && ( $old['medium_pct'] !== $new_medium_pct || $old['small_pct'] !== $new_small_pct ) ) {
+                        $pending   = htax_get_transient( 'htax_icon_regen_pending' );
+                        $pending   = is_array( $pending ) ? $pending : array();
+                        $pending[] = $taxonomy;
+                        htax_set_transient( 'htax_icon_regen_pending', $pending, 300 );
                     }
 
-                    // Sanitize border radius
-                    $sanitized['icon_settings'][$taxonomy]['border_radius'] = array(
-                        'style' => isset( $settings['border_radius']['style'] ) &&
-                                   in_array( $settings['border_radius']['style'], $valid_styles, true ) ?
-                                   $settings['border_radius']['style'] : 'rounded',
-                        'top_left' => isset( $settings['border_radius']['top_left'] ) ?
-                                      max( 0, min( 100, intval( $settings['border_radius']['top_left'] ) ) ) : 20,
-                        'top_right' => isset( $settings['border_radius']['top_right'] ) ?
-                                       max( 0, min( 100, intval( $settings['border_radius']['top_right'] ) ) ) : 20,
-                        'bottom_left' => isset( $settings['border_radius']['bottom_left'] ) ?
-                                         max( 0, min( 100, intval( $settings['border_radius']['bottom_left'] ) ) ) : 20,
-                        'bottom_right' => isset( $settings['border_radius']['bottom_right'] ) ?
-                                          max( 0, min( 100, intval( $settings['border_radius']['bottom_right'] ) ) ) : 20,
-                    );
+                    // Corner radius: a known style, and each corner 0–100.
+                    $radius       = is_array( $settings['border_radius'] ?? null ) ? $settings['border_radius'] : array();
+                    $new_radius   = $icon_defaults['border_radius'];
+                    $radius_style = $radius['style'] ?? '';
+                    if ( in_array( $radius_style, $valid_styles, true ) ) {
+                        $new_radius['style'] = $radius_style;
+                    }
+                    foreach ( array( 'top_left', 'top_right', 'bottom_left', 'bottom_right' ) as $corner ) {
+                        if ( isset( $radius[ $corner ] ) ) {
+                            $new_radius[ $corner ] = max( 0, min( 100, intval( $radius[ $corner ] ) ) );
+                        }
+                    }
+                    $sanitized['icon_settings'][ $taxonomy ]['border_radius'] = $new_radius;
                 }
             }
         }
-        
+
         // Strength model — validated whenever submitted, not only from the Search tab,
         // so code can switch it back with update_option() (e.g. after clearing a model).
         // A provider's model is accepted only once it has full coverage, unless it is
@@ -3271,33 +3036,23 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
                     }
                 }
             }
-            $sanitized['indexed_post_types'] = ! empty( $new_indexed ) ? $new_indexed : array( 'post', 'page' );
+            $sanitized['indexed_post_types'] = $new_indexed ? $new_indexed : htax_get_default_settings()['indexed_post_types'];
 
-            $sanitized['always_enhance_search'] = ! empty( $input['always_enhance_search'] );
+            $sanitized['always_enhance_search']    = ! empty( $input['always_enhance_search'] );
             $sanitized['expand_secondary_queries'] = ! empty( $input['expand_secondary_queries'] );
 
             $sanitized['default_match_mode'] = ( isset( $input['default_match_mode'] ) && 'all' === $input['default_match_mode'] ) ? 'all' : 'any';
 
-            $allowed_expand_types = array( 'container', 'hierarchy', 'redirect_target' );
-            if ( isset( $input['search_expand_types'] ) && is_array( $input['search_expand_types'] ) ) {
-                $sanitized['search_expand_types'] = array_values( array_intersect( (array) $input['search_expand_types'], $allowed_expand_types ) );
-            } else {
-                $sanitized['search_expand_types'] = $allowed_expand_types;
-            }
+            // No checkbox ticked sends nothing: direct matches only.
+            $sanitized['search_expand_types'] = isset( $input['search_expand_types'] ) && is_array( $input['search_expand_types'] )
+                ? array_values( array_intersect( HTAX_RELATIONSHIP_EXPANSIONS, $input['search_expand_types'] ) )
+                : array();
 
-            // Sanitize and validate orderby
-            if ( isset( $input['enhanced_search_orderby'] ) && ! empty( $input['enhanced_search_orderby'] ) ) {
-                $orderby = sanitize_text_field( $input['enhanced_search_orderby'] );
-                // Validate by parsing it - if it parses successfully, it's valid
-                $parsed = htax_parse_orderby( $orderby );
-                if ( ! empty( $parsed ) ) {
-                    $sanitized['enhanced_search_orderby'] = $orderby;
-                } else {
-                    $sanitized['enhanced_search_orderby'] = 'relevance:desc,date:desc';
-                }
-            } else {
-                $sanitized['enhanced_search_orderby'] = 'relevance:desc,date:desc';
-            }
+            // Keep the order only if it parses; otherwise use the default.
+            $orderby = sanitize_text_field( (string) ( $input['enhanced_search_orderby'] ?? '' ) );
+            $sanitized['enhanced_search_orderby'] = ( '' !== $orderby && htax_parse_orderby( $orderby ) )
+                ? $orderby
+                : htax_get_default_settings()['enhanced_search_orderby'];
 
             $sanitized['rate_limit'] = isset( $input['rate_limit'] ) ? max( 10, min( 100, intval( $input['rate_limit'] ) ) ) : 30;
 
@@ -3329,9 +3084,9 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
             // Sanitize content field relevance weights (title, content, excerpt)
             foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
-                if ( isset( $input['relevance_multipliers'][$field] ) ) {
-                    $value = floatval( $input['relevance_multipliers'][$field] );
-                    $sanitized['relevance_multipliers'][$field] = max( 0, min( 1.0, $value ) );
+                if ( isset( $input['relevance_multipliers'][ $field ] ) ) {
+                    $value                                        = floatval( $input['relevance_multipliers'][ $field ] );
+                    $sanitized['relevance_multipliers'][ $field ] = max( 0, min( 1.0, $value ) );
                 }
             }
 
@@ -3369,9 +3124,12 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
         // Sanitize cache settings
         if ( ! empty( $input['_cache_tab_present'] ) ) {
             if ( ! empty( $input['cache_settings'] ) && is_array( $input['cache_settings'] ) ) {
-                foreach ( $input['cache_settings'] as $key => $value ) {
-                    // 0 = never expire (explicit invalidation only); max matches the UI's 30-day cap.
-                    $sanitized['cache_settings'][$key] = max( 0, min( 2592000, absint( $value ) ) );
+                // Only the known duration keys are stored; anything else submitted is dropped.
+                foreach ( array_keys( htax_get_default_settings()['cache_settings'] ) as $key ) {
+                    if ( isset( $input['cache_settings'][ $key ] ) ) {
+                        // 0 = never expire (explicit invalidation only); max matches the UI's 30-day cap.
+                        $sanitized['cache_settings'][ $key ] = max( 0, min( 2592000, absint( $input['cache_settings'][ $key ] ) ) );
+                    }
                 }
             }
 
@@ -3389,14 +3147,15 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
         // Sanitize advanced settings
         if ( ! empty( $input['_advanced_tab_present'] ) ) {
-            $sanitized['preload_editor_terms']         = ! empty( $input['preload_editor_terms'] );
-            $sanitized['edit_lock_enabled']           = ! empty( $input['edit_lock_enabled'] );
-            $sanitized['prevent_tag_creation']        = ! empty( $input['prevent_tag_creation'] );
-            $sanitized['content_tag_suggestions']     = ! empty( $input['content_tag_suggestions'] );
-            $sanitized['tag_suggestion_ignore_words'] = isset( $input['tag_suggestion_ignore_words'] )
+            $sanitized['preload_editor_terms']           = ! empty( $input['preload_editor_terms'] );
+            $sanitized['edit_lock_enabled']              = ! empty( $input['edit_lock_enabled'] );
+            $sanitized['prevent_tag_creation']           = ! empty( $input['prevent_tag_creation'] );
+            $sanitized['content_tag_suggestions']        = ! empty( $input['content_tag_suggestions'] );
+            $sanitized['tag_suggestion_ignore_words']    = isset( $input['tag_suggestion_ignore_words'] )
                 ? sanitize_text_field( $input['tag_suggestion_ignore_words'] )
                 : '';
             $sanitized['delete_on_uninstall']            = ! empty( $input['delete_on_uninstall'] );
+            $sanitized['menu_below_posts']               = ! empty( $input['menu_below_posts'] );
             $sanitized['always_load_search_assets']      = ! empty( $input['always_load_search_assets'] );
             $sanitized['advertise_ht_presence']          = ! empty( $input['advertise_ht_presence'] );
             $sanitized['rest_include_relationship_data'] = ! empty( $input['rest_include_relationship_data'] );
@@ -3406,9 +3165,6 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 
         // Clear cache after settings change
         htax_clear_all_caches();
-
-        // Clear the cached options
-        $this->clear_options_cache();
 
         // Add success notice
         add_settings_error(
@@ -3422,6 +3178,12 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
     }
 
 
+    /**
+     * Enqueue the settings screen's styles and scripts.
+     *
+     * @since 1.0.0
+     * @param string $hook Admin page hook suffix.
+     */
     public function enqueue_settings_scripts( $hook ) {
         if ( 'settings_page_hypertaxonomy' !== $hook ) {
             return;
@@ -3450,14 +3212,14 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             'htax-settings-js',
             'htaxSettings',
             array(
-                'rebuildIndexNonce'       => wp_create_nonce( 'htax-rebuild-index' ),
+                'rebuildIndexNonce'       => wp_create_nonce( 'htax_rebuild_index' ),
                 'indexRebuildSuccess'     => __( 'Search index rebuilt successfully!', 'hypertaxonomy' ),
                 'indexRebuildError'       => __( 'Error rebuilding search index. Please try again.', 'hypertaxonomy' ),
-                'clearStrengthModelNonce' => wp_create_nonce( 'htax-clear-strength-model' ),
+                'clearStrengthModelNonce' => wp_create_nonce( 'htax_clear_strength_model' ),
                 'confirmClearStrengthModel' => __( 'Remove every score stored for this strength model? The plugin that provides it will have to rescore all posts. This cannot be undone.', 'hypertaxonomy' ),
                 'clearingStrengthModel'   => __( 'Clearing…', 'hypertaxonomy' ),
                 'clearStrengthModelError' => __( 'Error clearing scores. Please try again.', 'hypertaxonomy' ),
-                'deleteAllIconsNonce'     => wp_create_nonce( 'htax-delete-all-icons' ),
+                'deleteAllIconsNonce'     => wp_create_nonce( 'htax_delete_all_icons' ),
                 /* translators: %s: taxonomy name */
                 'confirmDeleteAllIcons'   => __( 'Are you sure you want to delete all icons for %s? This action cannot be undone.', 'hypertaxonomy' ),
                 'deletingIcons'           => __( 'Deleting icons...', 'hypertaxonomy' ),
@@ -3469,9 +3231,14 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
     }
 
     /**
-     * Render Export / Import tab.
+     * Unassign a taxonomy's icons after its icon dimensions change. The image files stay
+     * in the media library. SVG icons scale to any size, so they stay assigned.
+     *
+     * @since 1.0.0
+     * @param string $taxonomy Taxonomy slug.
+     * @return int Number of SVG icons kept.
      */
-    private function clear_taxonomy_icon_metadata( $taxonomy ) {
+    private function clear_taxonomy_icon_metadata( $taxonomy ): int {
         // Get all terms with icons for this taxonomy
         $terms = get_terms( array(
             'taxonomy' => $taxonomy,
@@ -3479,29 +3246,32 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
             'meta_query' => array(
                 array(
                     'key' => '_htax_icon_id',
-                    'compare' => 'EXISTS'
-                )
+                    'compare' => 'EXISTS',
+                ),
             ),
-            'fields' => 'ids'
+            'fields' => 'ids',
         ) );
 
+        $kept = 0;
         if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
             foreach ( $terms as $term_id ) {
-                // Delete icon metadata (but keep the attachment file)
-                delete_term_meta( $term_id, '_htax_icon_id' );
-
-                // Clear icon cache for this term
-                HyperTaxonomy_Term_Icons::get_instance()->clear_icon_cache( $term_id );
+                $icon_id = (int) get_term_meta( $term_id, '_htax_icon_id', true );
+                if ( $icon_id && 'image/svg+xml' === get_post_mime_type( $icon_id ) ) {
+                    ++$kept;
+                } else {
+                    // Delete icon metadata (but keep the attachment file)
+                    delete_term_meta( $term_id, '_htax_icon_id' );
+                }
             }
         }
+        return $kept;
     }
-
 }
 
 HyperTaxonomy_Settings::get_instance();
 
 // Handle cache clearing
-add_action( 'admin_init', function() {
+add_action( 'admin_init', function () {
     if ( isset( $_GET['page'] ) && 'hypertaxonomy' === $_GET['page'] &&
          isset( $_GET['action'] ) && 'clear_cache' === $_GET['action'] ) {
 
@@ -3533,11 +3303,21 @@ add_action( 'admin_init', function() {
 
         $type = isset( $_GET['cache_type'] ) ? sanitize_key( $_GET['cache_type'] ) : '';
         switch ( $type ) {
-            case 'relationship':  htax_clear_relationship_caches();  break;
-            case 'search':        htax_clear_search_caches();         break;
-            case 'autocomplete':  htax_clear_autocomplete_caches();   break;
-            case 'sticky':        htax_clear_sticky_caches();         break;
-            case 'shortcode':     htax_clear_shortcode_caches();      break;
+            case 'relationship':
+                htax_clear_relationship_caches();
+                break;
+            case 'search':
+                htax_clear_search_caches();
+                break;
+            case 'autocomplete':
+                htax_clear_autocomplete_caches();
+                break;
+            case 'sticky':
+                htax_clear_sticky_caches();
+                break;
+            case 'shortcode':
+                htax_clear_shortcode_caches();
+                break;
         }
 
         wp_safe_redirect( admin_url( 'options-general.php?page=hypertaxonomy&tab=cache&cache_cleared=1' ) );
@@ -3546,7 +3326,7 @@ add_action( 'admin_init', function() {
 });
 
 // Show cache cleared notice
-add_action( 'admin_notices', function() {
+add_action( 'admin_notices', function () {
     $screen = get_current_screen();
     if ( $screen && 'settings_page_hypertaxonomy' === $screen->id && isset( $_GET['cache_cleared'] ) && '1' === $_GET['cache_cleared'] ) {
         ?>

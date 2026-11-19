@@ -50,17 +50,9 @@
             "type": "string",
             "default": "true"
         },
-        "group_icon": {
+        "show_group_icons": {
             "type": "string",
-            "default": "📁"
-        },
-        "term_icon": {
-            "type": "string",
-            "default": "📄"
-        },
-        "show_term_icons": {
-            "type": "string",
-            "default": "never"
+            "default": "emoji"
         },
         "prepend": {
             "type": "string",
@@ -72,7 +64,7 @@
         },
         "show_icons": {
             "type": "string",
-            "default": "when_available"
+            "default": ""
         },
         "div_class": {
             "type": "string",

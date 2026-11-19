@@ -27,11 +27,11 @@
  *    Effect: A can be queried as part of GroupX
  *
  * 3. INCLUDED GROUPS (A includes GroupX):
- *    Storage: source=A, target=GroupX, type='includes', target_taxonomy='group'
+ *    Storage: source=A, target=GroupX, type='includes', target_taxonomy='htax_group'
  *    Effect: All members of GroupX appear in A's archive (expanded via JOIN)
  *
  * 4. CONTAINER GROUPS (A included into GroupX members):
- *    Storage: source=GroupX, target=A, type='includes', source_taxonomy='group'
+ *    Storage: source=GroupX, target=A, type='includes', source_taxonomy='htax_group'
  *    Effect: A appears in all GroupX members' archives (REVERSE includes)
  *
  * 5. REDIRECTS (A redirects to B):
@@ -67,7 +67,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Sentinel value for htax_get_term_relationship_ids() $extra_where to match
- * rows where the column is not 'group' (i.e. column != 'group').
+ * rows where the column is not the Term Groups taxonomy (i.e. column != 'htax_group').
  */
 define( 'HTAX_NOT_GROUP', '__htax_not_group__' );
 
@@ -79,18 +79,18 @@ define( 'HTAX_NOT_GROUP', '__htax_not_group__' );
  *
  * @since 1.0.0
  *
- * @param int    $term_id          Term ID to query for
- * @param string $id_column        Column to SELECT (e.g., 'source_term_id' or 'target_term_id')
- * @param string $where_column     Column to filter by term_id (e.g., 'source_term_id' or 'target_term_id')
- * @param string $relationship_type Relationship type (e.g., 'includes', 'member_of', 'redirect')
- * @param array  $extra_where      Additional WHERE conditions as column => value pairs.
- *                                 Use HTAX_NOT_GROUP as value for a != 'group' condition.
+ * @param int    $term_id           Term ID to query for.
+ * @param string $id_column         Column to SELECT (e.g., 'source_term_id' or 'target_term_id').
+ * @param string $where_column      Column to filter by term_id (e.g., 'source_term_id' or 'target_term_id').
+ * @param string $relationship_type Relationship type (e.g., 'includes', 'member_of', 'redirect').
+ * @param array  $extra_where       Additional WHERE conditions as column => value pairs.
+ *                                  Use HTAX_NOT_GROUP as value for a != 'htax_group' condition.
  * @return int[] Array of term IDs
  *
  * @example
  * // Get included term IDs from groups
  * htax_get_term_relationship_ids( $term_id, 'target_term_id', 'source_term_id', 'includes',
- *     array('source_taxonomy' => 'group') );
+ *     array('source_taxonomy' => HTAX_GROUP_TAXONOMY) );
  */
 function htax_get_term_relationship_ids( $term_id, $id_column, $where_column, $relationship_type, $extra_where = array() ) {
     if ( ! $term_id ) {
@@ -110,27 +110,19 @@ function htax_get_term_relationship_ids( $term_id, $id_column, $where_column, $r
     global $wpdb;
     $table_name = $wpdb->prefix . 'htax_term_relationships';
 
-    // Build WHERE clause
-    $where_parts = array(
-        $wpdb->prepare( "{$where_column} = %d", $term_id ),
-        $wpdb->prepare( "relationship_type = %s", $relationship_type )
-    );
-
-    // Add extra WHERE conditions
+    // Columns are checked against $valid_columns above; every value is a placeholder.
+    $where_parts  = array( "{$where_column} = %d", 'relationship_type = %s' );
+    $where_values = array( (int) $term_id, $relationship_type );
     foreach ( $extra_where as $column => $value ) {
-        if ( HTAX_NOT_GROUP === $value ) {
-            $where_parts[] = "{$column} != 'group'";
-        } else {
-            $where_parts[] = $wpdb->prepare( "{$column} = %s", $value );
-        }
+        $where_parts[]  = HTAX_NOT_GROUP === $value ? "{$column} != %s" : "{$column} = %s";
+        $where_values[] = HTAX_NOT_GROUP === $value ? HTAX_GROUP_TAXONOMY : $value;
     }
 
-    $where_clause = implode( ' AND ', $where_parts );
-
-    $ids = $wpdb->get_col(
+    $ids = $wpdb->get_col( $wpdb->prepare(
         "SELECT DISTINCT {$id_column} FROM {$table_name}
-        WHERE {$where_clause}"
-    );
+        WHERE " . implode( ' AND ', $where_parts ),
+        $where_values
+    ) );
 
     return ! empty( $ids ) ? array_map( 'intval', $ids ) : array();
 }
@@ -143,7 +135,7 @@ function htax_get_term_relationship_ids( $term_id, $id_column, $where_column, $r
  *
  * @since 1.0.0
  *
- * @param string $field_key POST field key to parse
+ * @param string $field_key POST field key to parse.
  * @return int[] Array of sanitized term IDs (empty if field missing or invalid)
  *
  * @example
@@ -215,8 +207,10 @@ function htax_prime_redirects_to( array $target_ids ): void {
  *
  * Queries the htax_term_relationships table for terms that have a redirect relationship to the target.
  *
- * @param int $target_id Target term ID
- * @param array|string|null $taxonomies Taxonomy names (array), single taxonomy (string), or null for all
+ * @since 1.0.0
+ *
+ * @param int               $target_id  Target term ID.
+ * @param array|string|null $taxonomies Taxonomy names (array), single taxonomy (string), or null for all.
  * @return array Array of term IDs that redirect to the target
  */
 function htax_get_ids_of_redirects_to( $target_id, $taxonomies = null ) {
@@ -249,7 +243,7 @@ function htax_get_ids_of_redirects_to( $target_id, $taxonomies = null ) {
         }
 
         $placeholders = htax_sql_placeholders( count( $taxonomies ), 's' );
-        $ids = $wpdb->get_col( $wpdb->prepare(
+        $ids          = $wpdb->get_col( $wpdb->prepare(
             "SELECT source_term_id
             FROM {$table_name}
             WHERE target_term_id = %d
@@ -284,6 +278,8 @@ function htax_get_ids_of_redirects_to( $target_id, $taxonomies = null ) {
  * disabled — a disabled taxonomy has no active relationships for any consumer. The
  * cached data itself is feature-independent; the gate is applied on read, so toggling
  * the feature needs no cache rebuild.
+ *
+ * @since 1.0.0
  *
  * @param int|WP_Term $term                  Term ID or WP_Term object.
  * @param bool        $include_redirect_data When true, return data even if the term is a redirect.
@@ -329,10 +325,10 @@ function htax_load_included_terms( $term, bool $include_redirect_data, bool $inc
 function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $include_disabled ): array {
     // Accept either term ID or WP_Term object
     if ( is_object( $term ) && isset( $term->term_id ) ) {
-        $term_id = $term->term_id;
+        $term_id  = $term->term_id;
         $term_obj = $term;
     } else {
-        $term_id = $term;
+        $term_id  = $term;
         $term_obj = htax_get_valid_term( $term_id );
     }
 
@@ -340,8 +336,7 @@ function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $
         return array();
     }
 
-    if ( ! $include_redirect_data && htax_is_redirect( $term_id )
-         && htax_taxonomy_has_feature( $term_obj->taxonomy, 'redirects' ) ) {
+    if ( ! $include_redirect_data && htax_is_redirect_in_effect( (int) $term_id, $term_obj->taxonomy ) ) {
         return array();
     }
 
@@ -362,18 +357,19 @@ function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $
     $table_name = $wpdb->prefix . 'htax_term_relationships';
 
     // Single query to get all configured relationships for this term.
-    // target_taxonomy is constrained to same taxonomy or 'group' — cross-taxonomy rows are ignored.
+    // target_taxonomy is constrained to same taxonomy or Term Groups — cross-taxonomy rows are ignored.
     // Expands both core types to include all user-defined mapped slugs.
-    $includes_in = htax_relationship_type_sql_in( 'includes' );
-    $excludes_in = htax_relationship_type_sql_in( 'excludes' );
+    $includes_in   = htax_relationship_type_sql_in( 'includes' );
+    $excludes_in   = htax_relationship_type_sql_in( 'excludes' );
     $relationships = $wpdb->get_results( $wpdb->prepare(
         "SELECT target_term_id, target_taxonomy, relationship_type
         FROM {$table_name}
         WHERE source_term_id = %d
         AND ({$includes_in} OR {$excludes_in})
-        AND target_taxonomy IN (%s, 'group')",
+        AND target_taxonomy IN (%s, %s)",
         $term_id,
-        $term_obj->taxonomy
+        $term_obj->taxonomy,
+        HTAX_GROUP_TAXONOMY
     ), ARRAY_A );
 
     $groups_to_include = array();
@@ -383,7 +379,7 @@ function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $
     $includes_slugs = htax_get_relationship_type_slugs( 'includes' );
 
     foreach ( $relationships as $rel ) {
-        $is_group   = ( 'group' === $rel['target_taxonomy'] );
+        $is_group   = ( HTAX_GROUP_TAXONOMY === $rel['target_taxonomy'] );
         $is_include = in_array( $rel['relationship_type'], $includes_slugs, true );
 
         if ( $is_group && $is_include ) {
@@ -417,7 +413,7 @@ function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $
     $member_groups = htax_get_term_group_ids( $term_id );
     if ( ! empty( $member_groups ) ) {
         $expanded_member_groups = htax_get_group_hierarchy( $member_groups );
-        $container_included = htax_get_terms_with_container_groups( $expanded_member_groups, $term_obj->taxonomy );
+        $container_included     = htax_get_terms_with_container_groups( $expanded_member_groups, $term_obj->taxonomy );
         if ( ! empty( $container_included ) ) {
             $result_ids = array_unique( array_merge( $result_ids, $container_included ) );
         }
@@ -484,7 +480,9 @@ function htax_load_included_term_ids( $term, bool $include_redirect_data, bool $
  * cached data itself is feature-independent; the gate is applied on read, so toggling
  * the feature needs no cache rebuild.
  *
- * @param int|WP_Term $term             Term ID or WP_Term object
+ * @since 1.0.0
+ *
+ * @param int|WP_Term $term             Term ID or WP_Term object.
  * @param bool        $include_disabled When true, return data even if term_relationships is disabled
  *                                      for the taxonomy (search index only).
  * @return WP_Term[] Array of WP_Term objects indexed by term_id
@@ -521,10 +519,10 @@ function htax_load_container_terms( $term, bool $include_disabled ) {
 function htax_load_container_term_ids( $term, bool $include_disabled ): array {
     // Accept either term ID or WP_Term object
     if ( is_object( $term ) && isset( $term->term_id ) ) {
-        $term_id = $term->term_id;
+        $term_id  = $term->term_id;
         $term_obj = $term;
     } else {
-        $term_id = $term;
+        $term_id  = $term;
         $term_obj = htax_get_valid_term( $term_id );
     }
 
@@ -542,7 +540,7 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
 
     if ( htax_is_term_id_cache( $cached ) ) {
         htax_trace( "CONT tid={$term_id} CACHE_HIT cnt=" . count( $cached ) );
-        return $cached;
+        return htax_remove_redirecting_term_ids( $cached, $term_obj->taxonomy );
     }
     htax_trace( "CONT tid={$term_id} DB_QUERY" );
 
@@ -560,15 +558,16 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
     $includes_in         = htax_relationship_type_sql_in( 'includes' );
     $container_group_ids = ! $uses_groups ? array() : array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
         "SELECT DISTINCT source_term_id FROM {$table_name}
-         WHERE target_term_id = %d AND source_taxonomy = 'group' AND {$includes_in}",
-        $term_id
+         WHERE target_term_id = %d AND source_taxonomy = %s AND {$includes_in}",
+        $term_id,
+        HTAX_GROUP_TAXONOMY
     ) ) );
-    $path3_fragment = '';
-    $path3_params   = array();
+    $path3_fragment      = '';
+    $path3_params        = array();
     if ( ! empty( $container_group_ids ) ) {
         $expanded_container_groups = htax_get_group_ancestors( $container_group_ids );
-        $cg_placeholders = htax_sql_placeholders( count( $expanded_container_groups ) );
-        $path3_fragment = "
+        $cg_placeholders           = htax_sql_placeholders( count( $expanded_container_groups ) );
+        $path3_fragment            = "
             UNION
 
             -- Path 3: Container group members (with ancestor group expansion)
@@ -577,9 +576,9 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
             WHERE target_term_id IN ({$cg_placeholders})
             AND relationship_type = 'member_of'
             AND source_taxonomy = %s
-            AND target_taxonomy = 'group'
+            AND target_taxonomy = %s
         ";
-        $path3_params = array_merge( $expanded_container_groups, array( $term_obj->taxonomy ) );
+        $path3_params              = array_merge( $expanded_container_groups, array( $term_obj->taxonomy, HTAX_GROUP_TAXONOMY ) );
     }
 
     // Path 2 groups: the groups this term belongs to, plus their ancestors. A member of a
@@ -589,8 +588,9 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
         "SELECT target_term_id FROM {$table_name}
          WHERE source_term_id = %d
          AND relationship_type = 'member_of'
-         AND target_taxonomy = 'group'",
-        $term_id
+         AND target_taxonomy = %s",
+        $term_id,
+        HTAX_GROUP_TAXONOMY
     ) ) );
     $path2_group_ids = ! empty( $path2_group_ids ) ? array_values( array_map( 'intval', htax_get_group_ancestors( $path2_group_ids ) ) ) : array();
 
@@ -631,11 +631,11 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
             SELECT source_term_id AS container_term_id, source_taxonomy AS container_taxonomy
             FROM {$table_name}
             WHERE target_term_id IN ({$g_placeholders})
-            AND target_taxonomy = 'group'
+            AND target_taxonomy = %s
             AND {$includes_in}
             AND source_taxonomy = %s
         ";
-        $path2_params = array_merge( $path2_group_ids, array( $term_obj->taxonomy ) );
+        $path2_params   = array_merge( $path2_group_ids, array( HTAX_GROUP_TAXONOMY, $term_obj->taxonomy ) );
     }
 
     $query = "
@@ -647,7 +647,7 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
             WHERE target_term_id = %d
             AND {$includes_in}
             AND source_taxonomy = target_taxonomy
-            AND target_taxonomy != 'group'
+            AND target_taxonomy != %s
             {$path2_fragment}
             {$path3_fragment}
         ) AS all_containers
@@ -658,23 +658,18 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
             AND excl.target_term_id = %d
             AND excl.relationship_type = 'excludes'
             AND excl.source_taxonomy = excl.target_taxonomy
-            AND excl.target_taxonomy != 'group'
-        )
-        AND NOT EXISTS (
-            SELECT 1 FROM {$table_name} AS redir
-            WHERE redir.source_term_id = container_term_id
-            AND redir.relationship_type = 'redirect'
+            AND excl.target_taxonomy != %s
         )
     ";
 
     $query_params = array_merge(
-        array( $term_id ),               // Path 1: target_term_id
+        array( $term_id, HTAX_GROUP_TAXONOMY ), // Path 1: target_term_id, taxonomy
         $path2_params,                   // Path 2: this term's groups + ancestors, taxonomy (may be empty)
         $path3_params,                   // Path 3: expanded container group IDs + taxonomy (may be empty)
         $excluded_ids,                   // WHERE NOT IN: self + ancestors
-        array( $term_id )                // NOT EXISTS: excl.target_term_id
+        array( $term_id, HTAX_GROUP_TAXONOMY ) // NOT EXISTS: excl.target_term_id, taxonomy
     );
-    $results = $wpdb->get_results( $wpdb->prepare( $query, ...$query_params ), ARRAY_A );
+    $results      = $wpdb->get_results( $wpdb->prepare( $query, ...$query_params ), ARRAY_A );
 
     if ( empty( $results ) ) {
         // Cache empty result — no TTL; rely on explicit invalidation via htax_delete_term_transients().
@@ -692,7 +687,31 @@ function htax_load_container_term_ids( $term, bool $include_disabled ): array {
     htax_set_transient( $cache_key, $container_ids, 0 );
     htax_trace( "CONT tid={$term_id} DB_DONE cnt=" . count( $container_ids ) );
 
-    return $container_ids;
+    return htax_remove_redirecting_term_ids( $container_ids, $term_obj->taxonomy );
+}
+
+/**
+ * Leave out the terms whose redirect is in effect (htax_is_redirect_in_effect()).
+ *
+ * A container that redirects includes nothing while its redirect is in effect, as
+ * htax_get_included_terms() returns for it. Applied on read, like the feature flags, so the
+ * cached containers don't depend on redirects or on the Redirects setting.
+ *
+ * @since 1.0.0
+ * @param int[]  $term_ids Term IDs, all in $taxonomy.
+ * @param string $taxonomy Taxonomy.
+ * @return int[] The remaining IDs, in their order.
+ */
+function htax_remove_redirecting_term_ids( array $term_ids, string $taxonomy ): array {
+    if ( ! $term_ids || ! htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
+        return $term_ids;
+    }
+    $redirecting = array_intersect( $term_ids, htax_get_all_redirect_term_ids() );
+    if ( ! $redirecting ) {
+        return $term_ids;
+    }
+    $in_effect = array_filter( $redirecting, static fn( $id ) => htax_is_redirect( $id ) );
+    return $in_effect ? array_values( array_diff( $term_ids, $in_effect ) ) : $term_ids;
 }
 
 
@@ -759,6 +778,8 @@ function htax_get_term_taxonomy( $term ): string {
  * Intended for display and UI use cases. For archive expansion, htax_get_included_terms()
  * is sufficient and does not require the relationship to be bidirectional.
  *
+ * @since 1.0.0
+ *
  * @param int|WP_Term $term                  Term ID or WP_Term object.
  * @param bool        $include_redirect_data When true, return data even if the term is a redirect.
  * @return WP_Term[] Array of WP_Term objects indexed by term_id.
@@ -774,7 +795,7 @@ function htax_get_synonym_terms( $term, bool $include_redirect_data = false ) {
  * so the two always agree. Reads the same caches as htax_get_included_terms() and its siblings,
  * then leaves hidden terms out for every viewer (htax_remove_hidden_term_ids()): the result is
  * the same for everyone, whatever the request method. Feature flags and redirect handling are
- * those of the underlying getters.
+ * those of the underlying getters; a redirect target is returned only while Redirects is on.
  *
  * @since 1.0.0
  * @param WP_Term $term Term.
@@ -795,7 +816,7 @@ function htax_get_public_related_term_ids( WP_Term $term, string $kind ): array 
             $ids = htax_load_synonym_term_ids( $term, false );
             break;
         case 'redirect':
-            $target = htax_get_redirect_target( $term->term_id );
+            $target = htax_taxonomy_has_feature( $term->taxonomy, 'redirects' ) ? htax_get_redirect_target( $term->term_id ) : null;
             $ids    = $target ? array( (int) $target->term_id ) : array();
             break;
         default:
@@ -943,7 +964,7 @@ function htax_get_cached_rel_ids( int $term_id, string $slug, bool $reverse, boo
         $reverse ? 'source_term_id' : 'target_term_id',
         $reverse ? 'target_term_id' : 'source_term_id',
         $slug,
-        array( ( $reverse ? 'source_taxonomy' : 'target_taxonomy' ) => $groups ? 'group' : HTAX_NOT_GROUP )
+        array( ( $reverse ? 'source_taxonomy' : 'target_taxonomy' ) => $groups ? HTAX_GROUP_TAXONOMY : HTAX_NOT_GROUP )
     );
     htax_set_transient( $key, $result, htax_get_cache_duration( 'relationship' ) );
     return $result;
@@ -958,6 +979,8 @@ function htax_get_cached_rel_ids( int $term_id, string $slug, bool $reverse, boo
  *
  * Returns an empty array when the term is a redirect unless $include_redirect_data is true.
  *
+ * @since 1.0.0
+ *
  * @param int  $term_id              Term ID to get exclusions for.
  * @param bool $include_redirect_data When true, return data even if the term is a redirect.
  * @return array Array of excluded term IDs
@@ -965,8 +988,7 @@ function htax_get_cached_rel_ids( int $term_id, string $slug, bool $reverse, boo
 function htax_get_excluded_term_ids( $term_id, bool $include_redirect_data = false ) {
     if ( ! $include_redirect_data && htax_is_redirect( $term_id ) ) {
         $term_for_check = get_term( $term_id );
-        if ( $term_for_check instanceof WP_Term
-             && htax_taxonomy_has_feature( $term_for_check->taxonomy, 'redirects' ) ) {
+        if ( $term_for_check instanceof WP_Term && htax_is_redirect_in_effect( (int) $term_id, $term_for_check->taxonomy ) ) {
             return array();
         }
     }
@@ -990,9 +1012,11 @@ function htax_get_excluded_term_ids( $term_id, bool $include_redirect_data = fal
  * Get group ancestors (expand hierarchy upward)
  *
  * Given a group or array of groups, returns all parent groups up the hierarchy.
- * Uses WordPress native get_ancestors() since 'group' taxonomy is hierarchical.
+ * Uses WordPress native get_ancestors() since the Term Groups taxonomy is hierarchical.
  *
- * @param int|array $group_ids Group ID(s) to expand upward
+ * @since 1.0.0
+ *
+ * @param int|array $group_ids Group ID(s) to expand upward.
  * @return array Flattened array of group IDs (includes input groups)
  */
 function htax_get_group_ancestors( $group_ids ) {
@@ -1008,7 +1032,7 @@ function htax_get_group_ancestors( $group_ids ) {
 
     // Get ancestors for each group using native WordPress function
     foreach ( $group_ids as $group_id ) {
-        $ancestors = get_ancestors( $group_id, 'group', 'taxonomy' );
+        $ancestors = get_ancestors( $group_id, HTAX_GROUP_TAXONOMY, 'taxonomy' );
         if ( ! empty( $ancestors ) ) {
             $all_groups = array_merge( $all_groups, $ancestors );
         }
@@ -1024,8 +1048,10 @@ function htax_get_group_ancestors( $group_ids ) {
  * These terms "want" to be included in members of those groups.
  * In the normalized architecture: source=GroupX, target=TermA means TermA has GroupX as container.
  *
- * @param array  $group_ids Array of group IDs to check
- * @param string $taxonomy  Taxonomy to filter by
+ * @since 1.0.0
+ *
+ * @param array  $group_ids Array of group IDs to check.
+ * @param string $taxonomy  Taxonomy to filter by.
  * @return array Array of term IDs that have these groups as containers
  */
 function htax_get_terms_with_container_groups( $group_ids, $taxonomy ) {
@@ -1045,10 +1071,10 @@ function htax_get_terms_with_container_groups( $group_ids, $taxonomy ) {
               FROM {$table_name}
               WHERE source_term_id IN ({$placeholders})
                 AND {$includes_in}
-                AND source_taxonomy = 'group'
+                AND source_taxonomy = %s
                 AND target_taxonomy = %s";
 
-    $params = array_merge( $group_ids, array( $taxonomy ) );
+    $params   = array_merge( $group_ids, array( HTAX_GROUP_TAXONOMY, $taxonomy ) );
     $term_ids = $wpdb->get_col( $wpdb->prepare( $query, ...$params ) );
 
     return array_map( 'intval', $term_ids );
@@ -1125,6 +1151,44 @@ function htax_remove_hierarchy_conflict_rows( int $term_id, string $taxonomy ): 
     return $removed;
 }
 
+/**
+ * Remove direct inclusion, container, and exclusion rows that place an ancestor
+ * or descendant of a term in its HT relationship sets.
+ *
+ * Runs on activation to catch conflicts that accumulated while the plugin was
+ * inactive (e.g. another plugin reparented terms, or a bulk import changed the
+ * taxonomy hierarchy). The same row-removal logic runs at save time and on the
+ * edited_term hook for individual edits; this is the activation-time sweep.
+ *
+ * @since 1.0.0
+ * @return int Number of terms that had conflict rows removed.
+ */
+function htax_repair_hierarchy_conflicts(): int {
+    $repaired = 0;
+    foreach ( htax_get_enabled_taxonomies() as $taxonomy ) {
+        if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
+            continue;
+        }
+        $terms = get_terms( array(
+            'taxonomy'   => $taxonomy,
+            'hide_empty' => false,
+        ) );
+        if ( is_wp_error( $terms ) ) {
+            continue;
+        }
+        foreach ( $terms as $term ) {
+            if ( ! $term->parent ) {
+                continue; // Root terms have no ancestors — no conflicts possible.
+            }
+            if ( htax_remove_hierarchy_conflict_rows( $term->term_id, $taxonomy ) ) {
+                htax_delete_term_transients( $term->term_id );
+                ++$repaired;
+            }
+        }
+    }
+    return $repaired;
+}
+
 // ============================================================================
 // SECTION 3: REDIRECT MANAGEMENT
 // ============================================================================
@@ -1138,7 +1202,9 @@ function htax_remove_hierarchy_conflict_rows( int $term_id, string $taxonomy ): 
  *
  * Removes redirect relationship from the htax_term_relationships table.
  *
- * @param int $term_id Term ID to remove redirect from
+ * @since 1.0.0
+ *
+ * @param int $term_id Term ID to remove redirect from.
  * @return bool True on success, false on failure
  */
 function htax_remove_redirect( $term_id ) {
@@ -1185,6 +1251,36 @@ function htax_remove_redirect( $term_id ) {
     return true;
 }
 
+/**
+ * Make the terms redirecting to a term redirect to another one, before the first is
+ * deleted: deleting it would drop their redirects, leaving them as empty terms whose old
+ * URLs lead nowhere. They are the stubs of earlier merges and conversions, or redirects
+ * set by hand.
+ *
+ * @since 1.0.0
+ * @param int   $from_term_id Term about to be deleted.
+ * @param int   $to_term_id   Term taking its place.
+ * @param int[] $skip         Terms to leave alone, such as others being deleted with it.
+ * @return int Number of terms now redirecting to $to_term_id.
+ */
+function htax_move_incoming_redirects( int $from_term_id, int $to_term_id, array $skip = array() ): int {
+    global $wpdb;
+    $table    = $wpdb->prefix . 'htax_term_relationships';
+    $incoming = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
+        "SELECT source_term_id FROM {$table}
+        WHERE target_term_id = %d
+        AND relationship_type = 'redirect'",
+        $from_term_id
+    ) ) );
+
+    $moved = 0;
+    foreach ( array_diff( $incoming, array_map( 'intval', $skip ), array( $to_term_id ) ) as $stub_id ) {
+        if ( htax_set_redirect( $stub_id, $to_term_id ) ) {
+            ++$moved;
+        }
+    }
+    return $moved;
+}
 
 /**
  * Set redirect for a term
@@ -1192,17 +1288,19 @@ function htax_remove_redirect( $term_id ) {
  * Automatically resolves redirect chains by following the target to the ultimate
  * non-redirect term. Prevents circular redirects and self-redirects.
  *
- * @param int|WP_Term $term Source term ID or WP_Term object
- * @param int|WP_Term $target Target term ID or WP_Term object (if redirect, follows chain)
+ * @since 1.0.0
+ *
+ * @param int|WP_Term $term   Source term ID or WP_Term object.
+ * @param int|WP_Term $target Target term ID or WP_Term object (if redirect, follows chain).
  * @return bool True on success, false on failure (circular redirect, self-redirect, or invalid)
  */
 function htax_set_redirect( $term, $target ) {
     // Accept either term ID or WP_Term object for source
     if ( is_object( $term ) && isset( $term->term_id ) ) {
         $term_obj = $term;
-        $term_id = $term->term_id;
+        $term_id  = $term->term_id;
     } else {
-        $term_id = $term;
+        $term_id  = $term;
         $term_obj = htax_get_valid_term( $term_id );
     }
 
@@ -1213,9 +1311,9 @@ function htax_set_redirect( $term, $target ) {
     // Accept either term ID or WP_Term object for target
     if ( is_object( $target ) && isset( $target->term_id ) ) {
         $target_term = $target;
-        $target_id = $target->term_id;
+        $target_id   = $target->term_id;
     } else {
-        $target_id = $target;
+        $target_id   = $target;
         $target_term = htax_get_valid_term( $target_id );
     }
 
@@ -1227,16 +1325,16 @@ function htax_set_redirect( $term, $target ) {
     if ( (int) $term_id === (int) $target_id ) {
         htax_log_debug( 'Cannot redirect term to itself', array(
             'term_id' => $term_id,
-            'target_id' => $target_id
+            'target_id' => $target_id,
         ) );
         return false;
     }
 
     // Resolve redirect chains: follow chain to ultimate non-redirect target
     $ultimate_target = $target_id;
-    $seen_ids = array( $term_id ); // Track visited IDs to detect circular redirects
-    $max_depth = HTAX_MAX_REDIRECT_DEPTH;
-    $depth = 0;
+    $seen_ids        = array( $term_id ); // Track visited IDs to detect circular redirects
+    $max_depth       = HTAX_MAX_REDIRECT_DEPTH;
+    $depth           = 0;
 
     while ( htax_is_redirect( $ultimate_target ) && $depth < $max_depth ) {
         if ( in_array( $ultimate_target, $seen_ids, true ) ) {
@@ -1244,12 +1342,12 @@ function htax_set_redirect( $term, $target ) {
             htax_log_error( 'Circular redirect chain detected', array(
                 'term_id' => $term_id,
                 'original_target' => $target_id,
-                'chain' => $seen_ids
+                'chain' => $seen_ids,
             ) );
             return false;
         }
 
-        $seen_ids[] = $ultimate_target;
+        $seen_ids[]  = $ultimate_target;
         $next_target = htax_get_redirect_target( $ultimate_target );
 
         if ( ! $next_target ) {
@@ -1257,14 +1355,14 @@ function htax_set_redirect( $term, $target ) {
         }
 
         $ultimate_target = $next_target->term_id;
-        $depth++;
+        ++$depth;
     }
 
     if ( $depth >= $max_depth ) {
         htax_log_error( 'Redirect chain too deep (max 10 levels)', array(
             'term_id' => $term_id,
             'original_target' => $target_id,
-            'chain_length' => $depth
+            'chain_length' => $depth,
         ) );
         return false;
     }
@@ -1278,7 +1376,7 @@ function htax_set_redirect( $term, $target ) {
         htax_log_debug( 'Circular redirect detected - auto-resolving by removing conflicting redirect', array(
             'term_id' => $term_id,
             'original_target' => $target_id,
-            'action' => 'removing redirect from term being redirected to'
+            'action' => 'removing redirect from term being redirected to',
         ) );
 
         // Remove the conflicting redirect from the target term
@@ -1293,7 +1391,7 @@ function htax_set_redirect( $term, $target ) {
 
         // Clear the chain tracking since we've resolved the circular issue
         $seen_ids = array( $term_id );
-        $depth = 0;
+        $depth    = 0;
     }
 
     // Use ultimate target if we followed a chain
@@ -1302,17 +1400,17 @@ function htax_set_redirect( $term, $target ) {
             'term_id' => $term_id,
             'original_target' => $target_id,
             'ultimate_target' => $ultimate_target,
-            'chain_length' => $depth
+            'chain_length' => $depth,
         ) );
 
         // Update target_id and target_term to ultimate target
-        $target_id = $ultimate_target;
+        $target_id   = $ultimate_target;
         $target_term = htax_get_valid_term( $target_id );
 
         if ( ! $target_term ) {
             htax_log_error( 'Ultimate redirect target is invalid', array(
                 'term_id' => $term_id,
-                'ultimate_target' => $ultimate_target
+                'ultimate_target' => $ultimate_target,
             ) );
             return false;
         }
@@ -1371,7 +1469,7 @@ function htax_set_redirect( $term, $target ) {
             'term_id' => $term_id,
             'new_target_id' => $target_id,
             'incoming_redirect_count' => count( $incoming_redirects ),
-            'incoming_redirect_ids' => $incoming_redirects
+            'incoming_redirect_ids' => $incoming_redirects,
         ) );
 
         foreach ( $incoming_redirects as $source_id ) {
@@ -1379,7 +1477,7 @@ function htax_set_redirect( $term, $target ) {
             if ( (int) $source_id === (int) $target_id ) {
                 htax_log_debug( 'Skipping cascade to target term itself', array(
                     'source_id' => $source_id,
-                    'target_id' => $target_id
+                    'target_id' => $target_id,
                 ) );
                 continue;
             }
@@ -1395,13 +1493,13 @@ function htax_set_redirect( $term, $target ) {
                     htax_log_debug( 'Cascaded redirect update', array(
                         'source_id' => $source_id,
                         'old_target_id' => $term_id,
-                        'new_target_id' => $target_id
+                        'new_target_id' => $target_id,
                     ) );
                 } else {
                     htax_log_error( 'Failed to cascade redirect update', array(
                         'source_id' => $source_id,
                         'old_target_id' => $term_id,
-                        'new_target_id' => $target_id
+                        'new_target_id' => $target_id,
                     ) );
                 }
             }
@@ -1428,8 +1526,8 @@ function htax_set_redirect( $term, $target ) {
  * to avoid duplication across multiple save functions.
  *
  * @since 1.0.0
- * @param int $term_id Term ID
- * @param int $tt_id Term taxonomy ID (provided by WordPress hook)
+ * @param int $term_id Term ID.
+ * @param int $tt_id   Term taxonomy ID (provided by WordPress hook).
  */
 function htax_save_term_data( $term_id, $tt_id = 0 ) {
     // ============================================
@@ -1471,16 +1569,16 @@ function htax_save_term_data( $term_id, $tt_id = 0 ) {
     // Note: This orchestrator is only registered for taxonomies where HyperTaxonomy is enabled,
     // so we don't need to check enabled_taxonomies again. We only check feature-specific settings.
     $missing_caps = array();
-    $features = htax_get_taxonomy_features( $taxonomy );
+    $features     = htax_get_taxonomy_features( $taxonomy );
 
     // Check visibility permission (if visibility feature enabled and the submitted value would change it)
     // OR if archive settings data present (archive settings controlled by top-level HyperTaxonomy enable checkbox).
     // The visibility checkbox is paired with a hidden "0" input, so presence alone only means the
     // field was rendered; a permission is needed only when the stored value would actually change.
-    $visibility_enabled = isset( $features['visibility'] ) && $features['visibility'];
+    $visibility_enabled  = isset( $features['visibility'] ) && $features['visibility'];
     $has_visibility_data = isset( $_POST['htax_is_hidden'] )
         && ( '1' === sanitize_text_field( wp_unslash( $_POST['htax_is_hidden'] ) ) ) !== ( '1' === get_term_meta( $term_id, '_htax_is_hidden', true ) );
-    $has_archive_data = isset( $_POST['htax_show_description'] ) ||
+    $has_archive_data    = isset( $_POST['htax_show_description'] ) ||
                        isset( $_POST['htax_posts_per_page'] ) ||
                        isset( $_POST['htax_max_sticky_posts'] );
 
@@ -1512,16 +1610,18 @@ function htax_save_term_data( $term_id, $tt_id = 0 ) {
         $stored_redirect   = htax_get_redirect_target( $term_id );
         $has_redirect_data = $posted_redirect !== ( $stored_redirect ? (int) $stored_redirect->term_id : 0 );
     }
-    $has_inclusion_data = isset( $_POST['htax_includes'] ) || isset( $_POST['htax_containers'] );
+    $has_inclusion_data = isset( $_POST['htax_includes'] ) || isset( $_POST['htax_containers'] ) || isset( $_POST['htax_excludes'] );
     $has_group_data     = isset( $_POST['htax_incl_groups'] ) || isset( $_POST['htax_cont_groups'] );
 
-    // Custom type tab fields (htax_cust_{slug}_fwd_terms / _rev_terms).
+    // Custom type tab fields (htax_cust_{slug}_fwd_terms / _rev_terms / _fwd_groups / _rev_groups).
     $has_custom_rel_data = false;
     if ( $term_relationships_enabled ) {
-        foreach ( htax_get_relationship_types_for_taxonomy( $taxonomy ) as $cslug => $cdef ) {
-            if ( isset( $_POST[ 'htax_cust_' . $cslug . '_fwd_terms' ] ) || isset( $_POST[ 'htax_cust_' . $cslug . '_rev_terms' ] ) ) {
-                $has_custom_rel_data = true;
-                break;
+        foreach ( array_keys( htax_get_relationship_types_for_taxonomy( $taxonomy ) ) as $cslug ) {
+            foreach ( array( '_fwd_terms', '_rev_terms', '_fwd_groups', '_rev_groups' ) as $suffix ) {
+                if ( isset( $_POST[ 'htax_cust_' . $cslug . $suffix ] ) ) {
+                    $has_custom_rel_data = true;
+                    break 2;
+                }
             }
         }
     }
@@ -1537,7 +1637,7 @@ function htax_save_term_data( $term_id, $tt_id = 0 ) {
     if ( ! empty( $missing_caps ) ) {
         htax_log_debug( 'User lacks required permissions for term metadata save', array(
             'term_id' => $term_id,
-            'missing_capabilities' => $missing_caps
+            'missing_capabilities' => $missing_caps,
         ) );
 
         htax_add_admin_notice(
@@ -1550,8 +1650,6 @@ function htax_save_term_data( $term_id, $tt_id = 0 ) {
         );
         return;
     }
-
-
 
     // ============================================
     // CALL INDIVIDUAL SAVE FUNCTIONS
@@ -1588,11 +1686,11 @@ function htax_save_term_data( $term_id, $tt_id = 0 ) {
  * Note: Nonce and permission checks are done by orchestrator.
  *
  * @since 1.0.0
- * @param int $term_id Term ID
- * @param int $tt_id Term taxonomy ID (provided by WordPress hook)
+ * @param int $term_id Term ID.
+ * @param int $tt_id   Term taxonomy ID (provided by WordPress hook).
  */
 function htax_save_redirect( $term_id, $tt_id = 0 ) {
-    // Note: Validation (nonce, permissions, taxonomy) is done by htax_save_term_data() orchestrator
+    // The nonce is verified by the htax_save_term_data() orchestrator.
 
     // Get term and taxonomy
     $term = htax_get_valid_term( $term_id );
@@ -1602,6 +1700,11 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
     }
     $taxonomy = $term->taxonomy;
 
+    // Redirects change only where the feature is on, by users who may manage relationships.
+    if ( ! htax_taxonomy_has_feature( $taxonomy, 'redirects' ) || ! current_user_can( 'manage_term_relationships' ) ) {
+        return;
+    }
+
     // The redirect section always renders the hidden htax_redirect_to input. When it is absent
     // (Quick Edit, redirects feature disabled), the form carried no redirect data — leave it as is.
     if ( ! isset( $_POST['htax_redirect_to'] ) ) {
@@ -1609,14 +1712,14 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
     }
 
     // Get redirect settings from POST
-    $is_redirect = isset( $_POST['htax_is_redirect'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['htax_is_redirect'] ) );
-    $redirect_to = isset( $_POST['htax_redirect_to'] ) ? intval( wp_unslash( $_POST['htax_redirect_to'] ) ) : 0;
+    $is_redirect       = isset( $_POST['htax_is_redirect'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['htax_is_redirect'] ) );
+    $redirect_to       = isset( $_POST['htax_redirect_to'] ) ? intval( wp_unslash( $_POST['htax_redirect_to'] ) ) : 0;
     $redirect_taxonomy = isset( $_POST['htax_redirect_taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['htax_redirect_taxonomy'] ) ) : $taxonomy;
 
     // Get old redirect value from database
     $old_redirect_term = htax_get_redirect_target( $term_id );
-    $old_redirect_to = $old_redirect_term ? $old_redirect_term->term_id : false;
-    $old_is_redirect = ! empty( $old_redirect_to );
+    $old_redirect_to   = $old_redirect_term ? $old_redirect_term->term_id : false;
+    $old_is_redirect   = ! empty( $old_redirect_to );
 
     // Early return when nothing has changed — avoids DB writes, cache busts, and action fires.
     if ( ! $is_redirect && ! $old_is_redirect ) {
@@ -1631,7 +1734,7 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
         'taxonomy' => $taxonomy,
         'is_redirect' => $is_redirect,
         'redirect_to' => $redirect_to,
-        'old_redirect_to' => $old_redirect_to
+        'old_redirect_to' => $old_redirect_to,
     ) );
 
     // Handle redirect logic
@@ -1640,7 +1743,7 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
         if ( ! $redirect_to || $redirect_to === $term_id ) {
             htax_log_debug( 'Invalid redirect: empty or self-redirect', array(
                 'term_id' => $term_id,
-                'redirect_to' => $redirect_to
+                'redirect_to' => $redirect_to,
             ) );
 
             htax_add_admin_notice( __( 'Invalid redirect: cannot redirect to self or empty target.', 'hypertaxonomy' ), 'warning' );
@@ -1652,7 +1755,7 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
 
                 htax_log_error( 'Invalid redirect target', array(
                     'term_id' => $term_id,
-                    'redirect_to' => $redirect_to
+                    'redirect_to' => $redirect_to,
                 ) );
             } else {
                 // Pre-call analysis — detect side-effects to explain in admin notices.
@@ -1663,9 +1766,16 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
                 $visited          = array( $term_id, $check );
                 while ( htax_is_redirect( $check ) ) {
                     $next = htax_get_redirect_target( $check );
-                    if ( ! $next ) { break; }
-                    if ( (int) $next->term_id === $term_id ) { $will_be_circular = true; break; }
-                    if ( in_array( (int) $next->term_id, $visited, true ) ) { break; }
+                    if ( ! $next ) {
+                        break;
+                    }
+                    if ( (int) $next->term_id === $term_id ) {
+                        $will_be_circular = true;
+                        break;
+                    }
+                    if ( in_array( (int) $next->term_id, $visited, true ) ) {
+                        break;
+                    }
                     $visited[] = (int) $next->term_id;
                     $check     = $next->term_id;
                 }
@@ -1676,6 +1786,9 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
                 // 3. Terms currently redirecting to us (will be re-collapsed).
                 $incoming_cascades = htax_get_ids_of_redirects_to( $term_id );
 
+                $was_hidden    = htax_is_term_hidden( $term_id );
+                $hidden_before = htax_get_terms_hidden_in_request();
+
                 // Valid redirect - save it atomically
                 // htax_set_redirect auto-resolves redirect chains to ultimate target
                 // Pass WP_Term objects to avoid redundant get_term() calls
@@ -1685,10 +1798,16 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
                     htax_log_debug( 'Redirect saved successfully', array(
                         'term_id' => $term_id,
                         'redirect_to' => $redirect_to,
-                        'was_new_redirect' => ( ! $old_is_redirect )
+                        'was_new_redirect' => ( ! $old_is_redirect ),
                     ) );
 
                     htax_add_admin_notice( __( 'Redirect saved.', 'hypertaxonomy' ), 'success' );
+
+                    // Redirecting to a hidden term hides this one, with its children and redirects.
+                    if ( ! $was_hidden && htax_is_term_hidden( $term_id ) ) {
+                        htax_add_admin_notice( __( 'This term is now hidden, because the term it redirects to is hidden.', 'hypertaxonomy' ), 'info' );
+                    }
+                    htax_add_also_hidden_notice( array_merge( $hidden_before, array( $term_id ) ) );
 
                     // Circular resolution notice.
                     if ( $will_be_circular ) {
@@ -1730,7 +1849,8 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
                         $cascade_names = array();
                         foreach ( $incoming_cascades as $src_id ) {
                             $src = htax_get_valid_term( $src_id );
-                            if ( $src ) { $cascade_names[] = $src->name; }
+                            if ( $src ) {
+                                $cascade_names[] = $src->name; }
                         }
                         if ( ! empty( $cascade_names ) ) {
                             $actual_target = htax_get_redirect_target( $term_id );
@@ -1775,6 +1895,8 @@ function htax_save_redirect( $term_id, $tt_id = 0 ) {
 /**
  * Helper: Check whether two arrays differ (bidirectional).
  *
+ * @since 1.0.0
+ *
  * @param array $a First array.
  * @param array $b Second array.
  * @return bool True if the arrays have any elements not present in the other.
@@ -1786,10 +1908,13 @@ function htax_arrays_differ( array $a, array $b ): bool {
 /**
  * Helper: Save group relationships (container or included groups)
  *
- * @param int    $term_id               Term ID.
- * @param string $taxonomy              Term taxonomy.
+ * @since 1.0.0
+ *
+ * @param int    $term_id                Term ID.
+ * @param string $taxonomy               Term taxonomy.
  * @param string $relationship_direction 'container' or 'included'.
- * @param string $type_slug             Relationship type slug. Default 'includes'.
+ * @param string $type_slug              Relationship type slug. Default 'includes'.
+ * @param string $raw_field_value        Group IDs as submitted (comma-separated).
  * @return array ['new_groups' => array, 'old_groups' => array, 'changed' => bool]
  */
 function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direction, $type_slug = 'includes', $raw_field_value = null ) {
@@ -1823,15 +1948,15 @@ function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direc
 
     // Validate for ALL types of invalid relationships BEFORE saving
     $validation_result = htax_validate_and_filter_group_relationships( $term_id, $new_groups, $taxonomy, $relationship_direction );
-    $new_groups = $validation_result['valid_groups'];
+    $new_groups        = $validation_result['valid_groups'];
 
     // Log and notify user about invalid groups that were removed
     if ( ! empty( $validation_result['invalid_groups'] ) ) {
         htax_log_error( "Removed invalid {$relationship_direction} groups before saving", array(
             'term_id' => $term_id,
             'taxonomy' => $taxonomy,
-            'group_taxonomy' => 'group',
-            'invalid_groups' => $validation_result['invalid_groups']
+            'group_taxonomy' => HTAX_GROUP_TAXONOMY,
+            'invalid_groups' => $validation_result['invalid_groups'],
         ) );
 
         $reasons = array_unique( array_values( $validation_result['invalid_groups'] ) );
@@ -1866,12 +1991,12 @@ function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direc
                 'source_term_id'    => $group_id,
                 'target_term_id'    => $term_id,
                 'relationship_type' => $type_slug,
-                'source_taxonomy'   => 'group',
+                'source_taxonomy'   => HTAX_GROUP_TAXONOMY,
             ) : array(
                 'source_term_id'    => $term_id,
                 'target_term_id'    => $group_id,
                 'relationship_type' => $type_slug,
-                'target_taxonomy'   => 'group',
+                'target_taxonomy'   => HTAX_GROUP_TAXONOMY,
             ),
             array( '%d', '%d', '%s', '%s' )
         );
@@ -1888,8 +2013,8 @@ function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direc
             $is_container ? $group_id : $term_id,
             $is_container ? $term_id : $group_id,
             $type_slug,
-            $is_container ? 'group' : $taxonomy,
-            $is_container ? $taxonomy : 'group'
+            $is_container ? HTAX_GROUP_TAXONOMY : $taxonomy,
+            $is_container ? $taxonomy : HTAX_GROUP_TAXONOMY
         ) );
         htax_throw_on_db_error( 'save group relationships' );
     }
@@ -1899,7 +2024,7 @@ function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direc
     return array(
         'new_groups' => $new_groups,
         'old_groups' => $old_groups,
-        'changed' => $changed
+        'changed' => $changed,
     );
 }
 
@@ -1913,11 +2038,11 @@ function htax_save_group_relationships( $term_id, $taxonomy, $relationship_direc
  * Note: Nonce and permission checks are done by orchestrator.
  *
  * @since 1.0.0
- * @param int $term_id Term ID
- * @param int $tt_id Term taxonomy ID (provided by WordPress hook)
+ * @param int $term_id Term ID.
+ * @param int $tt_id   Term taxonomy ID (provided by WordPress hook).
  */
 function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
-    // Note: Validation (nonce, permissions, taxonomy) is done by htax_save_term_data() orchestrator
+    // The nonce is verified by the htax_save_term_data() orchestrator.
 
     // Get term and taxonomy
     $term = htax_get_valid_term( $term_id );
@@ -1927,11 +2052,20 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
     }
     $taxonomy = $term->taxonomy;
 
+    // Relationships (including exclusions and group fields) change only where the feature is
+    // on, by users who may manage them. Group terms never have the feature: their
+    // relationships are saved by the group screen's own handlers.
+    if ( HTAX_GROUP_TAXONOMY === $taxonomy
+        || ! htax_taxonomy_has_feature( $taxonomy, 'term_relationships' )
+        || ! current_user_can( 'manage_term_relationships' ) ) {
+        return;
+    }
+
     // Redirect terms preserve their relationship data in the database, but the admin form
     // disables those fields so no POST data arrives. Skip the save entirely to avoid wiping
     // the stored rows. htax_save_redirect() has already run, so htax_is_redirect() reflects
     // the current (post-save) state at this point.
-    if ( htax_is_redirect( $term_id ) && htax_taxonomy_has_feature( $taxonomy, 'redirects' ) ) {
+    if ( htax_is_redirect_in_effect( (int) $term_id, $taxonomy ) ) {
         return;
     }
 
@@ -1942,12 +2076,12 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
     try {
 
         // Get relationship data from POST
-        $new_included = htax_parse_post_field_ids( 'htax_includes' );
+        $new_included   = htax_parse_post_field_ids( 'htax_includes' );
         $new_containers = htax_parse_post_field_ids( 'htax_containers' );
 
         // Group terms cannot directly include/exclude other group terms.
         // Groups relate to each other via native WordPress parent-child hierarchy only.
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             $new_included   = array();
             $new_containers = array();
         }
@@ -1967,20 +2101,20 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
 
         // Validate target IDs belong to the source taxonomy — drop any that don't.
         if ( ! empty( $new_included ) || ! empty( $new_containers ) ) {
-            $all_ids   = array_unique( array_merge( $new_included, $new_containers ) );
-            $valid_ids = get_terms( array(
+            $all_ids        = array_unique( array_merge( $new_included, $new_containers ) );
+            $valid_ids      = get_terms( array(
                 'taxonomy'   => $taxonomy,
                 'include'    => $all_ids,
                 'fields'     => 'ids',
                 'hide_empty' => false,
             ) );
             $valid_ids      = is_wp_error( $valid_ids ) ? array() : array_map( 'intval', $valid_ids );
-            $new_included   = array_values( array_intersect( $new_included,   $valid_ids ) );
+            $new_included   = array_values( array_intersect( $new_included, $valid_ids ) );
             $new_containers = array_values( array_intersect( $new_containers, $valid_ids ) );
         }
 
         // Remove self-referential relationships (prevent term from including/containing itself)
-        $new_included   = array_diff( $new_included,   array( $term_id ) );
+        $new_included   = array_diff( $new_included, array( $term_id ) );
         $new_containers = array_diff( $new_containers, array( $term_id ) );
 
         // Strip ancestors and descendants from inclusions and containers.
@@ -1996,7 +2130,7 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                 $hierarchy_ids = array_merge( $hierarchy_ids, $desc_ids );
             }
             if ( ! empty( $hierarchy_ids ) ) {
-                $new_included   = array_values( array_diff( $new_included,   $hierarchy_ids ) );
+                $new_included   = array_values( array_diff( $new_included, $hierarchy_ids ) );
                 $new_containers = array_values( array_diff( $new_containers, $hierarchy_ids ) );
             }
         }
@@ -2027,18 +2161,14 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
         if ( $save_included && ! empty( $new_included ) ) {
             $values = array();
             foreach ( $new_included as $target_id ) {
-                $values[] = $wpdb->prepare(
-                    '(%d, %d, %s, %s, %s)',
-                    $term_id,
-                    $target_id,
-                    'includes',
-                    $taxonomy,
-                    $taxonomy
-                );
+                array_push( $values, $term_id, $target_id, 'includes', $taxonomy, $taxonomy );
             }
-            $wpdb->query( "INSERT IGNORE INTO {$table_name}
+            $wpdb->query( $wpdb->prepare(
+                "INSERT IGNORE INTO {$table_name}
                 (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
-                VALUES " . implode( ',', $values ) );
+                VALUES " . implode( ',', array_fill( 0, count( $new_included ), '(%d, %d, %s, %s, %s)' ) ),
+                $values
+            ) );
             htax_throw_on_db_error( 'save term relationships' );
         }
 
@@ -2065,34 +2195,30 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
         if ( $save_containers && ! empty( $new_containers ) ) {
             $values = array();
             foreach ( $new_containers as $container_id ) {
-                $values[] = $wpdb->prepare(
-                    '(%d, %d, %s, %s, %s)',
-                    $container_id,
-                    $term_id,
-                    'includes',
-                    $taxonomy,
-                    $taxonomy
-                );
+                array_push( $values, $container_id, $term_id, 'includes', $taxonomy, $taxonomy );
             }
-            $wpdb->query( "INSERT IGNORE INTO {$table_name}
+            $wpdb->query( $wpdb->prepare(
+                "INSERT IGNORE INTO {$table_name}
                 (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
-                VALUES " . implode( ',', $values ) );
+                VALUES " . implode( ',', array_fill( 0, count( $new_containers ), '(%d, %d, %s, %s, %s)' ) ),
+                $values
+            ) );
             htax_throw_on_db_error( 'save term relationships' );
         }
 
         // Handle container groups (Term Groups)
         // Hierarchical taxonomies are allowed - validation will check for hierarchy conflicts
-        // Block for 'group' taxonomy itself (groups can't be in relationships)
+        // Block for the Term Groups taxonomy itself (groups can't be in relationships)
         $container_groups_result = null;
-        if ( 'group' !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+        if ( HTAX_GROUP_TAXONOMY !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
             $container_groups_result = htax_save_group_relationships( $term_id, $taxonomy, 'container' );
         }
 
         // Handle included groups (Term Groups)
         // Hierarchical taxonomies are allowed - validation will check for hierarchy conflicts
-        // Block for 'group' taxonomy itself (groups can't be in relationships)
+        // Block for the Term Groups taxonomy itself (groups can't be in relationships)
         $included_groups_result = null;
-        if ( 'group' !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+        if ( HTAX_GROUP_TAXONOMY !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
             $included_groups_result = htax_save_group_relationships( $term_id, $taxonomy, 'included' );
         }
 
@@ -2100,13 +2226,13 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
         $new_excluded = htax_parse_post_field_ids( 'htax_excludes' );
 
         // Group terms cannot exclude other group terms (same rule as includes above).
-        if ( 'group' === $taxonomy ) {
+        if ( HTAX_GROUP_TAXONOMY === $taxonomy ) {
             $new_excluded = array();
         }
 
         // Validate excluded target IDs belong to the source taxonomy — drop any that don't.
         if ( ! empty( $new_excluded ) ) {
-            $valid_ids = get_terms( array(
+            $valid_ids    = get_terms( array(
                 'taxonomy'   => $taxonomy,
                 'include'    => $new_excluded,
                 'fields'     => 'ids',
@@ -2147,30 +2273,26 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
         if ( $save_excluded && ! empty( $new_excluded ) ) {
             $values = array();
             foreach ( $new_excluded as $target_id ) {
-                $values[] = $wpdb->prepare(
-                    '(%d, %d, %s, %s, %s)',
-                    $term_id,
-                    $target_id,
-                    'excludes',
-                    $taxonomy,
-                    $taxonomy
-                );
+                array_push( $values, $term_id, $target_id, 'excludes', $taxonomy, $taxonomy );
             }
-            $wpdb->query( "INSERT IGNORE INTO {$table_name}
+            $wpdb->query( $wpdb->prepare(
+                "INSERT IGNORE INTO {$table_name}
                 (source_term_id, target_term_id, relationship_type, source_taxonomy, target_taxonomy)
-                VALUES " . implode( ',', $values ) );
+                VALUES " . implode( ',', array_fill( 0, count( $new_excluded ), '(%d, %d, %s, %s, %s)' ) ),
+                $values
+            ) );
             htax_throw_on_db_error( 'save term relationships' );
         }
 
         // Handle custom relationship type terms and groups (edit form only — add form sends nothing).
-        $custom_types_changed           = false;
-        $custom_inclusion_term_ids      = array(); // terms whose container sets changed via inclusion-based custom types
-        $custom_rel_changed_fwd         = array(); // slug => changed target IDs (rev cache of each target needs clearing)
-        $custom_rel_changed_rev         = array(); // slug => changed source IDs (fwd cache of each source needs clearing)
-        $custom_rel_changed_fwd_groups  = array(); // slug => changed group IDs for T→G rows (member rev caches need clearing)
-        $custom_rel_changed_rev_groups  = array(); // slug => changed group IDs for G→T rows (member fwd caches need clearing)
-        if ( 'group' !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
-            $all_type_defs = htax_get_registered_relationship_types();
+        $custom_types_changed          = false;
+        $custom_inclusion_term_ids     = array(); // terms whose container sets changed via inclusion-based custom types
+        $custom_rel_changed_fwd        = array(); // slug => changed target IDs (rev cache of each target needs clearing)
+        $custom_rel_changed_rev        = array(); // slug => changed source IDs (fwd cache of each source needs clearing)
+        $custom_rel_changed_fwd_groups = array(); // slug => changed group IDs for T→G rows (member rev caches need clearing)
+        $custom_rel_changed_rev_groups = array(); // slug => changed group IDs for G→T rows (member fwd caches need clearing)
+        if ( HTAX_GROUP_TAXONOMY !== $taxonomy && htax_taxonomy_has_feature( $taxonomy, 'term_relationships' ) ) {
+            $all_type_defs  = htax_get_registered_relationship_types();
             $includes_slugs = htax_get_relationship_type_slugs( 'includes' );
 
             foreach ( $all_type_defs as $cslug => $cdef ) {
@@ -2188,34 +2310,23 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                 $new_fwd = htax_parse_post_field_ids( $fwd_field );
                 $new_rev = htax_parse_post_field_ids( $rev_field );
 
-                // Validate IDs exist in any taxonomy (custom types allow cross-taxonomy targets).
-                // Batch JOIN to get both term_id and taxonomy in one query, avoiding
-                // one get_term() call per added ID in the INSERT loops below.
-                $all_custom_ids   = array_unique( array_merge( $new_fwd, $new_rev ) );
-                $valid_custom_ids = array();
-                $custom_tax_map   = array(); // term_id => taxonomy
-                if ( ! empty( $all_custom_ids ) ) {
-                    $placeholders_c = htax_sql_placeholders( count( $all_custom_ids ) );
-                    $rows           = $wpdb->get_results(
-                        $wpdb->prepare(
-                            "SELECT t.term_id, tt.taxonomy
-                             FROM {$wpdb->terms} t
-                             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id
-                             WHERE t.term_id IN ({$placeholders_c})",
-                            $all_custom_ids
-                        )
-                    );
-                    foreach ( (array) $rows as $row ) {
-                        $valid_custom_ids[]              = (int) $row->term_id;
-                        $custom_tax_map[ $row->term_id ] = $row->taxonomy;
+                // Keep the terms (not groups: they have their own fields) that exist and that the
+                // type's rules allow (htax_validate_term_relationship(), as for htax_add_term_relationship()).
+                $all_custom_ids = array_unique( array_merge( $new_fwd, $new_rev ) );
+                _prime_term_caches( $all_custom_ids );
+                $custom_tax_map = array(); // term_id => taxonomy
+                foreach ( $all_custom_ids as $cid ) {
+                    $other = get_term( $cid );
+                    if ( $other instanceof WP_Term && HTAX_GROUP_TAXONOMY !== $other->taxonomy ) {
+                        $custom_tax_map[ $cid ] = $other->taxonomy;
                     }
                 }
-                $new_fwd = array_values( array_intersect( $new_fwd, $valid_custom_ids ) );
-                $new_rev = array_values( array_intersect( $new_rev, $valid_custom_ids ) );
-
-                // Remove self-references.
-                $new_fwd = array_diff( $new_fwd, array( $term_id ) );
-                $new_rev = array_diff( $new_rev, array( $term_id ) );
+                $new_fwd = array_values( array_filter( $new_fwd, static function ( $cid ) use ( $term, $cdef, $custom_tax_map ) {
+                    return isset( $custom_tax_map[ $cid ] ) && true === htax_validate_term_relationship( $term, get_term( $cid ), $cdef );
+                } ) );
+                $new_rev = array_values( array_filter( $new_rev, static function ( $cid ) use ( $term, $cdef, $custom_tax_map ) {
+                    return isset( $custom_tax_map[ $cid ] ) && true === htax_validate_term_relationship( get_term( $cid ), $term, $cdef );
+                } ) );
 
                 // For symmetric types, prevent A→B + B→A duplicates.
                 // If a term already appears in new_rev (the reverse row exists), skip creating
@@ -2224,21 +2335,24 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                     $new_fwd = array_values( array_diff( $new_fwd, $new_rev ) );
                 }
 
-                // Fetch old forward rows (source=term_id).
+                // Old forward and reverse rows with terms; rows with groups belong to the group
+                // fields below, which keep them when the form doesn't send those fields.
                 $old_fwd = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-                    "SELECT target_term_id FROM `{$table_name}` WHERE source_term_id = %d AND relationship_type = %s AND source_taxonomy = %s",
-                    $term_id, $cslug, $taxonomy
+                    "SELECT target_term_id FROM `{$table_name}` WHERE source_term_id = %d AND relationship_type = %s AND source_taxonomy = %s AND target_taxonomy != %s",
+                    $term_id, $cslug, $taxonomy, HTAX_GROUP_TAXONOMY
                 ) ) );
-
-                // Fetch old reverse rows (target=term_id).
                 $old_rev = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-                    "SELECT source_term_id FROM `{$table_name}` WHERE target_term_id = %d AND relationship_type = %s AND target_taxonomy = %s",
-                    $term_id, $cslug, $taxonomy
+                    "SELECT source_term_id FROM `{$table_name}` WHERE target_term_id = %d AND relationship_type = %s AND target_taxonomy = %s AND source_taxonomy != %s",
+                    $term_id, $cslug, $taxonomy, HTAX_GROUP_TAXONOMY
                 ) ) );
 
                 // Sync forward rows.
                 foreach ( array_diff( $old_fwd, $new_fwd ) as $rid ) {
-                    $wpdb->delete( $table_name, array( 'source_term_id' => $term_id, 'target_term_id' => $rid, 'relationship_type' => $cslug ), array( '%d', '%d', '%s' ) );
+                    $wpdb->delete( $table_name, array(
+                        'source_term_id' => $term_id,
+                        'target_term_id' => $rid,
+                        'relationship_type' => $cslug,
+                    ), array( '%d', '%d', '%s' ) );
                     htax_throw_on_db_error( 'save term relationships' );
                 }
                 foreach ( array_diff( $new_fwd, $old_fwd ) as $rid ) {
@@ -2254,7 +2368,11 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
 
                 // Sync reverse rows.
                 foreach ( array_diff( $old_rev, $new_rev ) as $rid ) {
-                    $wpdb->delete( $table_name, array( 'source_term_id' => $rid, 'target_term_id' => $term_id, 'relationship_type' => $cslug ), array( '%d', '%d', '%s' ) );
+                    $wpdb->delete( $table_name, array(
+                        'source_term_id' => $rid,
+                        'target_term_id' => $term_id,
+                        'relationship_type' => $cslug,
+                    ), array( '%d', '%d', '%s' ) );
                     htax_throw_on_db_error( 'save term relationships' );
                 }
                 foreach ( array_diff( $new_rev, $old_rev ) as $rid ) {
@@ -2276,8 +2394,8 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                     if ( isset( $_POST[ $fwd_grp_field ] ) ) {
                         $fwd_grp_result = htax_save_group_relationships( $term_id, $taxonomy, 'included', $cslug, sanitize_text_field( wp_unslash( $_POST[ $fwd_grp_field ] ) ) );
                         if ( $fwd_grp_result['changed'] ) {
-                            $custom_types_changed = true;
-                            $changed_fwd_g = array_unique( array_merge(
+                            $custom_types_changed                    = true;
+                            $changed_fwd_g                           = array_unique( array_merge(
                                 array_diff( $fwd_grp_result['new_groups'], $fwd_grp_result['old_groups'] ),
                                 array_diff( $fwd_grp_result['old_groups'], $fwd_grp_result['new_groups'] )
                             ) );
@@ -2290,8 +2408,8 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                     if ( isset( $_POST[ $rev_grp_field ] ) ) {
                         $rev_grp_result = htax_save_group_relationships( $term_id, $taxonomy, 'container', $cslug, sanitize_text_field( wp_unslash( $_POST[ $rev_grp_field ] ) ) );
                         if ( $rev_grp_result['changed'] ) {
-                            $custom_types_changed = true;
-                            $changed_rev_g = array_unique( array_merge(
+                            $custom_types_changed                    = true;
+                            $changed_rev_g                           = array_unique( array_merge(
                                 array_diff( $rev_grp_result['new_groups'], $rev_grp_result['old_groups'] ),
                                 array_diff( $rev_grp_result['old_groups'], $rev_grp_result['new_groups'] )
                             ) );
@@ -2304,7 +2422,7 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
                 }
 
                 if ( htax_arrays_differ( $new_fwd, $old_fwd ) || htax_arrays_differ( $new_rev, $old_rev ) ) {
-                    $custom_types_changed = true;
+                    $custom_types_changed             = true;
                     $custom_rel_changed_fwd[ $cslug ] = array_unique( array_merge(
                         array_diff( $new_fwd, $old_fwd ),
                         array_diff( $old_fwd, $new_fwd )
@@ -2319,16 +2437,15 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
 
         $wpdb->query( 'COMMIT' );
 
-
         // Only show success notice if relationships actually changed
-        $includes_changed   = htax_arrays_differ( $new_included,   $old_included );
+        $includes_changed   = htax_arrays_differ( $new_included, $old_included );
         $containers_changed = htax_arrays_differ( $new_containers, $old_containers );
-        $excludes_changed   = htax_arrays_differ( $new_excluded,   $old_excluded );
+        $excludes_changed   = htax_arrays_differ( $new_excluded, $old_excluded );
 
         // Check if group relationships changed (if applicable)
         $container_groups_changed = ( $container_groups_result && $container_groups_result['changed'] );
-        $included_groups_changed = ( $included_groups_result && $included_groups_result['changed'] );
-        $groups_changed = ( $container_groups_changed || $included_groups_changed );
+        $included_groups_changed  = ( $included_groups_result && $included_groups_result['changed'] );
+        $groups_changed           = ( $container_groups_changed || $included_groups_changed );
 
         if ( $includes_changed || $containers_changed || $excludes_changed || $groups_changed || $custom_types_changed ) {
             htax_add_admin_notice(
@@ -2492,7 +2609,7 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
             // The term's caches were cleared above; the index handlers and other listeners
             // recompute them from the new rows on first read. Marked fresh so the cache handler
             // doesn't clear them again for each action fired below.
-            $fresh                     = &htax_request_cache( 'term_caches_fresh' );
+            $fresh                   = &htax_request_cache( 'term_caches_fresh' );
             $fresh[ (int) $term_id ] = true;
         }
 
@@ -2526,7 +2643,6 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
              */
             do_action( 'htax_custom_inclusions_changed', $term_id, $taxonomy, $custom_inclusion_term_ids );
         }
-
     } catch ( Exception $e ) {
         $wpdb->query( 'ROLLBACK' );
 
@@ -2534,7 +2650,7 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
             'term_id' => $term_id,
             'taxonomy' => $taxonomy,
             'error' => $e->getMessage(),
-            'trace' => $e->getTraceAsString()
+            'trace' => $e->getTraceAsString(),
         ) );
 
         // Add admin notice for the error
@@ -2554,8 +2670,8 @@ function htax_save_term_relationships( $term_id, $tt_id = 0 ) {
  * Clean up relationships when a term is deleted.
  *
  * @since 1.0.0
- * @param int $term_id Term ID
- * @param int $tt_id Term taxonomy ID
+ * @param int $term_id Term ID.
+ * @param int $tt_id   Term taxonomy ID.
  */
 function htax_cleanup_deleted_term( $term_id, $tt_id ) {
     global $wpdb;
@@ -2614,7 +2730,7 @@ function htax_cleanup_deleted_term( $term_id, $tt_id ) {
 
     // Clean up sticky post assignments for this term.
     $wpdb->delete( $wpdb->postmeta, array( 'meta_key' => htax_get_sticky_assignment_key( $term_id ) ), array( '%s' ) );
-    htax_delete_transient( 'htax_sticky_' . (int) $term_id );
+    htax_clear_sticky_cache( (int) $term_id );
 }
 
 /**
@@ -2770,10 +2886,18 @@ function htax_cleanup_symmetric_relationship_duplicates(): int {
  * @param int $term_id Term ID.
  */
 function htax_mark_term_deleting( $term_id ): void {
-    $deleting                    = &htax_request_cache( 'deleting_terms' );
+    $deleting                   = &htax_request_cache( 'deleting_terms' );
     $deleting[ (int) $term_id ] = true;
 }
 
+/**
+ * Remove a term's HyperTaxonomy data when it is deleted without wp_delete_term() (for
+ * example by another plugin deleting term_taxonomy rows); deletions through
+ * wp_delete_term() are cleaned up on delete_term instead.
+ *
+ * @since 1.0.0
+ * @param int $tt_id Term taxonomy ID of the term being deleted.
+ */
 function htax_cleanup_bulk_deleted_terms( $tt_id ) {
     // Get term from tt_id (hook fires BEFORE deletion, so term still exists)
     $term = get_term_by( 'term_taxonomy_id', $tt_id );
@@ -2787,18 +2911,18 @@ function htax_cleanup_bulk_deleted_terms( $tt_id ) {
 
     if ( ! $term || is_wp_error( $term ) ) {
         htax_log_debug( 'Could not get term for bulk cleanup', array(
-            'tt_id' => $tt_id
+            'tt_id' => $tt_id,
         ) );
         return;
     }
 
-    $term_id = $term->term_id;
+    $term_id  = $term->term_id;
     $taxonomy = $term->taxonomy;
 
     if ( ! htax_is_taxonomy_enabled( $taxonomy ) ) {
         htax_log_debug( 'Skipping bulk cleanup for disabled taxonomy', array(
             'taxonomy' => $taxonomy,
-            'tt_id' => $tt_id
+            'tt_id' => $tt_id,
         ) );
         return;
     }
@@ -2812,8 +2936,8 @@ function htax_cleanup_bulk_deleted_terms( $tt_id ) {
         // Clean up relationships (main cleanup function)
         htax_cleanup_deleted_term( $term_id, $tt_id );
 
-        // Clean up icon (delete_term hook is not fired during bulk operations)
-        HyperTaxonomy_Term_Icons::get_instance()->htax_cleanup_term_icon( $term_id, $tt_id, $taxonomy );
+        // Remove its icon (pre_delete_term isn't fired either).
+        HyperTaxonomy_Term_Icons::remove_icon( (int) $term_id );
     }
 }
 
@@ -2826,6 +2950,8 @@ function htax_cleanup_bulk_deleted_terms( $tt_id ) {
  * the primary term's own children are handled separately by the query's first clause.
  *
  * Returns an empty array when the term is a redirect unless $include_redirect_data is true.
+ *
+ * @since 1.0.0
  *
  * @param int|WP_Term $term                 Term ID or WP_Term object.
  * @param bool        $include_redirect_data When true, return data even if the term is a redirect.
@@ -2851,7 +2977,7 @@ function htax_get_included_term_ids( $term, bool $include_redirect_data = false 
     }
 
     $taxonomy = $term_obj->taxonomy;
-    $term_id = $term_obj->term_id;
+    $term_id  = $term_obj->term_id;
 
     // For hierarchical taxonomies, expand to include children
     if ( is_taxonomy_hierarchical( $taxonomy ) ) {
@@ -2962,7 +3088,9 @@ function htax_clear_redirect_term_ids_cache(): void {
  * term_id and taxonomy - useful for cross-taxonomy redirects. The transient holds only the
  * target's ID, so the term's fields are always current.
  *
- * @param int $term_id Term ID
+ * @since 1.0.0
+ *
+ * @param int $term_id Term ID.
  * @return WP_Term|false Redirect target term object or false if not a redirect
  */
 function htax_get_redirect_target( $term_id ) {
@@ -2975,7 +3103,7 @@ function htax_get_redirect_target( $term_id ) {
 
     // Check persistent transient cache.
     $cache_key = 'htax_redir_' . $term_id;
-    $cached = htax_get_transient( $cache_key );
+    $cached    = htax_get_transient( $cache_key );
     if ( false !== $cached ) {
         // Cache stores false as 'none' string to distinguish from cache miss
         if ( 'none' === $cached ) {
@@ -3097,11 +3225,29 @@ function htax_prewarm_redirect_cache() {
 /**
  * Check if a term is a redirect.
  *
- * @param int $term_id Term ID
+ * @since 1.0.0
+ *
+ * @param int $term_id Term ID.
  * @return bool True if term is a redirect, false otherwise
  */
 function htax_is_redirect( $term_id ) {
     return (bool) htax_get_redirect_target( $term_id );
+}
+
+/**
+ * Whether a term's redirect is in effect: it redirects, and its taxonomy has Redirects on.
+ *
+ * While it is, the term's own relationships (inclusions, exclusions, custom types, sticky
+ * posts) are kept but have no effect. Every reader of those relationships asks this, so the
+ * two sides of a relationship always agree.
+ *
+ * @since 1.0.0
+ * @param int    $term_id  Term ID.
+ * @param string $taxonomy The term's taxonomy.
+ * @return bool
+ */
+function htax_is_redirect_in_effect( int $term_id, string $taxonomy ): bool {
+    return htax_taxonomy_has_feature( $taxonomy, 'redirects' ) && htax_is_redirect( $term_id );
 }
 
 /**
@@ -3136,8 +3282,8 @@ function htax_get_all_redirect_term_ids(): array {
         return array();
     }
 
-    $result                = array_map( 'intval', $ids );
-    $request_cache['all']  = $result;
+    $result               = array_map( 'intval', $ids );
+    $request_cache['all'] = $result;
     htax_set_transient( 'htax_redirect_terms', $result, htax_get_cache_duration( 'relationship' ) );
     return $result;
 }
@@ -3153,14 +3299,16 @@ function htax_get_all_redirect_term_ids(): array {
  *
  * This prevents triggering cascade validation issues when removing relationships.
  *
- * @param int    $term_id   Term ID
- * @param int    $tt_id     Term taxonomy ID
- * @param string $taxonomy  Taxonomy name
+ * @since 1.0.0
+ *
+ * @param int    $term_id  Term ID.
+ * @param int    $tt_id    Term taxonomy ID.
+ * @param string $taxonomy Taxonomy name.
  */
 function htax_cleanup_hierarchy_conflicts( $term_id, $tt_id, $taxonomy ) {
     // Only process hierarchical taxonomies. Groups have no inclusions of their own; a group's
     // new parent is handled by htax_invalidate_caches_on_group_reparent() and the search index.
-    if ( ! is_taxonomy_hierarchical( $taxonomy ) || 'group' === $taxonomy ) {
+    if ( ! is_taxonomy_hierarchical( $taxonomy ) || HTAX_GROUP_TAXONOMY === $taxonomy ) {
         return;
     }
 
@@ -3202,7 +3350,7 @@ function htax_cleanup_hierarchy_conflicts( $term_id, $tt_id, $taxonomy ) {
     htax_log_debug( 'Checking hierarchy conflicts', array(
         'term_id' => $term_id,
         'parent_id' => $parent_id,
-        'taxonomy' => $taxonomy
+        'taxonomy' => $taxonomy,
     ) );
 
     // Delegate to the shared helper which covers inclusions, containers, and exclusions.

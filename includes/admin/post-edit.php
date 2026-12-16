@@ -633,23 +633,21 @@ function htax_remove_new_tags_from_post_request() {
 		return;
 	}
 
-	$tags = map_deep( wp_unslash( $_POST['tax_input']['post_tag'] ), 'sanitize_text_field' );
-	if ( ! is_array( $tags ) ) {
-		$delimiter = translate_with_gettext_context( ',', 'tag delimiter', 'default' );
-		$tags      = explode( ',', str_replace( $delimiter, ',', (string) $tags ) );
-	}
+	// Parse the tag box the way WordPress will when it saves the post: split on the
+	// translated tag delimiter, drop empty entries, and look each name up. Existing tags come
+	// back as term IDs, names WordPress would create as strings.
+	$tags = taxonomy_meta_box_sanitize_cb_input( 'post_tag', map_deep( wp_unslash( $_POST['tax_input']['post_tag'] ), 'sanitize_text_field' ) );
 
 	$kept    = array();
 	$removed = array();
 	foreach ( $tags as $tag ) {
-		$tag = trim( (string) $tag );
-		if ( '' === $tag ) {
-			continue;
-		}
-		if ( term_exists( $tag, 'post_tag' ) ) {
-			$kept[] = $tag;
-		} else {
-			$removed[] = $tag;
+		if ( is_int( $tag ) ) {
+			$term = get_term( $tag, 'post_tag' );
+			if ( $term instanceof WP_Term ) {
+				$kept[] = $term->name;
+			}
+		} elseif ( '' !== trim( (string) $tag ) ) {
+			$removed[] = trim( (string) $tag );
 		}
 	}
 

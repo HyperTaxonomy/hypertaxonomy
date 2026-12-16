@@ -374,3 +374,18 @@ Publishing the release runs `.github/workflows/deploy-wporg.yml`, which:
 - attaches the same zip to the GitHub release.
 
 To try a release without publishing it, run the workflow by hand (Actions → Deploy to WordPress.org → Run workflow) with the tag and **Dry run** checked. The workflow needs the repository secrets `SVN_USERNAME` and `SVN_PASSWORD` (the SVN password generated under Account & Security in the WordPress.org profile).
+
+### Listing assets
+
+The images on the WordPress.org plugin page live in `.wordpress-org/`. They are not part of the plugin: `utils/package.sh` leaves the folder out, and the release workflow publishes it to SVN `assets/`, next to `trunk/`. Everything in the folder is published, so keep only listing images there.
+
+| File | Purpose |
+|------|---------|
+| `icon-128x128.png` | Plugin icon, standard resolution |
+| `icon-256x256.png` | Plugin icon, retina |
+| `icon.svg` | Plugin icon, scalable (optional; used in place of the PNGs when present) |
+| `banner-772x250.png` | Plugin page banner, standard resolution |
+| `banner-1544x500.png` | Plugin page banner, retina |
+| `screenshot-1.png`, `screenshot-2.png`, ... | Screenshots, numbered to match the `== Screenshots ==` section in `readme.txt` (caption N in the readme corresponds to `screenshot-N.png`) |
+
+The twelve screenshots match the readme's twelve captions. They were taken on a local test site with a zoology demo dataset (species tags, Term Groups hierarchies, demo posts); host names in JSON views and peer labels were neutralized.

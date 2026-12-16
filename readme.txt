@@ -171,12 +171,10 @@ For the complete color and symbol reference — including custom relationship ty
 
 Upload a custom icon for any term, with configurable dimensions and border-radius style per taxonomy. Icons appear in display shortcodes, blocks and search widget pills according to the per-taxonomy Icon Display setting, which each display can override; a colored placeholder (deterministic per term slug) can be shown when no icon is set. Turning off Icon Uploads keeps the icons showing but stops editors from changing them.
 
-```php
-htax_the_term_pills( get_the_ID(), 'post_tag', array(
-    'icon_size'  => 'small',
-    'show_icons' => 'always',
-) );
-```
+    htax_the_term_pills( get_the_ID(), 'post_tag', array(
+        'icon_size'  => 'small',
+        'show_icons' => 'always',
+    ) );
 
 For upload/crop rules, file naming, and bulk actions, see [User Guide → Per-Term Settings](https://hypertaxonomy.org/hypertaxonomy/user-guide/per-term-settings.html). For the icon and pill functions (placeholder colors included), see [Developer Reference → Term Icons & Badges](https://hypertaxonomy.org/hypertaxonomy/developer-reference/term-icons.html).
 
@@ -244,11 +242,9 @@ As an administrator, add `?htax_debug=1` to the archive URL. A debug panel lists
 
 Add this to `wp-config.php`:
 
-```php
-define( 'WP_DEBUG', true );
-define( 'WP_DEBUG_LOG', true );
-define( 'HTAX_DEBUG_VERBOSE', true ); // Optional: adds a backtrace
-```
+    define( 'WP_DEBUG', true );
+    define( 'WP_DEBUG_LOG', true );
+    define( 'HTAX_DEBUG_VERBOSE', true ); // Optional: adds a backtrace
 
 = Where can I find the full FAQ? =
 

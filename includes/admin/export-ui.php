@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$all_taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
+$htax_all_taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
 ?>
 
 <h3><?php esc_html_e( 'Export HyperTaxonomy Data', 'hypertaxonomy' ); ?></h3>
@@ -39,15 +39,15 @@ $all_taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
 	<label style="display: block; margin-bottom: 10px; font-weight: 600;">
 		<?php esc_html_e( 'Select Taxonomies to Export:', 'hypertaxonomy' ); ?>
 	</label>
-	<?php foreach ( $all_taxonomies as $tax_slug => $tax_obj ) : ?>
+	<?php foreach ( $htax_all_taxonomies as $htax_tax_slug => $htax_tax_obj ) : ?>
 		<label style="display: block; margin-bottom: 5px;">
 			<input type="checkbox"
 					name="htax_export_taxonomies[]"
-					value="<?php echo esc_attr( $tax_slug ); ?>"
+					value="<?php echo esc_attr( $htax_tax_slug ); ?>"
 					class="htax-export-taxonomy"
-					<?php checked( in_array( $tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ); ?> />
-			<?php echo esc_html( $tax_obj->labels->name ); ?>
-			<span style="color: #666; font-size: 12px;">(<?php echo esc_html( $tax_slug ); ?>)</span>
+					<?php checked( in_array( $htax_tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ); ?> />
+			<?php echo esc_html( $htax_tax_obj->labels->name ); ?>
+			<span style="color: #666; font-size: 12px;">(<?php echo esc_html( $htax_tax_slug ); ?>)</span>
 		</label>
 	<?php endforeach; ?>
 </div>

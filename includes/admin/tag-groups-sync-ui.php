@@ -15,11 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$sync_mode         = get_option( 'htax_tag_groups_sync_mode', 'keep' );
-$sync_mode         = in_array( $sync_mode, array( 'mirror', 'keep' ), true ) ? $sync_mode : 'keep';
-$integration_mode  = htax_tag_groups_integration_mode();
-$live_sync         = 'locked' === $integration_mode && (bool) get_option( 'htax_tag_groups_live_sync', 0 );
-$tag_groups_active = function_exists( 'tag_groups_init' );
+$htax_sync_mode         = get_option( 'htax_tag_groups_sync_mode', 'keep' );
+$htax_sync_mode         = in_array( $htax_sync_mode, array( 'mirror', 'keep' ), true ) ? $htax_sync_mode : 'keep';
+$htax_integration_mode  = htax_tag_groups_integration_mode();
+$htax_live_sync         = 'locked' === $htax_integration_mode && (bool) get_option( 'htax_tag_groups_live_sync', 0 );
+$htax_tag_groups_active = function_exists( 'tag_groups_init' );
 ?>
 <div class="htax-sync-settings">
 <h3><?php esc_html_e( 'Tag Groups Sync', 'hypertaxonomy' ); ?></h3>
@@ -28,7 +28,7 @@ $tag_groups_active = function_exists( 'tag_groups_init' );
 	<?php esc_html_e( 'Controls how HyperTaxonomy and Tag Groups stay in step after migration. If groups have not been migrated yet, do that on the Migrate subtab first.', 'hypertaxonomy' ); ?>
 </p>
 
-<?php if ( $tag_groups_active ) : ?>
+<?php if ( $htax_tag_groups_active ) : ?>
 	<div style="background: #e7f7e7; border-left: 4px solid #46b450; padding: 12px; margin-bottom: 15px;">
 		<p style="margin: 0;">
 			<strong><?php esc_html_e( 'Tag Groups Is Active', 'hypertaxonomy' ); ?></strong>
@@ -47,11 +47,11 @@ $tag_groups_active = function_exists( 'tag_groups_init' );
 <p style="margin-bottom: 8px;"><strong><?php esc_html_e( 'Mapped group editing:', 'hypertaxonomy' ); ?></strong></p>
 <p style="margin: 0 0 8px 0;">
 	<label style="display:block; margin-bottom: 4px;">
-		<input type="radio" name="htax_tag_groups_integration_mode" value="independent" <?php checked( $integration_mode, 'independent' ); ?> />
+		<input type="radio" name="htax_tag_groups_integration_mode" value="independent" <?php checked( $htax_integration_mode, 'independent' ); ?> />
 		<?php esc_html_e( 'Independent (default) — group names and membership stay fully editable in HyperTaxonomy. However, if they were migrated from Tag Groups, or if a group with the same name exists there, a subsequent migration can overwrite edits made here.', 'hypertaxonomy' ); ?>
 	</label>
 	<label style="display:block; margin-bottom: 4px;">
-		<input type="radio" name="htax_tag_groups_integration_mode" value="locked" <?php checked( $integration_mode, 'locked' ); ?> />
+		<input type="radio" name="htax_tag_groups_integration_mode" value="locked" <?php checked( $htax_integration_mode, 'locked' ); ?> />
 		<?php esc_html_e( 'Locked — make changes to group names or membership in Tag Groups instead — recommended for site admins who plan to use Tag Groups (rather than HyperTaxonomy) as their primary group management tool. Only mapped groups\' names and term membership are locked in HyperTaxonomy, to prevent edits made here from getting lost during subsequent migration — while unmapped groups (that were created manually or imported rather than migrated, and with names do not clash with migrated groups\' names) will not be locked and will not be affected during future migration.', 'hypertaxonomy' ); ?>
 	</label>
 </p>
@@ -61,20 +61,20 @@ $tag_groups_active = function_exists( 'tag_groups_init' );
 
 <p style="margin: 0 0 8px 24px;">
 	<label style="display:block;">
-		<input type="checkbox" id="htax-live-sync" name="htax_tag_groups_live_sync" value="1" <?php checked( $live_sync ); ?> <?php disabled( 'locked' !== $integration_mode ); ?> />
+		<input type="checkbox" id="htax-live-sync" name="htax_tag_groups_live_sync" value="1" <?php checked( $htax_live_sync ); ?> <?php disabled( 'locked' !== $htax_integration_mode ); ?> />
 		<?php esc_html_e( 'Sync continuously — apply Tag Groups changes as they are detected, without the need to re-run migration manually.', 'hypertaxonomy' ); ?>
 	</label>
 	<span class="description" style="display:block; margin: 4px 0 0 24px;"><?php esc_html_e( 'Requires Locked option to be selected', 'hypertaxonomy' ); ?></span>
 </p>
 
-<div id="htax-removal-options" style="margin: 0 0 15px 24px;"<?php echo $live_sync ? '' : ' hidden'; ?>>
+<div id="htax-removal-options" style="margin: 0 0 15px 24px;"<?php echo $htax_live_sync ? '' : ' hidden'; ?>>
 	<p style="margin: 0 0 4px 0;"><strong><?php esc_html_e( 'When Tag Groups changes are synced, removed term assignments are:', 'hypertaxonomy' ); ?></strong></p>
 	<label style="display:block; margin-bottom: 4px;">
-		<input type="radio" name="htax_tag_groups_sync_mode" value="keep" <?php checked( $sync_mode, 'keep' ); ?> />
+		<input type="radio" name="htax_tag_groups_sync_mode" value="keep" <?php checked( $htax_sync_mode, 'keep' ); ?> />
 		<?php esc_html_e( 'Keep (recommended, default) — never remove a Term Groups assignment, even if it no longer exists in Tag Groups', 'hypertaxonomy' ); ?>
 	</label>
 	<label style="display:block; margin-bottom: 4px;">
-		<input type="radio" name="htax_tag_groups_sync_mode" value="mirror" <?php checked( $sync_mode, 'mirror' ); ?> />
+		<input type="radio" name="htax_tag_groups_sync_mode" value="mirror" <?php checked( $htax_sync_mode, 'mirror' ); ?> />
 		<?php esc_html_e( 'Mirror — make Term Groups match Tag Groups\' current state exactly, including removals', 'hypertaxonomy' ); ?>
 	</label>
 	<span class="description" style="display:block;">

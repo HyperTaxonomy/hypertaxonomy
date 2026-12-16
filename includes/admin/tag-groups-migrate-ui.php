@@ -18,30 +18,30 @@ global $wpdb;
 
 // Tag Groups stores groups in WordPress options: term_groups, term_group_labels
 // Term assignments are stored in termmeta with key '_cm_term_group_array'
-$tag_groups_ids = array_filter( get_option( 'term_groups', array() ), function ( $id ) {
+$htax_tag_groups_ids = array_filter( get_option( 'term_groups', array() ), function ( $id ) {
 	return $id > 0;
 } );
 
-$tag_groups_count = count( $tag_groups_ids );
+$htax_tag_groups_count = count( $htax_tag_groups_ids );
 
-$terms_count = $wpdb->get_var(
+$htax_terms_count = $wpdb->get_var(
 	"SELECT COUNT(DISTINCT term_id)
     FROM {$wpdb->termmeta}
     WHERE meta_key = '_cm_term_group_array'"
 );
 
-$last_import = get_option( 'htax_tag_groups_last_import' );
-$sync_mode   = get_option( 'htax_tag_groups_sync_mode', 'keep' );
-$sync_mode   = in_array( $sync_mode, array( 'mirror', 'keep' ), true ) ? $sync_mode : 'keep';
+$htax_last_import = get_option( 'htax_tag_groups_last_import' );
+$htax_sync_mode   = get_option( 'htax_tag_groups_sync_mode', 'keep' );
+$htax_sync_mode   = in_array( $htax_sync_mode, array( 'mirror', 'keep' ), true ) ? $htax_sync_mode : 'keep';
 
 // Pre-selects the removal handling the continuous sync uses when it is on, otherwise the default.
-$run_mode_default = htax_tag_groups_live_sync_enabled() ? $sync_mode : 'keep';
+$htax_run_mode_default = htax_tag_groups_live_sync_enabled() ? $htax_sync_mode : 'keep';
 
-$integration_mode = htax_tag_groups_integration_mode();
-$mapped_count     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = '_htax_tag_groups_source_id'" );
+$htax_integration_mode = htax_tag_groups_integration_mode();
+$htax_mapped_count     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = '_htax_tag_groups_source_id'" );
 
 // Set by the Sync subtab after enabling continuous sync, which needs one full resync first.
-$auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
+$htax_auto_resync = isset( $_GET['resync'] ) && $htax_tag_groups_count > 0;
 ?>
 <h3><?php esc_html_e( 'Migrate from Tag Groups', 'hypertaxonomy' ); ?></h3>
 
@@ -68,7 +68,7 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 	</ul>
 </details>
 
-<?php if ( $tag_groups_count > 0 ) : ?>
+<?php if ( $htax_tag_groups_count > 0 ) : ?>
 	<div style="background: #e7f7e7; border-left: 4px solid #46b450; padding: 12px; margin-bottom: 15px;">
 		<p style="margin: 0 0 8px 0;">
 			<strong><?php esc_html_e( 'Tag Groups Data Found!', 'hypertaxonomy' ); ?></strong>
@@ -78,15 +78,15 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 			printf(
 				/* translators: 1: number of groups, 2: number of terms */
 				esc_html__( 'Found %1$d Tag Groups containing %2$d terms in the database.', 'hypertaxonomy' ),
-				(int) $tag_groups_count,
-				(int) $terms_count
+				(int) $htax_tag_groups_count,
+				(int) $htax_terms_count
 			);
 			?>
 			<?php
-			if ( is_array( $last_import ) ) :
-				$group_diff = (int) $tag_groups_count - (int) $last_import['groups'];
-				$term_diff  = (int) $terms_count - (int) $last_import['terms'];
-				if ( $group_diff > 0 || $term_diff > 0 ) :
+			if ( is_array( $htax_last_import ) ) :
+				$htax_group_diff = (int) $htax_tag_groups_count - (int) $htax_last_import['groups'];
+				$htax_term_diff  = (int) $htax_terms_count - (int) $htax_last_import['terms'];
+				if ( $htax_group_diff > 0 || $htax_term_diff > 0 ) :
 					?>
 					<br />
 					<?php
@@ -94,9 +94,9 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 						/* translators: 1: count of new groups, e.g. "3 new groups", 2: count of new term assignments, e.g. "12 new term assignments" */
 						esc_html__( '%1$s and %2$s since your last migration.', 'hypertaxonomy' ),
 						/* translators: %d: number of groups */
-						esc_html( sprintf( _n( '%d new group', '%d new groups', max( 0, $group_diff ), 'hypertaxonomy' ), max( 0, $group_diff ) ) ),
+						esc_html( sprintf( _n( '%d new group', '%d new groups', max( 0, $htax_group_diff ), 'hypertaxonomy' ), max( 0, $htax_group_diff ) ) ),
 						/* translators: %d: number of term assignments */
-						esc_html( sprintf( _n( '%d new term assignment', '%d new term assignments', max( 0, $term_diff ), 'hypertaxonomy' ), max( 0, $term_diff ) ) )
+						esc_html( sprintf( _n( '%d new term assignment', '%d new term assignments', max( 0, $htax_term_diff ), 'hypertaxonomy' ), max( 0, $htax_term_diff ) ) )
 					);
 					?>
 				<?php endif; ?>
@@ -117,7 +117,7 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 		<?php esc_html_e( 'This process does not modify any Tag Groups data. You can run it multiple times safely — if Tag Groups is still active, re-run this migration before deactivating it to pick up any changes made since your last run, or turn on the option to sync continuously.', 'hypertaxonomy' ); ?>
 	</p>
 
-	<?php if ( 'independent' === $integration_mode && $mapped_count > 0 ) : ?>
+	<?php if ( 'independent' === $htax_integration_mode && $htax_mapped_count > 0 ) : ?>
 		<p style="background: #fcf9e8; border-left: 4px solid #dba617; padding: 8px 12px; margin: 0 0 15px 0;">
 			<?php esc_html_e( 'Groups from Tag Groups are not locked. Running the migration again can overwrite any edits made to them in HyperTaxonomy. Switch to Locked on the Sync subtab if you will keep re-running the migration.', 'hypertaxonomy' ); ?>
 		</p>
@@ -146,11 +146,11 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 		<div id="htax-run-mode" style="margin-bottom: 15px;">
 			<p style="margin-bottom: 8px;"><strong><?php esc_html_e( 'How removed assignments are handled on this run:', 'hypertaxonomy' ); ?></strong></p>
 			<label style="display:block; margin-bottom: 4px;">
-				<input type="radio" name="htax_run_mode" value="keep" <?php checked( $run_mode_default, 'keep' ); ?> />
+				<input type="radio" name="htax_run_mode" value="keep" <?php checked( $htax_run_mode_default, 'keep' ); ?> />
 				<?php esc_html_e( 'Keep (recommended, default) — never remove a Term Groups assignment, even if it no longer exists in Tag Groups', 'hypertaxonomy' ); ?>
 			</label>
 			<label style="display:block;">
-				<input type="radio" name="htax_run_mode" value="mirror" <?php checked( $run_mode_default, 'mirror' ); ?> />
+				<input type="radio" name="htax_run_mode" value="mirror" <?php checked( $htax_run_mode_default, 'mirror' ); ?> />
 				<?php esc_html_e( 'Mirror — make Term Groups match Tag Groups\' current state exactly, including removals', 'hypertaxonomy' ); ?>
 			</label>
 		</div>
@@ -167,7 +167,7 @@ $auto_resync = isset( $_GET['resync'] ) && $tag_groups_count > 0;
 <?php
 htax_enqueue_page_script( 'tag-groups-migrate', 'htaxTagGroupsMigrate', array(
 	'nonce' => wp_create_nonce( 'htax_import_tag_groups' ),
-	'autoResync' => $auto_resync,
+	'autoResync' => $htax_auto_resync,
 	'error' => esc_html__( 'Error:', 'hypertaxonomy' ),
 	'retry' => esc_html__( 'Retry', 'hypertaxonomy' ),
 	'batchFailed' => esc_html__( 'Batch failed.', 'hypertaxonomy' ),

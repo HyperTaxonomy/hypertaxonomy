@@ -1145,7 +1145,7 @@ msgstr "Назад"
 msgid ""
 "Creating redirect stubs needs permission to manage term redirects, which you "
 "don't have."
-msgstr "У вас нет доступа для управления перенаправлениями терминов, поэтому заглушки перенаправления не создаются."
+msgstr "У вас нет доступа для управления перенаправлениями терминов, поэтому рудименты перенаправления не создаются."
 
 #: includes/admin/operation-check.php:223
 msgid ""
@@ -2189,7 +2189,7 @@ msgid ""
 msgstr ""
 "Капсулы автоматически наследуют скругление углов (border-radius) из ваших "
 "настроек значков. Скругление применяется как к значку, так и к контейнеру "
-"капсулы, создавая единый визуальный стиль. Значки и заполнители имеют "
+"капсулы, создавая единый визуальный стиль. Значки и заглушки имеют "
 "границу 1px, повторяющую их форму."
 
 #: includes/admin/settings.php:963
@@ -2350,7 +2350,7 @@ msgstr "Когда отображать значки"
 
 #: includes/admin/settings.php:1188
 msgid "Always show placeholders"
-msgstr "Всегда показывать заполнители"
+msgstr "Всегда показывать заглушки"
 
 #: includes/admin/settings.php:1196 blocks/shared/components.js:409
 msgid "Only when icon exists"
@@ -5566,7 +5566,7 @@ msgstr "URL-адрес значка этого термина в среднем 
 
 #: includes/core/term-operations.php:168
 msgid "Leave them on the redirect stubs"
-msgstr "Оставить их на заглушках перенаправления"
+msgstr "Оставить их на рудиментах перенаправления"
 
 #. translators: %s: target term name
 #: includes/core/term-operations.php:174
@@ -5582,12 +5582,12 @@ msgstr "Перенести их на новые термины"
 #: includes/core/term-operations.php:181
 #, php-format
 msgid "Copy them to %s, and leave them on the redirect stubs"
-msgstr "Скопировать их на %s и оставить на заглушках перенаправления"
+msgstr "Скопировать их на %s и оставить на рудиментах перенаправления"
 
 #: includes/core/term-operations.php:182
 msgid "Copy them to the new terms, and leave them on the redirect stubs"
 msgstr ""
-"Скопировать их на новые термины и оставить на заглушках перенаправления"
+"Скопировать их на новые термины и оставить на рудиментах перенаправления"
 
 #: includes/core/term-operations.php:186
 msgid "Delete them"
@@ -5918,11 +5918,11 @@ msgstr "Не указано ни одной допустимой таксоно�
 
 #: admin/js/htax-operation-check.js:77
 msgid "Needs a redirect stub."
-msgstr "Нужна заглушка перенаправления."
+msgstr "Нужен рудимент перенаправления."
 
 #: admin/js/htax-operation-check.js:78
 msgid "Not available with a redirect stub."
-msgstr "Недоступно при создании заглушки перенаправления."
+msgstr "Недоступно при создании рудимента перенаправления."
 
 #: admin/js/htax-operation-check.js:184
 msgid "Checking…"
@@ -6411,7 +6411,7 @@ msgstr "Эмодзи"
 
 #: blocks/shared/components.js:403
 msgid "Placeholders"
-msgstr "Заполнители"
+msgstr "Заглушки"
 
 #: blocks/shared/components.js:404
 msgid ""
@@ -6427,7 +6427,7 @@ msgstr "Как в таксономии"
 
 #: blocks/shared/components.js:408
 msgid "Show placeholders"
-msgstr "Показывать заполнители"
+msgstr "Показывать заглушки"
 
 #: blocks/shared/components.js:421
 msgid ""

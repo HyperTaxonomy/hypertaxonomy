@@ -1,5 +1,5 @@
 === HyperTaxonomy – Semantic Term Relationships ===
-Tags: tags, categories, taxonomy, relationships, archive, organization, synonyms, redirect, sticky posts, icons, search, SEO
+Tags: taxonomy, tags, categories, synonyms, term relationships
 Contributors: eugenevv
 Requires at least: 6.6
 Tested up to: 7.2

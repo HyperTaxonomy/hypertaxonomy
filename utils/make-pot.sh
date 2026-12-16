@@ -27,8 +27,7 @@ trap 'rm -rf "$TMP"' EXIT
 # PHP strings.
 find . -name '*.php' -not -path '*/node_modules/*' -not -path '*/vendor/*' \
   | LC_ALL=C sort | sed 's|^\./||' > "$TMP/php.list"
-xgettext $KW --add-comments=translators: -L PHP --from-code=UTF-8 --force-po -f "$TMP/php.list" \
-  --package-name="$PLUGIN_NAME" --package-version="1.0.0" -o "$TMP/code.pot"
+xgettext $KW --add-comments=translators: -L PHP --from-code=UTF-8 --force-po -f "$TMP/php.list" -o "$TMP/code.pot"
 
 # JS strings — source only, never build/ output or minified files.
 find . -name '*.js' -not -path '*/node_modules/*' -not -path '*/vendor/*' \

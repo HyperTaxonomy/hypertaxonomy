@@ -3,9 +3,8 @@
 Icon, banner, and screenshot images for the WordPress.org plugin listing page.
 These are **not** part of the plugin itself — they live in SVN's `assets/`
 directory (a sibling of `trunk/`), never inside the shipped zip. The
-`10up/action-wordpress-plugin-deploy` GitHub Action reads this folder directly
-and publishes its contents to that SVN path; nothing here needs to be listed
-in `.distignore` beyond the folder itself.
+release workflow (`.github/workflows/deploy-wporg.yml`) publishes this folder
+to that SVN path; `utils/package.sh` leaves it out of the plugin itself.
 
 ## Expected files
 

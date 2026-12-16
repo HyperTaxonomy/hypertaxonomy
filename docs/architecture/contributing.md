@@ -356,3 +356,21 @@ To trigger a single-post reindex programmatically:
 ```php
 htax_build_post_search_index( $post_id );
 ```
+
+## Releasing
+
+HyperTaxonomy follows semantic versioning: a patch release for fixes, a minor release for new features, a major release for breaking changes. Every change that ships is released under a new version.
+
+1. Set the new version in the plugin header (`Version:`), in `HTAX_VERSION` (`hypertaxonomy.php`) and in `readme.txt` (`Stable tag:`). New code carries the same version in its `@since` tags.
+2. Add a `= x.y.z =` entry under `== Changelog ==` in `readme.txt`, and one under `== Upgrade Notice ==` when site owners need to act.
+3. Regenerate the translation template (`bash utils/make-pot.sh`). It takes the version from the plugin header.
+4. Commit, tag the commit `vx.y.z`, push the commit and the tag, and publish a GitHub release for the tag.
+
+Publishing the release runs `.github/workflows/deploy-wporg.yml`, which:
+
+- checks that the tag, the plugin header, `HTAX_VERSION`, the `Stable tag` and the changelog all name the same version, and stops if they don't;
+- builds the plugin with `utils/package.sh`, the one definition of what ships;
+- commits the build to WordPress.org SVN `trunk/`, copies it to `tags/x.y.z/`, and publishes the listing assets from `.wordpress-org/` to `assets/`;
+- attaches the same zip to the GitHub release.
+
+To try a release without publishing it, run the workflow by hand (Actions → Deploy to WordPress.org → Run workflow) with the tag and **Dry run** checked. The workflow needs the repository secrets `SVN_USERNAME` and `SVN_PASSWORD` (the SVN password generated under Account & Security in the WordPress.org profile).

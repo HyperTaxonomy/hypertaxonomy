@@ -8,7 +8,7 @@
 # Excluded from zip: everything matched by .gitignore, plus these package-only extras
 # (committed to git but not needed at runtime):
 #   docs/              — documentation source, published at hypertaxonomy.org
-#   README.md          — GitHub readme for developers (readme.txt is the plugin's readme)
+#   README.md          — developer readmes, in any folder (readme.txt is the plugin's readme)
 #   webpack.config.js  — build tooling
 #   phpcs.xml.dist     — coding standards ruleset
 #   src/               — block source dirs (compiled into build/ directories)
@@ -116,7 +116,7 @@ rules += [
     ('.gitignore',        False, False),
     ('.wordpress-org',    True,  False),
     ('docs',              True,  True),
-    ('README.md',         False, True),
+    ('README.md',         False, False),
 ]
 
 count = 0

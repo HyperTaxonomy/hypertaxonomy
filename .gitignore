@@ -65,6 +65,7 @@ phpcs.xml
 utils/*
 !utils/package.sh
 !utils/make-pot.sh
+!utils/bump-version.sh
 !utils/make-json.py
 
 # Development and testing

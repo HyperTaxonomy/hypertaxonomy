@@ -15,7 +15,7 @@
 #   blocks/shared/     — shared editor JS factory (compiled into each block's build/)
 #
 # Output: dist/hypertaxonomy.zip
-# Install via: WordPress Admin → Plugins → Add New → Upload Plugin
+# Install via: WordPress Admin → Plugins → Add Plugin → Upload Plugin
 
 set -e
 
@@ -124,4 +124,4 @@ SIZE=$(du -sh "$ZIP_PATH" 2>/dev/null | cut -f1 || echo "?")
 echo ""
 echo "Done: $ZIP_PATH ($SIZE)"
 echo ""
-echo "Install: WordPress Admin → Plugins → Add New → Upload Plugin"
+echo "Install: WordPress Admin → Plugins → Add Plugin → Upload Plugin"

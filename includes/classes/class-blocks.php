@@ -67,21 +67,6 @@ class HyperTaxonomy_Blocks {
 		// Not a standalone block — extends core/query via block editor filters.
 		// Registered solely to auto-enqueue the editorScript declared in block.json.
 		register_block_type( HTAX_PLUGIN_DIR . 'blocks/ht-query-group-filter' );
-
-		// Point each block's editor-script translations at the plugin's bundled
-		// languages/ directory. Because block.json declares a textdomain, core
-		// already calls wp_set_script_translations() without a path — which only
-		// resolves wp-content/languages/. Re-registering with the explicit path
-		// makes the bundled <domain>-<locale>-<handle>.json files load.
-		$registry = WP_Block_Type_Registry::get_instance();
-		foreach ( $registry->get_all_registered() as $block_type ) {
-			if ( strpos( (string) $block_type->name, 'hypertaxonomy/' ) !== 0 ) {
-				continue;
-			}
-			foreach ( (array) $block_type->editor_script_handles as $handle ) {
-				wp_set_script_translations( $handle, 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
-			}
-		}
 	}
 
 	/**

@@ -83,93 +83,91 @@ hypertaxonomy/
 │   ├── ht-term-index/                        # As ht-term-list
 │   └── ht-term-list/                         # DisplayPanel + createEdit() from term-display-edit.js
 │
-├── includes/                                 # All PHP functionality
-│   ├── bootstrap.php                         # Orchestrates file loading
-│   │
-│   ├── admin/                                # Admin code (post-edit.php and term-icons.php also load outside admin)
-│   │   ├── admin-menu.php                    # Top-level "Terms" admin menu registration and highlighting
-│   │   ├── ajax.php                          # AJAX handlers (includes autocomplete helper functions)
-│   │   ├── bulk-actions.php                  # Bulk actions for term lists (visibility, icons, group assignment)
-│   │   ├── convert-terms.php                 # Convert Terms admin UI and handler (cross-taxonomy term conversion)
-│   │   ├── export-hypertaxonomy.php          # HyperTaxonomy export functionality
-│   │   ├── export-ui.php                     # Export / Import tab: Export subtab
-│   │   ├── group-admin.php                   # Term Groups admin UI and management
-│   │   ├── import-hypertaxonomy.php          # HyperTaxonomy import functionality
-│   │   ├── import-tag-groups-handler.php     # Tag Groups mapping, re-run locks, integration mode helpers
-│   │   ├── import-ui.php                     # Export / Import tab: Import subtab
-│   │   ├── merge-terms.php                   # Merge Terms admin UI and handler
-│   │   ├── operation-check.php               # Check step shared by Merge Terms and Convert Terms
-│   │   ├── post-edit.php                     # Post editor: assets, sticky terms REST field, display preferences notice, tag creation on post saves
-│   │   ├── relationship-types-admin.php      # Term Relationship Types admin page: view built-in types, manage user-defined types
-│   │   ├── settings.php                      # Settings page UI (HyperTaxonomy_Settings class)
-│   │   ├── synonyms.php                      # Synonyms admin page: every synonym pair, how it formed, merge links
-│   │   ├── tables.php                        # List tables: assets, columns, filters, row classes
-│   │   ├── tag-groups-live-sync.php          # Tag Groups live sync hooks (Live integration mode only)
-│   │   ├── tag-groups-migrate-ui.php         # Export / Import tab: Migrate subtab (Tag Groups import)
-│   │   ├── tag-groups-sync-ui.php            # Export / Import tab: Sync subtab (integration mode, removal handling)
-│   │   ├── term-edit-lock.php                # Heartbeat-based concurrent edit locking (all taxonomies + RT edit page)
-│   │   ├── term-edit.php                     # Term edit screen: assets, form fields, save handlers
-│   │   ├── term-filters.php                  # Term filtering functionality (includes filter helper functions)
-│   │   └── term-icons.php                    # Term icon upload UI and retrieval (HyperTaxonomy_Term_Icons class)
-│   │
-│   ├── classes/                              # Infrastructure classes
-│   │   ├── class-activator.php               # Plugin activation
-│   │   ├── class-blocks.php                  # HyperTaxonomy_Blocks: registers all Gutenberg blocks (+ native block extensions)
-│   │   ├── class-capabilities.php            # Capability management
-│   │   ├── class-hierarchical-checklist.php  # Hierarchical term checklist UI component (Walker + render functions)
-│   │   ├── class-power-search.php            # PowerSearch form, AJAX endpoint, relevance scoring
-│   │   ├── class-search-index.php            # Search index builder and sync
-│   │   ├── class-search-widget.php           # Advanced search widget system with 12 shortcodes & AJAX handlers
-│   │   └── class-upgrader.php                # Database upgrades
-│   │
-│   ├── core/                                 # Core functionality
-│   │   ├── activation.php                    # Activation/deactivation
-│   │   ├── cache.php                         # Caching and lifecycle tracing (includes cache helper functions)
-│   │   ├── compatibility.php                 # Environment checks
-│   │   ├── frontend.php                      # Frontend display: hidden terms, CSS, icons, pills, archive display
-│   │   ├── functions.php                     # Core infrastructure (textdomain, plugin links, version checks, available taxonomies, debug panel, tag creation gate)
-│   │   ├── group-functions.php               # Term Groups membership functions (group assignment to terms)
-│   │   ├── helpers.php                       # Core utilities (SQL, term validation, request cache, notices, nonce, logging, database errors)
-│   │   ├── integration-api.php               # Public integration API for third-party plugins
-│   │   ├── native-blocks.php                 # Native block extensions: group filter for core/query and core/latest-posts
-│   │   ├── post-editor-rest.php              # REST endpoints: GET htax/v1/suggested-tags, GET htax/v1/term-meta (editor UI)
-│   │   ├── relationship-types-rest.php       # REST endpoints: GET htax/v1/relationship-types, GET htax/v1/term/{id}/relationships
-│   │   ├── relationship-types.php            # Relationship Type Registry: registration API, SQL helpers, persistence
-│   │   ├── rest-api.php                      # REST field extensions on term/post objects + X-HyperTaxonomy header + sitemap filter
-│   │   ├── settings-store.php                # Settings defaults and accessors; enabled taxonomies and per-taxonomy features
-│   │   ├── search-state.php                  # Search State API: POST/Redirect/GET token encode/decode for large searches
-│   │   ├── search.php                        # All search functions (query handling, post text sync, AJAX formatting, utilities)
-│   │   ├── strength-models.php               # Strength Model API: registration, scoring hooks for external relevance models
-│   │   ├── taxonomies.php                    # Custom taxonomy registration (registers the 'htax_group' taxonomy)
-│   │   ├── term-archives.php                 # Archive queries & sticky posts (includes group archives)
-│   │   ├── term-conversion.php               # Term taxonomy conversion: native engine, icon-transfer, sticky transfer, redirect stub creation
-│   │   ├── term-groups.php                   # Term Groups inclusion/container functions
-│   │   ├── term-merge.php                    # Term merge logic (transfer posts and relationships, optional redirect stub)
-│   │   ├── term-operations.php               # Merge and conversion options shared by other plugins (stub/move/copy/drop choice)
-│   │   ├── term-meta.php                     # Stored term meta key list and sanitizing; computed get_term_meta() keys, optionally in REST
-│   │   ├── term-relationships.php            # Synonyms/includes/redirects (includes relationship helpers)
-│   │   └── term-visibility.php               # Term visibility logic (hidden terms, write-time cascade, frontend query filtering)
-│   │
-│   ├── hooks/                                # WordPress hooks
-│   │   ├── actions.php                       # Action hook registrations
-│   │   └── filters.php                       # Filter hook registrations
-│   │
-│   ├── integrations/                         # Third-party integrations (always loaded; each activates only if its plugin is present)
-│   │   ├── class-atcf-integration.php        # As the Crow Flies integration
-│   │   └── class-taxopress-integration.php   # PublishPress Taxonomies (TaxoPress) integration
-│   │
-│   └── shortcodes/                           # Shortcode system
-│       ├── class-filter-options.php          # [htax_filter_options] + child filter shortcodes + htax_build_filter_sql()
-│       ├── class-post-list.php               # [htax_post_list] and [htax_related_posts] shortcodes
-│       ├── class-shortcode-base.php          # Base class + shortcode helper functions
-│       ├── class-sort-order.php              # [htax_sort_order_options] + htax_render_sort_order_picker()
-│       ├── class-term-cloud.php              # [htax_term_cloud] shortcode
-│       ├── class-term-display-base.php       # Base class for term display shortcodes
-│       ├── class-term-groups.php             # [htax_term_groups] shortcode
-│       ├── class-term-index.php              # [htax_term_index] shortcode
-│       └── class-term-list.php               # [htax_term_list] shortcode
-│
-└── languages/                                # Translation template and translations; .mo and .json are build output
+└── includes/                                 # All PHP functionality
+    ├── bootstrap.php                         # Orchestrates file loading
+    │
+    ├── admin/                                # Admin code (post-edit.php and term-icons.php also load outside admin)
+    │   ├── admin-menu.php                    # Top-level "Terms" admin menu registration and highlighting
+    │   ├── ajax.php                          # AJAX handlers (includes autocomplete helper functions)
+    │   ├── bulk-actions.php                  # Bulk actions for term lists (visibility, icons, group assignment)
+    │   ├── convert-terms.php                 # Convert Terms admin UI and handler (cross-taxonomy term conversion)
+    │   ├── export-hypertaxonomy.php          # HyperTaxonomy export functionality
+    │   ├── export-ui.php                     # Export / Import tab: Export subtab
+    │   ├── group-admin.php                   # Term Groups admin UI and management
+    │   ├── import-hypertaxonomy.php          # HyperTaxonomy import functionality
+    │   ├── import-tag-groups-handler.php     # Tag Groups mapping, re-run locks, integration mode helpers
+    │   ├── import-ui.php                     # Export / Import tab: Import subtab
+    │   ├── merge-terms.php                   # Merge Terms admin UI and handler
+    │   ├── operation-check.php               # Check step shared by Merge Terms and Convert Terms
+    │   ├── post-edit.php                     # Post editor: assets, sticky terms REST field, display preferences notice, tag creation on post saves
+    │   ├── relationship-types-admin.php      # Term Relationship Types admin page: view built-in types, manage user-defined types
+    │   ├── settings.php                      # Settings page UI (HyperTaxonomy_Settings class)
+    │   ├── synonyms.php                      # Synonyms admin page: every synonym pair, how it formed, merge links
+    │   ├── tables.php                        # List tables: assets, columns, filters, row classes
+    │   ├── tag-groups-live-sync.php          # Tag Groups live sync hooks (Live integration mode only)
+    │   ├── tag-groups-migrate-ui.php         # Export / Import tab: Migrate subtab (Tag Groups import)
+    │   ├── tag-groups-sync-ui.php            # Export / Import tab: Sync subtab (integration mode, removal handling)
+    │   ├── term-edit-lock.php                # Heartbeat-based concurrent edit locking (all taxonomies + RT edit page)
+    │   ├── term-edit.php                     # Term edit screen: assets, form fields, save handlers
+    │   ├── term-filters.php                  # Term filtering functionality (includes filter helper functions)
+    │   └── term-icons.php                    # Term icon upload UI and retrieval (HyperTaxonomy_Term_Icons class)
+    │
+    ├── classes/                              # Infrastructure classes
+    │   ├── class-activator.php               # Plugin activation
+    │   ├── class-blocks.php                  # HyperTaxonomy_Blocks: registers all Gutenberg blocks (+ native block extensions)
+    │   ├── class-capabilities.php            # Capability management
+    │   ├── class-hierarchical-checklist.php  # Hierarchical term checklist UI component (Walker + render functions)
+    │   ├── class-power-search.php            # PowerSearch form, AJAX endpoint, relevance scoring
+    │   ├── class-search-index.php            # Search index builder and sync
+    │   ├── class-search-widget.php           # Advanced search widget system with 12 shortcodes & AJAX handlers
+    │   └── class-upgrader.php                # Database upgrades
+    │
+    ├── core/                                 # Core functionality
+    │   ├── activation.php                    # Activation/deactivation
+    │   ├── cache.php                         # Caching and lifecycle tracing (includes cache helper functions)
+    │   ├── compatibility.php                 # Environment checks
+    │   ├── frontend.php                      # Frontend display: hidden terms, CSS, icons, pills, archive display
+    │   ├── functions.php                     # Core infrastructure (plugin links, version checks, available taxonomies, debug panel, tag creation gate)
+    │   ├── group-functions.php               # Term Groups membership functions (group assignment to terms)
+    │   ├── helpers.php                       # Core utilities (SQL, term validation, request cache, notices, nonce, logging, database errors)
+    │   ├── integration-api.php               # Public integration API for third-party plugins
+    │   ├── native-blocks.php                 # Native block extensions: group filter for core/query and core/latest-posts
+    │   ├── post-editor-rest.php              # REST endpoints: GET htax/v1/suggested-tags, GET htax/v1/term-meta (editor UI)
+    │   ├── relationship-types-rest.php       # REST endpoints: GET htax/v1/relationship-types, GET htax/v1/term/{id}/relationships
+    │   ├── relationship-types.php            # Relationship Type Registry: registration API, SQL helpers, persistence
+    │   ├── rest-api.php                      # REST field extensions on term/post objects + X-HyperTaxonomy header + sitemap filter
+    │   ├── settings-store.php                # Settings defaults and accessors; enabled taxonomies and per-taxonomy features
+    │   ├── search-state.php                  # Search State API: POST/Redirect/GET token encode/decode for large searches
+    │   ├── search.php                        # All search functions (query handling, post text sync, AJAX formatting, utilities)
+    │   ├── strength-models.php               # Strength Model API: registration, scoring hooks for external relevance models
+    │   ├── taxonomies.php                    # Custom taxonomy registration (registers the 'htax_group' taxonomy)
+    │   ├── term-archives.php                 # Archive queries & sticky posts (includes group archives)
+    │   ├── term-conversion.php               # Term taxonomy conversion: native engine, icon-transfer, sticky transfer, redirect stub creation
+    │   ├── term-groups.php                   # Term Groups inclusion/container functions
+    │   ├── term-merge.php                    # Term merge logic (transfer posts and relationships, optional redirect stub)
+    │   ├── term-operations.php               # Merge and conversion options shared by other plugins (stub/move/copy/drop choice)
+    │   ├── term-meta.php                     # Stored term meta key list and sanitizing; computed get_term_meta() keys, optionally in REST
+    │   ├── term-relationships.php            # Synonyms/includes/redirects (includes relationship helpers)
+    │   └── term-visibility.php               # Term visibility logic (hidden terms, write-time cascade, frontend query filtering)
+    │
+    ├── hooks/                                # WordPress hooks
+    │   ├── actions.php                       # Action hook registrations
+    │   └── filters.php                       # Filter hook registrations
+    │
+    ├── integrations/                         # Third-party integrations (always loaded; each activates only if its plugin is present)
+    │   ├── class-atcf-integration.php        # As the Crow Flies integration
+    │   └── class-taxopress-integration.php   # PublishPress Taxonomies (TaxoPress) integration
+    │
+    └── shortcodes/                           # Shortcode system
+        ├── class-filter-options.php          # [htax_filter_options] + child filter shortcodes + htax_build_filter_sql()
+        ├── class-post-list.php               # [htax_post_list] and [htax_related_posts] shortcodes
+        ├── class-shortcode-base.php          # Base class + shortcode helper functions
+        ├── class-sort-order.php              # [htax_sort_order_options] + htax_render_sort_order_picker()
+        ├── class-term-cloud.php              # [htax_term_cloud] shortcode
+        ├── class-term-display-base.php       # Base class for term display shortcodes
+        ├── class-term-groups.php             # [htax_term_groups] shortcode
+        ├── class-term-index.php              # [htax_term_index] shortcode
+        └── class-term-list.php               # [htax_term_list] shortcode
 ```
 
 ## Loading Sequence

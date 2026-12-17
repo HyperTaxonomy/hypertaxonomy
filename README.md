@@ -51,9 +51,7 @@ The full documentation is published as a [Just-the-Docs](https://just-the-docs.c
 
 ## Translations
 
-HyperTaxonomy is translation-ready and ships with a complete translation template: `languages/hypertaxonomy.pot`.
-
-To contribute a translation: copy the template to `languages/hypertaxonomy-<locale>.po`, translate it, and open a pull request. The packaging script (`utils/package.sh`) compiles it into a `.mo` file and, for block-editor strings, generates the required JSON. See [`utils/make-pot.sh`](utils/make-pot.sh) and [`utils/make-json.py`](utils/make-json.py).
+HyperTaxonomy is translated on [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/hypertaxonomy/). WordPress installs the translations as language packs, for the PHP and the JavaScript strings alike. To contribute a translation, sign in there with a WordPress.org account and suggest translations for your language.
 
 ## License
 

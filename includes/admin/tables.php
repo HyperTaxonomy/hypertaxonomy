@@ -249,7 +249,7 @@ function htax_enqueue_table_assets( $hook ) {
 		HTAX_VERSION,
 		true
 	);
-	wp_set_script_translations( 'htax-tables-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+	wp_set_script_translations( 'htax-tables-js', 'hypertaxonomy' );
 
 	// Get current filter values and sanitize
 	$redirect_filter   = isset( $_GET['htax_redirect_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['htax_redirect_filter'] ) ) : '';

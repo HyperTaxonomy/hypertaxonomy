@@ -3050,7 +3050,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 			HTAX_VERSION,
 			true
 		);
-		wp_set_script_translations( 'htax-settings-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+		wp_set_script_translations( 'htax-settings-js', 'hypertaxonomy' );
 
 		// Localize script with settings data
 		wp_localize_script(

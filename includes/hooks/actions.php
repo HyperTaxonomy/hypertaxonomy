@@ -14,7 +14,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 // INITIALIZATION AND SETUP
 // ==============================================================================
 
-add_action( 'init', 'htax_load_textdomain' );
 add_action( 'plugins_loaded', 'htax_check_version' );
 
 add_action( 'plugins_loaded', function () {

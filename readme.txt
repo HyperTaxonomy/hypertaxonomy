@@ -4,7 +4,7 @@ Contributors: eugenevv
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -277,6 +277,9 @@ For the complete developer API — PHP functions, actions, filters, REST endpoin
 12. Settings → Search tab (Categories subtab), showing relevance weight configuration
 
 == Changelog ==
+
+= 1.0.2 =
+* Translations now come from translate.wordpress.org language packs; the plugin no longer bundles its own translation files.
 
 = 1.0.1 =
 * Fix: with "Disallow creating new tags in post editor" on, a tag typed by its slug in the Classic Editor is no longer created as a new tag.

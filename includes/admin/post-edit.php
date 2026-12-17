@@ -72,7 +72,7 @@ function htax_enqueue_post_editor_assets( $hook ) {
 			HTAX_VERSION,
 			true
 		);
-		wp_set_script_translations( 'htax-tag-suggestions-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+		wp_set_script_translations( 'htax-tag-suggestions-js', 'hypertaxonomy' );
 		// Build the list of flat HT-enabled taxonomies visible in the block editor.
 		$flat_taxonomies = array();
 		foreach ( $enabled_taxonomies as $tax_slug ) {

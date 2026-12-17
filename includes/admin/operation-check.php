@@ -33,7 +33,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function htax_enqueue_operation_check( string $action, string $submit_name, string $after ): void {
 	wp_enqueue_style( 'htax-operation-check', HTAX_PLUGIN_URL . 'admin/css/htax-operation-check.css', array(), HTAX_VERSION );
 	wp_enqueue_script( 'htax-operation-check', HTAX_PLUGIN_URL . 'admin/js/htax-operation-check.js', array( 'jquery', 'wp-i18n', $after ), HTAX_VERSION, true );
-	wp_set_script_translations( 'htax-operation-check', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+	wp_set_script_translations( 'htax-operation-check', 'hypertaxonomy' );
 	wp_localize_script( 'htax-operation-check', 'htaxOperationCheck', array(
 		'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 		'action'     => $action,

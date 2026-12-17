@@ -46,7 +46,7 @@ function htax_enqueue_merge_terms_assets( $hook ) {
 	wp_enqueue_style( 'htax-term-picker', HTAX_PLUGIN_URL . 'assets/css/htax-term-picker.css', array(), HTAX_VERSION );
 	wp_enqueue_style( 'htax-term-edit-css', HTAX_PLUGIN_URL . 'admin/css/htax-term-edit.css', array( 'htax-term-picker' ), HTAX_VERSION );
 	wp_enqueue_script( 'htax-term-edit-js', HTAX_PLUGIN_URL . 'admin/js/htax-term-edit.js', array( 'jquery', 'jquery-ui-autocomplete', 'wp-i18n', 'underscore' ), HTAX_VERSION, true );
-	wp_set_script_translations( 'htax-term-edit-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+	wp_set_script_translations( 'htax-term-edit-js', 'hypertaxonomy' );
 	wp_localize_script( 'htax-term-edit-js', 'HTAX_Ajax', array(
 		'ajax_url'          => admin_url( 'admin-ajax.php' ),
 		'nonce'             => wp_create_nonce( 'htax_autocomplete' ),

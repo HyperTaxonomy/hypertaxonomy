@@ -37,15 +37,6 @@ function htax_health_check() {
 }
 
 /**
- * Load text domain for translations
- *
- * @since 1.0.0
- */
-function htax_load_textdomain() {
-	load_plugin_textdomain( 'hypertaxonomy', false, dirname( HTAX_PLUGIN_BASENAME ) . '/languages' );
-}
-
-/**
  * Add settings link on plugin page
  *
  * @since 1.0.0

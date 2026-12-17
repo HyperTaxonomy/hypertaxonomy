@@ -38,25 +38,6 @@ if [ "${1}" = "--build" ]; then
     echo ""
 fi
 
-# ---------------------------------------------------------------------------
-# Translations: compile .mo from every .po, and (re)generate the block-editor
-# JSON (<domain>-<locale>-<handle>.json) so bundled translations stay in sync.
-# Requires GNU gettext (msgfmt). No-op if there are no .po files.
-# ---------------------------------------------------------------------------
-
-# Admin scripts that translate with wp.i18n (each enqueued with wp_set_script_translations()).
-JS_TRANSLATION_HANDLES="htax-tables-js=admin/js/htax-tables.js,htax-term-edit-js=admin/js/htax-term-edit.js,htax-settings-js=admin/js/htax-settings.js,htax-tag-suggestions-js=admin/js/htax-tag-suggestions.js,htax-operation-check=admin/js/htax-operation-check.js"
-
-echo "Compiling translations..."
-for po in "$PLUGIN_ROOT"/languages/*-*.po; do
-    [ -e "$po" ] || continue
-    msgfmt "$po" -o "${po%.po}.mo"
-    base="$(basename "$po" .po)"        # e.g. hypertaxonomy-ru_RU
-    locale="${base#${PLUGIN_NAME}-}"    # e.g. ru_RU
-    EXTRA_HANDLES="$JS_TRANSLATION_HANDLES" python "$PLUGIN_ROOT/utils/make-json.py" "$PLUGIN_ROOT" "$PLUGIN_NAME" "$locale"
-done
-echo ""
-
 mkdir -p "$DIST_DIR"
 rm -f "$ZIP_PATH"
 

@@ -361,7 +361,7 @@ htax_build_post_search_index( $post_id );
 
 HyperTaxonomy follows semantic versioning: a patch release for fixes, a minor release for new features, a major release for breaking changes. Every change that ships is released under a new version.
 
-1. Run `bash utils/bump-version.sh x.y.z`. It sets the version in the plugin header (`Version:`), in `HTAX_VERSION` and in `readme.txt` (`Stable tag:`), adds an empty `= x.y.z =` changelog entry, and regenerates the translation template. New code carries the same version in its `@since` tags.
+1. Run `bash utils/bump-version.sh x.y.z`. It sets the version in the plugin header (`Version:`), in `HTAX_VERSION` and in `readme.txt` (`Stable tag:`), and adds an empty `= x.y.z =` changelog entry. New code carries the same version in its `@since` tags.
 2. Fill in the changelog entry in `readme.txt`, and add one under `== Upgrade Notice ==` when site owners need to act.
 3. Commit, tag the commit `vx.y.z`, push the commit and the tag, and publish a GitHub release for the tag.
 

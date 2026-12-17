@@ -73,9 +73,6 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Install gettext
-        run: sudo apt-get update -q && sudo apt-get install -y -q gettext
-
       - name: Build the plugin package
         run: |
           bash utils/package.sh

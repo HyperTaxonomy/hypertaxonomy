@@ -4,7 +4,7 @@
 # Usage: bash utils/bump-version.sh X.Y.Z
 #
 # Updates the plugin header (Version:), HTAX_VERSION and readme.txt (Stable tag:), adds an
-# empty `= X.Y.Z =` changelog entry to fill in, and regenerates the translation template.
+# empty `= X.Y.Z =` changelog entry to fill in.
 # Semantic versioning: patch for fixes, minor for new features, major for breaking changes.
 
 set -e
@@ -62,8 +62,6 @@ write('readme.txt', readme)
 
 print(f'{old} -> {new}')
 PY
-
-bash utils/make-pot.sh
 
 cat <<MSG
 

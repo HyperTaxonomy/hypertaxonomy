@@ -49,7 +49,7 @@ function htax_enqueue_admin_assets( $hook ) {
 	wp_enqueue_style( 'htax-hierarchical-checklist-css', HTAX_PLUGIN_URL . 'admin/css/htax-hierarchical-checklist.css', array(), HTAX_VERSION );
 	wp_enqueue_script( 'htax-hierarchical-checklist-js', HTAX_PLUGIN_URL . 'admin/js/htax-hierarchical-checklist.js', array( 'jquery' ), HTAX_VERSION, true );
 	wp_enqueue_script( 'htax-term-edit-js', HTAX_PLUGIN_URL . 'admin/js/htax-term-edit.js', array( 'jquery', 'jquery-ui-autocomplete', 'htax-sort-order-js', 'htax-hierarchical-checklist-js', 'wp-i18n', 'wp-data', 'wp-preferences', 'underscore' ), HTAX_VERSION, true );
-	wp_set_script_translations( 'htax-term-edit-js', 'hypertaxonomy', HTAX_PLUGIN_DIR . 'languages' );
+	wp_set_script_translations( 'htax-term-edit-js', 'hypertaxonomy' );
 
 	$localize_data = array(
 		'ajax_url'            => admin_url( 'admin-ajax.php' ),

@@ -10,7 +10,7 @@
  * Plugin Name: HyperTaxonomy
  * Plugin URI:  https://github.com/HyperTaxonomy/hypertaxonomy
  * Description: Advanced taxonomy relationships: tag & category groups, inclusions, synonyms, redirects, icons, relevance-scored search, enhanced archives & term-specific sticky posts
- * Version:     1.0.1
+ * Version:     1.0.2
  * Author:      Eugene Weinstein
  * Author URI:  https://hypertaxonomy.org
  * Requires at least: 6.6
@@ -18,7 +18,6 @@
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: hypertaxonomy
- * Domain Path: /languages
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -28,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Define plugin constants
 define( 'HTAX_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HTAX_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'HTAX_VERSION', '1.0.1' );
+define( 'HTAX_VERSION', '1.0.2' );
 define( 'HTAX_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 // Performance and caching constants

@@ -146,7 +146,7 @@ Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order co
 = Automatic Installation =
 
 1. Log into your WordPress admin
-2. Go to **Plugins > Add New**
+2. Go to **Plugins > Add Plugin**
 3. Search for "HyperTaxonomy"
 4. Click **Install Now** and then **Activate**
 

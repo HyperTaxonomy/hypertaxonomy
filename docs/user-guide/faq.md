@@ -20,6 +20,9 @@ Term Groups is a hierarchical taxonomy supplied by this plugin for organizing te
 **Do I need additional plugins?**
 No. All features — Term Groups, display shortcodes, search widget, relationship management, import/export — are built in.
 
+**How do I get HyperTaxonomy in my language?**
+Translations are made on [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/hypertaxonomy/), and WordPress installs them as language packs, with plugin updates or under **Dashboard&nbsp;→ Updates&nbsp;→ Update Translations**. This also works for a copy installed from the GitHub release zip, as long as the plugin's folder is named `hypertaxonomy`. A site that can't reach WordPress.org (offline, or behind a firewall) has to install the pack by hand: open the [list of language packs](https://api.wordpress.org/translations/plugins/1.0/?slug=hypertaxonomy), find your locale (such as `ru_RU`) under `language`, download the zip at its `package` address, and unzip it into `wp-content/languages/plugins/`.
+
 **Why doesn't indirect inclusion work (A includes B includes C)?**
 By design — to prevent unintended content cascade. Each relationship must be explicitly defined. To include a changing set of terms without listing each one, include a Term Group: its current and future members are all included.
 

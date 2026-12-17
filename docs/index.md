@@ -48,7 +48,7 @@ No other plugins are required.
 
 ## Getting started
 
-1. Install from the [WordPress.org plugin directory](https://wordpress.org/plugins/hypertaxonomy/), or download the zip from [GitHub Releases](https://github.com/HyperTaxonomy/hypertaxonomy/releases) and upload via **Plugins&nbsp;→ Add New&nbsp;→ Upload Plugin**, then activate it.
+1. Install from the [WordPress.org plugin directory](https://wordpress.org/plugins/hypertaxonomy/), or download the zip from [GitHub Releases](https://github.com/HyperTaxonomy/hypertaxonomy/releases) and upload via **Plugins&nbsp;→ Add New&nbsp;→ Upload Plugin** (keep the folder name `hypertaxonomy`, so that updates and translations from WordPress.org still arrive), then activate it.
 2. Go to **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features**. On the **General** subtab, enable the taxonomies HyperTaxonomy should manage, such as Tags. On each taxonomy's own subtab, check the features you want, such as **Term Relationships**.
 3. Edit a tag and, in its HyperTaxonomy section, add another tag in the **Included Tags** field. Save.
 4. Open the first tag's archive. Posts tagged with the included tag now appear there too, with no re-tagging.

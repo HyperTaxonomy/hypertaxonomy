@@ -14,7 +14,7 @@ Install from WordPress.org: in WordPress go to **Plugins → Add New**, search f
 
 To install from GitHub instead, download `hypertaxonomy.zip` from the [latest release](https://github.com/HyperTaxonomy/hypertaxonomy/releases/latest) and upload it under **Plugins → Add New → Upload Plugin**. Keep the plugin in a folder named `hypertaxonomy`: WordPress.org recognizes the plugin by that name, so updates and translations (language packs) still arrive. GitHub's "Code → Download ZIP" unpacks to a different folder name and gets neither.
 
-A site that can't reach WordPress.org (offline, or behind a firewall) has to install translations by hand. Download the language pack for your locale and version, for example `https://downloads.wordpress.org/translation/plugin/hypertaxonomy/1.0.2/ru_RU.zip`, and unzip it into `wp-content/languages/plugins/`. `https://api.wordpress.org/translations/plugins/1.0/?slug=hypertaxonomy` lists the packs that exist.
+A site that can't reach WordPress.org (offline, or behind a firewall) has to install translations by hand: open the [list of language packs](https://api.wordpress.org/translations/plugins/1.0/?slug=hypertaxonomy), find your locale (such as `ru_RU`) under `language`, download the zip at its `package` address, and unzip it into `wp-content/languages/plugins/`.
 
 ## Requirements
 

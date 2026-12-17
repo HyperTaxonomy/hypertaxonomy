@@ -28,6 +28,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class HyperTaxonomy_ATCF_Integration {
 
 	/**
+	 * Start of every normalized-address URI added to TermConnect's URI index.
+	 *
+	 * @since 1.0.3
+	 */
+	const LOCATION_URI_PREFIX = 'urn:atcf:place:';
+
+	/**
 	 * Register the integration's shortcode and field type, and its As the Crow Flies hooks
 	 * when that plugin is active.
 	 *
@@ -40,24 +47,29 @@ class HyperTaxonomy_ATCF_Integration {
 
 		// Always register distance as a known field type so saved widget configurations
 		// that include a distance field remain valid even when ATCF is temporarily inactive.
-		// The resolver below is only registered when ATCF is active, so unresolved distance
-		// fields produce no terms and are silently skipped by get_posts_by_custom_sql().
 		add_filter( 'htax_allowed_field_types', array( __CLASS__, 'add_distance_field_type' ), 10, 1 );
+
+		// Refreshing terms whose locations appear or go (TermConnect's URI index, caches
+		// cleared through htax_term_locations_changed) runs in cron, also after As the Crow
+		// Flies is deactivated, so it is registered whether or not that plugin is active.
+		add_action( 'htax_refresh_term_locations', array( __CLASS__, 'process_term_locations_refresh' ) );
+		add_action( 'deactivated_plugin', array( __CLASS__, 'on_atcf_toggled' ) );
+		add_action( 'activated_plugin', array( __CLASS__, 'on_atcf_toggled' ) );
+
+		// Search widget: resolve distance fields pre-query, or drop them when As the Crow
+		// Flies isn't active.
+		add_filter( 'htax_pre_search_fields', array( __CLASS__, 'resolve_distance_fields' ), 10, 1 );
 
 		if ( ! class_exists( 'ATCF_Distance' ) ) {
 			return;
 		}
 
-		// Search widget: resolve distance fields pre-query.
-		add_filter( 'htax_pre_search_fields', array( __CLASS__, 'resolve_distance_fields' ), 10, 1 );
-
 		// PowerSearch + search widget: near: proximity condition, applied before LIMIT.
 		add_filter( 'htax_search_proximity_where', array( __CLASS__, 'build_proximity_where' ), 10, 3 );
 		add_filter( 'htax_search_proximity_relevance', array( __CLASS__, 'build_proximity_relevance' ), 10, 3 );
 
-		// Provide ATCF location rows via HT's term locations filter.
-		// Used by HT's REST API (schema:location field) when share_locations is enabled
-		// per taxonomy in Settings → HyperTaxonomy → Features.
+		// Provide ATCF location rows via HT's term locations filter: the htax_locations
+		// term meta and WP-SKOS's schema:location. None when ATCF doesn't share location data.
 		add_filter( 'htax_term_locations', array( __CLASS__, 'provide_term_locations' ), 10, 2 );
 
 		// Bridge ATCF location identity into TermConnect's cross-site URI matching:
@@ -66,6 +78,15 @@ class HyperTaxonomy_ATCF_Integration {
 		// TermConnect is not active (the filter never fires; the action self-guards).
 		add_filter( 'tconn_index_extra_uris', array( __CLASS__, 'add_location_uris' ), 10, 2 );
 		add_action( 'atcf_term_location_changed', array( __CLASS__, 'refresh_tc_uri_index' ) );
+		// ATCF gives locations and addresses only while it shares location data: when that
+		// setting changes, all terms with locations are refreshed in the background.
+		add_action( 'atcf_location_sharing_changed', array( __CLASS__, 'queue_term_locations_refresh' ) );
+		// It gives them only for taxonomies it is enabled for: when those change, the terms
+		// with locations in the taxonomies turned on or off are refreshed too.
+		add_action( 'update_option_atcf_enabled_taxonomies', array( __CLASS__, 'on_atcf_taxonomies_changed' ), 10, 2 );
+		// A shared address says two terms are at the same place, not that they are the
+		// same thing, so a match on it counts for less in peer post ranking.
+		add_filter( 'tconn_identifier_match_weight', array( __CLASS__, 'location_match_weight' ), 10, 2 );
 
 		// Re-fire under HyperTaxonomy's namespace, so that plugins using
 		// htax_get_term_locations() can clear their caches without depending on ATCF.
@@ -103,6 +124,10 @@ class HyperTaxonomy_ATCF_Integration {
 	 * match regardless of slug. The second line is appended only when there is one,
 	 * so an address without a suite keeps the same URI as before.
 	 *
+	 * The URIs let other sites confirm a term's address, so ATCF gives the addresses only
+	 * while its Share location data setting is on, the same setting that puts locations
+	 * in REST responses (htax_locations).
+	 *
 	 * @since 1.0.0
 	 * @param string[] $uris    Accumulated URIs.
 	 * @param int      $term_id Term ID.
@@ -112,15 +137,8 @@ class HyperTaxonomy_ATCF_Integration {
 		if ( ! is_callable( array( 'ATCF_Locations', 'get_normalized_addresses' ) ) ) {
 			return $uris;
 		}
-		$term = get_term( $term_id );
-		if ( ! $term || is_wp_error( $term ) ) {
-			return $uris;
-		}
-		if ( ! class_exists( 'ATCF_Options' ) || ! ATCF_Options::is_taxonomy_enabled( $term->taxonomy ) ) {
-			return $uris;
-		}
 		foreach ( ATCF_Locations::get_normalized_addresses( $term_id ) as $addr ) {
-			$uri = 'urn:atcf:place:'
+			$uri = self::LOCATION_URI_PREFIX
 				. rawurlencode( $addr['country'] ) . ':'
 				. rawurlencode( $addr['postal_code'] ) . ':'
 				. rawurlencode( $addr['address'] );
@@ -145,6 +163,114 @@ class HyperTaxonomy_ATCF_Integration {
 		}
 	}
 
+	/**
+	 * Count a TermConnect peer match on a normalized-address URI at half weight.
+	 *
+	 * Terms at the same address (a venue, an organization there, an event held
+	 * there) are related, but they aren't the same thing, as terms sharing a
+	 * Wikidata item are.
+	 *
+	 * @since 1.0.3
+	 * @param float  $weight Match weight.
+	 * @param string $uri    The shared URI.
+	 * @return float
+	 */
+	public static function location_match_weight( $weight, $uri ): float {
+		return 0 === strpos( (string) $uri, self::LOCATION_URI_PREFIX ) ? min( (float) $weight, 0.5 ) : (float) $weight;
+	}
+
+	/**
+	 * Queue every term with locations for a refresh when As the Crow Flies is activated
+	 * or deactivated, as its locations and address URIs appear or go. Runs while As the
+	 * Crow Flies is still loaded, which the term list needs.
+	 *
+	 * @since 1.0.3
+	 * @param string $plugin Plugin basename.
+	 */
+	public static function on_atcf_toggled( $plugin ): void {
+		if ( 'as-the-crow-flies.php' === basename( (string) $plugin ) ) {
+			self::queue_term_locations_refresh();
+		}
+	}
+
+	/**
+	 * Queue every term with locations for a refresh. Hooked to atcf_location_sharing_changed,
+	 * and run when As the Crow Flies is activated or deactivated: in each case the
+	 * locations other plugins may publish appear or go for all those terms at once.
+	 *
+	 * The term IDs are collected here, while As the Crow Flies is loaded, so the queue
+	 * can still be worked through after it is deactivated.
+	 *
+	 * @since 1.0.3
+	 */
+	public static function queue_term_locations_refresh(): void {
+		if ( class_exists( 'ATCF_Locations' ) ) {
+			self::queue_terms_for_refresh( ATCF_Locations::term_ids_with_locations() );
+		}
+	}
+
+	/**
+	 * Queue the terms with locations in the taxonomies As the Crow Flies was turned on or
+	 * off for, whose locations other plugins may publish appear or go.
+	 *
+	 * @since 1.0.3
+	 * @param mixed $old_value Previous atcf_enabled_taxonomies value.
+	 * @param mixed $value     New value.
+	 */
+	public static function on_atcf_taxonomies_changed( $old_value, $value ): void {
+		$old_value = (array) $old_value;
+		$value     = (array) $value;
+		$changed   = array_merge( array_diff( $old_value, $value ), array_diff( $value, $old_value ) );
+		$term_ids  = array();
+		foreach ( array_unique( array_filter( $changed, 'is_string' ) ) as $taxonomy ) {
+			$term_ids = array_merge( $term_ids, ATCF_Locations::term_ids_with_locations( $taxonomy ) );
+		}
+		self::queue_terms_for_refresh( $term_ids );
+	}
+
+	/**
+	 * Add terms to the refresh queue (option htax_term_locations_refresh, a list of term
+	 * IDs) and schedule processing.
+	 *
+	 * @since 1.0.3
+	 * @param int[] $term_ids Term IDs.
+	 */
+	private static function queue_terms_for_refresh( array $term_ids ): void {
+		if ( empty( $term_ids ) ) {
+			return;
+		}
+		$queue = array_merge( (array) get_option( 'htax_term_locations_refresh', array() ), $term_ids );
+		update_option( 'htax_term_locations_refresh', array_values( array_unique( array_map( 'intval', $queue ) ) ), false );
+		if ( ! wp_next_scheduled( 'htax_refresh_term_locations' ) ) {
+			wp_schedule_single_event( time(), 'htax_refresh_term_locations' );
+		}
+	}
+
+	/**
+	 * Cron handler: refresh the next 200 queued terms, and schedule itself again until
+	 * the queue is empty. For each term, TermConnect's URI index is rebuilt (adding or
+	 * removing its address URIs) and htax_term_locations_changed fires, so plugins that
+	 * cache published locations, such as WP-SKOS, clear them.
+	 *
+	 * @since 1.0.3
+	 */
+	public static function process_term_locations_refresh(): void {
+		$queue = array_map( 'intval', (array) get_option( 'htax_term_locations_refresh', array() ) );
+		foreach ( array_splice( $queue, 0, 200 ) as $term_id ) {
+			if ( function_exists( 'tconn_rebuild_uri_index' ) ) {
+				tconn_rebuild_uri_index( $term_id );
+			}
+			/** This action is documented in includes/integrations/class-atcf-integration.php */
+			do_action( 'htax_term_locations_changed', $term_id );
+		}
+		if ( empty( $queue ) ) {
+			delete_option( 'htax_term_locations_refresh' );
+			return;
+		}
+		update_option( 'htax_term_locations_refresh', $queue, false );
+		wp_schedule_single_event( time(), 'htax_refresh_term_locations' );
+	}
+
 	// --------------------------------------------------------------------------
 	// Search widget: distance field resolution
 	// --------------------------------------------------------------------------
@@ -164,7 +290,7 @@ class HyperTaxonomy_ATCF_Integration {
 	 * Attributes:
 	 * - name          Field name used to pass postal_code to the search.
 	 * - radius        Comma-separated radius options, e.g. "5,10,25,50".
-	 * - unit          'miles' (default) or 'km'.
+	 * - unit          'miles' or 'km'; default As the Crow Flies' Default units.
 	 * - country       Country code, default 'US'.
 	 * - taxonomy      Taxonomy slug to scope the distance filter.
 	 * - no_location   'include' (pass-through) or 'exclude' (strict).
@@ -190,7 +316,7 @@ class HyperTaxonomy_ATCF_Integration {
 		$a = shortcode_atts( array(
 			'name'                       => 'htax_distance',
 			'radius'                     => '5,10,25,50',
-			'unit'                       => 'miles',
+			'unit'                       => '',
 			'country'                    => 'US',
 			'taxonomy'                   => '',
 			'filterby'                   => '', // alias for taxonomy
@@ -210,6 +336,7 @@ class HyperTaxonomy_ATCF_Integration {
 		if ( '' === $a['taxonomy'] && '' !== $a['filterby'] ) {
 			$a['taxonomy'] = $a['filterby'];
 		}
+		$a['unit'] = ATCF_Distance::valid_unit( $a['unit'] );
 
 		$radius_options = array_filter( array_map( 'absint', explode( ',', $a['radius'] ) ) );
 		if ( empty( $radius_options ) ) {
@@ -411,10 +538,17 @@ class HyperTaxonomy_ATCF_Integration {
 
 			$postal_code = sanitize_text_field( $field['postal_code'] ?? '' );
 			$radius      = max( 0.1, (float) ( $field['radius'] ?? 10 ) );
-			$unit        = in_array( $field['unit'] ?? 'miles', array( 'miles', 'km' ), true ) ? $field['unit'] : 'miles';
+			$unit        = ATCF_Distance::valid_unit( $field['unit'] ?? '' );
 			$country     = strtoupper( sanitize_text_field( $field['country'] ?? 'US' ) );
 			$taxonomy    = sanitize_key( $field['taxonomy'] ?? '' );
 			$no_location = $field['no_location'] ?? 'include';
+
+			// Without As the Crow Flies, or for a taxonomy it holds no locations for, the field
+			// can't filter: drop it, as the search drops a taxonomy it doesn't know.
+			if ( ! class_exists( 'ATCF_Distance' ) || ( '' !== $taxonomy && ! ATCF_Options::is_taxonomy_enabled( $taxonomy ) ) ) {
+				unset( $query['fields'][ $name ] );
+				continue;
+			}
 
 			$term_ids = array();
 
@@ -434,7 +568,7 @@ class HyperTaxonomy_ATCF_Integration {
 			}
 
 			if ( $user_loc ) {
-				$radius_km = 'km' === $unit ? $radius : $radius * 1.60934;
+				$radius_km = 'km' === $unit ? $radius : $radius * ATCF_Distance::KM_PER_MILE;
 				$term_ids  = self::get_in_range_term_ids(
 					array( array( $user_loc['lat'], $user_loc['lng'] ) ),
 					$radius_km,
@@ -737,6 +871,11 @@ class HyperTaxonomy_ATCF_Integration {
 		$positive = null;
 		$negated  = array();
 		foreach ( $proximity as $clause ) {
+			// near:taxonomy:slug for a taxonomy without locations is dropped without a notice,
+			// as the search drops a taxonomy it doesn't know.
+			if ( 'term' === $clause['location_type'] && ! in_array( (string) $clause['taxonomy'], self::get_eligible_taxonomies(), true ) ) {
+				continue;
+			}
 			$ref_points = self::resolve_reference_points( $clause );
 			if ( empty( $ref_points ) ) {
 				self::add_unresolved_notice( $clause );
@@ -860,12 +999,9 @@ class HyperTaxonomy_ATCF_Integration {
 			return $points;
 		}
 
-		// 'term' location type: only the location-enabled public taxonomies, as for a bare slug.
-		$taxonomy = (string) ( $clause['taxonomy'] ?? '' );
-		if ( ! in_array( $taxonomy, self::get_eligible_taxonomies(), true ) ) {
-			return array();
-		}
-		return self::term_reference_points( (string) ( $clause['term_slug'] ?? '' ), $taxonomy );
+		// 'term' location type: resolve_proximity() has already checked that the taxonomy
+		// holds locations.
+		return self::term_reference_points( (string) ( $clause['term_slug'] ?? '' ), (string) $clause['taxonomy'] );
 	}
 
 	/**
@@ -983,7 +1119,7 @@ class HyperTaxonomy_ATCF_Integration {
 	 * @return float
 	 */
 	private static function clause_radius_km( float $radius ): float {
-		return 'km' === get_option( 'atcf_distance_units', 'miles' ) ? $radius : $radius * 1.60934;
+		return 'km' === ATCF_Distance::valid_unit( '' ) ? $radius : $radius * ATCF_Distance::KM_PER_MILE;
 	}
 
 	/**
@@ -1109,19 +1245,12 @@ class HyperTaxonomy_ATCF_Integration {
 		if ( ! class_exists( 'ATCF_Locations' ) ) {
 			return $locations;
 		}
-		$term = get_term( $term_id );
-		if ( ! $term || is_wp_error( $term ) ) {
-			return $locations;
-		}
-		if ( ! class_exists( 'ATCF_Options' ) || ! ATCF_Options::is_taxonomy_enabled( $term->taxonomy ) ) {
-			return $locations;
-		}
 		// Map ATCF's stored rows (objects, ATCF column names) to the associative-array
 		// contract documented for the htax_term_locations filter: label, street_address,
 		// locality, region, postal_code, country, lat, lng. Consumers (HT REST, WP-SKOS)
 		// read these keys, so the mapping must happen here rather than leaking ATCF's
 		// schema (e.g. address_line) through the generic filter.
-		foreach ( (array) ATCF_Locations::get_by_term_id( $term_id ) as $row ) {
+		foreach ( (array) ATCF_Locations::get_shared_by_term_id( $term_id ) as $row ) {
 			$row    = (object) $row;
 			$street = trim( (string) ( $row->address_line ?? '' ) );
 			$line2  = trim( (string) ( $row->address_line2 ?? '' ) );

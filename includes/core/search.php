@@ -1236,8 +1236,9 @@ function htax_get_enabled_taxonomies_with_search() {
  * Plural operators (tags:, categories:, terms:, custom plural label) → slug_match = false.
  * The taxonomy slug itself maps to slug_match = true (it is the identifier, not a label search).
  *
- * Proximity tokens (near:) are extracted into $parsed['proximity'] when ATCF is
- * active; otherwise the raw text is left in the query and falls through to FULLTEXT search.
+ * Proximity tokens (near:) are extracted into $parsed['proximity'], so they never reach
+ * FULLTEXT search. As the Crow Flies resolves them through the htax_search_proximity_*
+ * filters; without it they are ignored, as a near: whose location is unknown is.
  *
  * @since 1.0.0
  *
@@ -1258,64 +1259,61 @@ function htax_parse_search_query( string $query, string $near_country = 'US' ): 
 		'proximity'  => array(),
 	);
 
-	// When ATCF is active, extract near: tokens before the main operator pass.
-	// Stripping them first prevents them from contaminating the general FULLTEXT search.
-	// When ATCF is absent the text is left untouched so it falls through to FULLTEXT as-is.
-	if ( class_exists( 'ATCF_Distance' ) ) {
-		// Matches: [-]near:(me | taxonomy:slug | postal_code)[/radius]
-		// Value alternatives (no spaces — tokens are space-separated in PowerSearch):
-		// me               user location
-		// taxonomy:slug    has exactly one colon
-		// postal_code      alphanum + hyphens, no colon (e.g. 07012, SW1A1AA, 97201-4567)
-		$prox_re = '/([+\-]?)(near):((?:me|[a-z0-9_\-]+:[a-z0-9_\-]+|[a-z0-9][a-z0-9\-]*)(?:\/\d+(?:\.\d+)?)?)(?=\s|$)/i';
-		preg_match_all( $prox_re, $query, $pm, PREG_SET_ORDER );
-		foreach ( $pm as $m ) {
-			$negated = ( '-' === $m[1] );
-			$value   = $m[3];               // For example me, me/5, store:downtown/3 or 07012/10.
-			$radius  = 10.0;
-			if ( preg_match( '#/(\d+(?:\.\d+)?)$#', $value, $rm ) ) {
-				$radius = (float) $rm[1];
-				$value  = substr( $value, 0, -strlen( $rm[0] ) );
-			}
-			if ( 0 === strcasecmp( $value, 'me' ) ) {
-				$parsed['proximity'][] = array(
-					'negated'       => $negated,
-					'location_type' => 'me',
-					'taxonomy'      => null,
-					'term_slug'     => null,
-					'postal_code'   => null,
-					'country'       => strtoupper( $near_country ),
-					'radius'        => $radius,
-				);
-			} elseif ( str_contains( $value, ':' ) ) {
-				$parts                 = explode( ':', $value, 2 );
-				$parsed['proximity'][] = array(
-					'negated'       => $negated,
-					'location_type' => 'term',
-					'taxonomy'      => $parts[0],
-					'term_slug'     => $parts[1] ?? '',
-					'postal_code'   => null,
-					'country'       => strtoupper( $near_country ),
-					'radius'        => $radius,
-				);
-			} else {
-				// Value is not 'me' and has no colon → could be a postal code or a term slug.
-				// Resolution (format check → centroid lookup vs slug lookup) is deferred to
-				// resolve_reference_points() which has access to the country's format regex.
-				$parsed['proximity'][] = array(
-					'negated'       => $negated,
-					'location_type' => 'postal_code',
-					'taxonomy'      => null,
-					'term_slug'     => null,
-					'postal_code'   => $value,
-					'country'       => strtoupper( $near_country ),
-					'radius'        => $radius,
-				);
-			}
+	// Extract near: tokens before the main operator pass. Stripping them first prevents
+	// them from contaminating the general FULLTEXT search.
+	// Matches: [-]near:(me | taxonomy:slug | postal_code)[/radius]
+	// Value alternatives (no spaces — tokens are space-separated in PowerSearch):
+	// me               user location
+	// taxonomy:slug    has exactly one colon
+	// postal_code      alphanum + hyphens, no colon (e.g. 07012, SW1A1AA, 97201-4567)
+	$prox_re = '/([+\-]?)(near):((?:me|[a-z0-9_\-]+:[a-z0-9_\-]+|[a-z0-9][a-z0-9\-]*)(?:\/\d+(?:\.\d+)?)?)(?=\s|$)/i';
+	preg_match_all( $prox_re, $query, $pm, PREG_SET_ORDER );
+	foreach ( $pm as $m ) {
+		$negated = ( '-' === $m[1] );
+		$value   = $m[3];               // For example me, me/5, store:downtown/3 or 07012/10.
+		$radius  = 10.0;
+		if ( preg_match( '#/(\d+(?:\.\d+)?)$#', $value, $rm ) ) {
+			$radius = (float) $rm[1];
+			$value  = substr( $value, 0, -strlen( $rm[0] ) );
 		}
-		if ( ! empty( $parsed['proximity'] ) ) {
-			$query = trim( preg_replace( $prox_re, '', $query ) );
+		if ( 0 === strcasecmp( $value, 'me' ) ) {
+			$parsed['proximity'][] = array(
+				'negated'       => $negated,
+				'location_type' => 'me',
+				'taxonomy'      => null,
+				'term_slug'     => null,
+				'postal_code'   => null,
+				'country'       => strtoupper( $near_country ),
+				'radius'        => $radius,
+			);
+		} elseif ( str_contains( $value, ':' ) ) {
+			$parts                 = explode( ':', $value, 2 );
+			$parsed['proximity'][] = array(
+				'negated'       => $negated,
+				'location_type' => 'term',
+				'taxonomy'      => $parts[0],
+				'term_slug'     => $parts[1] ?? '',
+				'postal_code'   => null,
+				'country'       => strtoupper( $near_country ),
+				'radius'        => $radius,
+			);
+		} else {
+			// Value is not 'me' and has no colon → could be a postal code or a term slug.
+			// Resolution (format check → centroid lookup vs slug lookup) is deferred to
+			// resolve_reference_points() which has access to the country's format regex.
+			$parsed['proximity'][] = array(
+				'negated'       => $negated,
+				'location_type' => 'postal_code',
+				'taxonomy'      => null,
+				'term_slug'     => null,
+				'postal_code'   => $value,
+				'country'       => strtoupper( $near_country ),
+				'radius'        => $radius,
+			);
 		}
+	}
+	if ( ! empty( $parsed['proximity'] ) ) {
+		$query = trim( preg_replace( $prox_re, '', $query ) );
 	}
 
 	// Build operator maps for custom taxonomies.

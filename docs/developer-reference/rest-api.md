@@ -34,7 +34,7 @@ The following fields are available. All can be requested via `_fields`; availabi
 | `htax_redirect` | ✓ | ✓ | Redirects must be enabled; absent when the target is hidden |
 | `htax_includes` | ✓ | ✓ | Gated by Term Inclusion Relationships setting; hidden terms left out for everyone |
 | `htax_synonyms` | ✓ | ✓ | Gated by Term Inclusion Relationships setting; hidden terms left out for everyone |
-| `htax_locations` | ✓ | ✓ | Requires As the Crow Flies, and **Share list of locations** enabled for the taxonomy |
+| `htax_locations` | ✓ | ✓ | Requires As the Crow Flies, with [**Share location data**](https://hypertaxonomy.org/as-the-crow-flies/user-guide/locations-settings.html#advanced) on |
 | `htax_relationships` | ✓ | ✓ | Storage-only custom types only; disabled if either Term Inclusion Relationships or Custom Term Relationships and Relationship Types setting is off; hidden terms left out for everyone |
 
 Collection endpoints (`GET /wp/v2/{taxonomy}?slug=…`) without the `X-HyperTaxonomy` header get none of these fields, and neither do individual requests sent with `_locale=user`, as the block editor sends them (the editor reads HyperTaxonomy data from its own endpoint).
@@ -53,7 +53,7 @@ TermConnect `_fields` per request type:
 
 **`htax_relationships`** in peer responses: effective outbound storage-only custom relationships (`core_type = null`, non-private). Format: `[{ relationship_type, target_term_id, target_slug, target_taxonomy }]`, the same entries as [`GET htax/v1/term/{id}/relationships`](#relationship-type-endpoints-htaxv1). Inclusion-based types excluded (they travel via `htax_includes`); related terms in taxonomies that are not publicly viewable are left out. Disabled if either **Term Inclusion Relationships** or **Custom Term Relationships and Relationship Types** is off — this prevents sync failures caused by relationship rows that reference type definitions the receiving site cannot register.
 
-**`htax_locations`** in peer responses: Schema.org Place objects with address and optional geo coordinates. Same structure as individual response. Format: `[{ "@type": "schema:Place", "schema:name": "...", "schema:address": {...}, "schema:geo": {...} }]`. Gated by the taxonomy's **Share list of locations** setting (`share_locations`).
+**`htax_locations`** in peer responses: Schema.org Place objects with address and optional geo coordinates. Same structure as individual response. Format: `[{ "@type": "schema:Place", "schema:name": "...", "schema:address": {...}, "schema:geo": {...} }]`. Left out while As the Crow Flies' **Share location data** setting is off.
 
 ## Scored post collection (`GET /wp/v2/posts`)
 

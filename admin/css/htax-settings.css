@@ -14,6 +14,11 @@
 	margin-top: 0;
 }
 
+/* Taxonomy slug under its name in a row heading: not bold like the heading. */
+.htax-taxonomy-slug {
+	font-weight: normal;
+}
+
 .htax-relevance-table td,
 .htax-cache-table td {
 	padding: 5px 10px 5px 0;

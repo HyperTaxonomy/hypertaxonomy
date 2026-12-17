@@ -35,6 +35,7 @@ function htax_uninstall_cleanup() {
 	delete_option( 'htax_version' );
 	delete_option( 'htax_db_version' );
 	delete_option( 'htax_pending_reindex' );
+	delete_option( 'htax_term_locations_refresh' );
 	delete_option( 'htax_cleaned_panel_prefs_2' );
 	delete_option( 'htax_term_data_version' );
 
@@ -61,6 +62,7 @@ function htax_uninstall_cleanup() {
 	wp_unschedule_hook( 'htax_rebuild_indexes' );
 	wp_unschedule_hook( 'htax_process_reindex_batch' );
 	wp_unschedule_hook( 'htax_async_rebuild_term_caches' );
+	wp_unschedule_hook( 'htax_refresh_term_locations' );
 
 	// Always remove HT transients — caches, plus stored POST-mode search states (htax_ss_*).
 	$wpdb->query(

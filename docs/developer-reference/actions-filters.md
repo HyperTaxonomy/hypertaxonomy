@@ -357,7 +357,7 @@ add_action( 'htax_term_strengths_updated', function( $post_id, $model, $term_ids
 
 `htax_term_uris_changed` / `htax_term_locations_changed`
 
-Fire with `int $term_id` when a term's external URIs or locations change. HyperTaxonomy re-fires these from TermConnect's [`tconn_term_uris_changed`](https://hypertaxonomy.org/termconnect/developer-reference/actions-filters.html#external-links-changed) and As the Crow Flies' [`atcf_term_location_changed`](https://hypertaxonomy.org/as-the-crow-flies/developer-reference/actions-filters.html#actions), so a plugin that reads `htax_get_term_uris()` or `htax_get_term_locations()` can clear its caches without depending on either plugin.
+Fire with `int $term_id` when a term's external URIs or locations change. HyperTaxonomy re-fires these from TermConnect's [`tconn_term_uris_changed`](https://hypertaxonomy.org/termconnect/developer-reference/actions-filters.html#external-links-changed) and As the Crow Flies' [`atcf_term_location_changed`](https://hypertaxonomy.org/as-the-crow-flies/developer-reference/actions-filters.html#actions), so a plugin that reads `htax_get_term_uris()` or `htax_get_term_locations()` can clear its caches without depending on either plugin. `htax_term_locations_changed` also fires, in a background batch, for every term with locations when As the Crow Flies' **Share location data** setting changes or that plugin is activated or deactivated.
 
 ## Available Filters
 

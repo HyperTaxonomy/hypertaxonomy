@@ -110,7 +110,7 @@ A query made only of `near:` operators (e.g. `near:me/10`, `near:97201/5`) lists
 3. **IP geolocation**, if enabled in As the Crow Flies (Settings&nbsp;→ As the Crow Flies&nbsp;→ Advanced).
 4. **The fallback location** set in As the Crow Flies (Settings&nbsp;→ As the Crow Flies&nbsp;→ Advanced) — e.g. the business's own location. The visitor is told that results are near the default location.
 
-When none of these is available, `near:me` is ignored and the visitor is told that the results aren't filtered by distance. The same message appears for a `near:` reference that has no location (e.g. a place name with no matching term). In AJAX mode the message appears above the results; on POST-mode results pages it appears above the theme's result list.
+When none of these is available, `near:me` is ignored and the visitor is told that the results aren't filtered by distance. The same message appears for a `near:` reference that has no location (e.g. a place name with no matching term). Without As the Crow Flies, or for a taxonomy that has no locations, `near:` is ignored without a message. In AJAX mode the message appears above the results; on POST-mode results pages it appears above the theme's result list.
 
 **Examples:**
 

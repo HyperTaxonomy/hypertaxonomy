@@ -166,13 +166,10 @@ function htax_compute_term_meta( WP_Term $term, string $key ) {
 			return array_values( array_unique( array_filter( array_map( 'strval', htax_get_term_uris( $term->term_id ) ) ) ) );
 
 		case 'htax_locations':
-			// Same gate as the htax_locations REST field: shared only when the taxonomy's
-			// "Share list of locations" feature is on. Flat rows (label, street_address,
+			// The same locations as the htax_locations REST field: none when As the Crow
+			// Flies' Share location data setting is off. Flat rows (label, street_address,
 			// locality, region, postal_code, country, lat, lng), easier for meta-reading
 			// tools than the REST field's nested Schema.org objects.
-			if ( ! htax_taxonomy_has_feature( $term->taxonomy, 'share_locations' ) ) {
-				return array();
-			}
 			return array_values( htax_get_term_locations( $term->term_id ) );
 
 		case 'htax_sticky_post_ids':
@@ -353,7 +350,7 @@ function htax_register_computed_term_meta(): void {
 		'htax_groups'           => __( 'IDs of the Term Groups this term is assigned to. Read-only.', 'hypertaxonomy' ),
 		'htax_archive_term_ids' => __( 'IDs of every term whose posts this term\'s archive shows, including the term and its child terms. Read-only.', 'hypertaxonomy' ),
 		'htax_term_uris'        => __( 'External identifier URIs for this term, such as knowledge-base links. Read-only.', 'hypertaxonomy' ),
-		'htax_locations'        => __( 'Locations of this term, when the taxonomy shares them. Read-only.', 'hypertaxonomy' ),
+		'htax_locations'        => __( 'Locations of this term, when As the Crow Flies shares location data. Read-only.', 'hypertaxonomy' ),
 		'htax_sticky_post_ids'  => __( 'IDs of the posts pinned to the top of this term\'s archive, newest first. Read-only.', 'hypertaxonomy' ),
 		'htax_redirect'         => __( 'ID of the term this term redirects to, or 0. Read-only.', 'hypertaxonomy' ),
 		'htax_icon_url'         => __( 'URL of this term\'s icon at the large size. Read-only.', 'hypertaxonomy' ),

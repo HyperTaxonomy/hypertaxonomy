@@ -356,6 +356,7 @@ class HyperTaxonomy_Settings {
 				<tr>
 					<th scope="row">
 						<span><?php esc_html_e( 'Term Groups', 'hypertaxonomy' ); ?></span>
+						<br /><code class="htax-taxonomy-slug"><?php echo esc_html( HTAX_GROUP_TAXONOMY ); ?></code>
 					</th>
 					<td>
 						<label>
@@ -408,16 +409,17 @@ class HyperTaxonomy_Settings {
 					if ( in_array( $tax_slug, array( 'post_tag', 'category', HTAX_GROUP_TAXONOMY ), true ) ) {
 						continue;
 					}
-					$info        = htax_get_taxonomy_info( $tax_slug );
-					$description = '<code>' . esc_html( $tax_slug ) . '</code>';
+					$info  = htax_get_taxonomy_info( $tax_slug );
+					$parts = array();
 					if ( $info ) {
 						if ( ! empty( $info['object_types'] ) ) {
-							$description .= ' &bull; ' . esc_html__( 'Used by:', 'hypertaxonomy' ) . ' ' . esc_html( implode( ', ', $info['object_types'] ) );
+							$parts[] = esc_html__( 'Used by:', 'hypertaxonomy' ) . ' ' . esc_html( implode( ', ', $info['object_types'] ) );
 						}
 						if ( $info['hierarchical'] ) {
-							$description .= ' &bull; ' . esc_html__( 'Hierarchical', 'hypertaxonomy' );
+							$parts[] = esc_html__( 'Hierarchical', 'hypertaxonomy' );
 						}
 					}
+					$description = implode( ' &bull; ', $parts );
 					$this->render_taxonomy_enable_row(
 						$tax_slug,
 						$tax_obj->label,
@@ -434,13 +436,14 @@ class HyperTaxonomy_Settings {
 	}
 
 	/**
-	 * Render one taxonomy's row in the enabled taxonomies table.
+	 * Render one taxonomy's row in the enabled taxonomies table: its name and slug, then
+	 * the checkbox and description.
 	 *
 	 * @since 1.0.0
 	 * @param string $taxonomy         Taxonomy slug.
 	 * @param string $label            Row heading.
 	 * @param string $checkbox_text    Checkbox label.
-	 * @param string $description_html Escaped HTML for the description line.
+	 * @param string $description_html Escaped text for the description line; empty for none.
 	 * @param array  $options          Plugin settings.
 	 */
 	private function render_taxonomy_enable_row( string $taxonomy, string $label, string $checkbox_text, string $description_html, array $options ): void {
@@ -449,6 +452,7 @@ class HyperTaxonomy_Settings {
 				<tr>
 					<th scope="row">
 						<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $label ); ?></label>
+						<br /><code class="htax-taxonomy-slug"><?php echo esc_html( $taxonomy ); ?></code>
 					</th>
 					<td>
 						<label>
@@ -461,9 +465,9 @@ class HyperTaxonomy_Settings {
 									<?php checked( ! empty( $options['enabled_taxonomies'][ $taxonomy ] ) ); ?> />
 							<?php echo esc_html( $checkbox_text ); ?>
 						</label>
-						<p class="description">
-							<?php echo wp_kses( $description_html, array( 'code' => array() ) ); ?>
-						</p>
+						<?php if ( '' !== $description_html ) : ?>
+							<p class="description"><?php echo wp_kses( $description_html, array() ); ?></p>
+						<?php endif; ?>
 					</td>
 				</tr>
 		<?php
@@ -661,14 +665,6 @@ class HyperTaxonomy_Settings {
 							/* translators: %s: taxonomy name, plural, lowercase */
 							sprintf( __( 'Consider %s for relevance-scored search based on configurable weights for various scenarios.', 'hypertaxonomy' ), $plural )
 						);
-						if ( class_exists( 'ATCF_Admin' ) ) {
-							$this->render_feature_checkbox(
-								$tax_slug, 'share_locations', $features,
-								/* translators: %s: taxonomy name, plural, lowercase */
-								sprintf( __( 'Share list of locations for %s', 'hypertaxonomy' ), $plural ),
-								__( 'Include location data from As the Crow Flies in REST responses for this taxonomy — used by TermConnect peer site matching and proximity-enhanced search.', 'hypertaxonomy' )
-							);
-						}
 						?>
 
 					</td>
@@ -2704,7 +2700,6 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 						'group_assignment'   => $group_assignment,
 						'redirects'          => $redirects,
 						'customize_archives' => $customize_archives,
-						'share_locations'    => ! empty( $features['share_locations'] ),
 					);
 				} // end foreach editing_taxonomies
 			} // end if not overview

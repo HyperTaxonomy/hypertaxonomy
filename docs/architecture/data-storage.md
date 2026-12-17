@@ -69,7 +69,6 @@ All of these are removed on uninstall (the dismissals for every user; the `htax/
     - `group_assignment` - Assign terms to Term Groups (required for Tag Groups import). While off, the taxonomy's stored memberships are kept but ignored by group inclusions, container groups, group archives, filters and counts
     - `redirects` - Allow term redirects
     - `customize_archives` - Enable per-term archive customization: sticky posts, posts per page, and sort order. When disabled, existing settings are preserved but not applied.
-    - `share_locations` - Include As the Crow Flies location data in this taxonomy's REST term responses
   - `max_sticky_posts` - Global maximum sticky posts per archive (default: 10)
   - `disable_sticky_styles` - Whether to disable default sticky post styles
   - `show_contributing_terms` - Show contributing terms in archive titles

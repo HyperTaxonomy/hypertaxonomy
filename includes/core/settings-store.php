@@ -112,7 +112,6 @@ function htax_get_default_settings(): array {
 		'visibility'         => true,
 		'search_enhancement' => true,
 		'customize_archives' => true,
-		'share_locations'    => false,
 	);
 
 	// The custom taxonomy subtabs hold the text and description weights for taxonomies other
@@ -151,7 +150,6 @@ function htax_get_default_settings(): array {
 				'visibility'         => false,
 				'search_enhancement' => false,
 				'customize_archives' => false,
-				'share_locations'    => false,
 			),
 		),
 

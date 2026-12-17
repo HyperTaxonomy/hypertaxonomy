@@ -15,7 +15,7 @@
  *                            id, slug, name, taxonomy. Dedicated field for direct
  *                            synonym access without parsing htax_includes.
  *   htax_locations   array   Schema.org Place objects (address + optional geo).
- *                            Requires ATCF active and the share_locations feature.
+ *                            Requires As the Crow Flies, with Share location data on.
  *   htax_relationships array Effective outbound storage-only custom relationships.
  *                            Disabled if either Term Inclusion Relationships or
  *                            Custom Term Relationships and Relationship Types is off.
@@ -478,8 +478,8 @@ function htax_filter_rest_prepare_term( $response, $term, $request = null ) {
 		}
 	}
 
+	// As the Crow Flies returns nothing when its Share location data setting is off.
 	if ( htax_rest_field_requested( $request, 'htax_locations' )
-		&& htax_taxonomy_has_feature( $taxonomy, 'share_locations' )
 		&& method_exists( 'ATCF_REST_API', 'format_term_locations' ) ) {
 		$formatted = ATCF_REST_API::format_term_locations( (int) $term->term_id );
 		if ( null !== $formatted ) {

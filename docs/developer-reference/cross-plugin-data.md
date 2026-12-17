@@ -34,7 +34,7 @@ add_filter( 'htax_term_uris', function( array $uris, int $term_id ): array {
 
 ## Term locations
 
-`htax_term_locations` — HyperTaxonomy's built-in As the Crow Flies integration populates this with physical location rows while that plugin is active, for PHP consumers to read through `htax_get_term_locations()`. It doesn't feed REST responses: those get locations from `ATCF_REST_API::format_term_locations()`, gated by the per-taxonomy **Share list of locations** setting. As the Crow Flies' `atcf_expose_locations_api` setting controls that plugin's own REST endpoints:
+`htax_term_locations` — HyperTaxonomy's built-in As the Crow Flies integration populates this with physical location rows while that plugin is active, for PHP consumers to read through `htax_get_term_locations()`: the `htax_locations` term meta and WP-SKOS's `schema:location` read it. REST responses get locations from `ATCF_REST_API::format_term_locations()` instead. Both are empty while As the Crow Flies' [**Share location data**](https://hypertaxonomy.org/as-the-crow-flies/user-guide/locations-settings.html#advanced) setting is off:
 
 ```php
 add_filter( 'htax_term_locations', function( array $locations, int $term_id ): array {
@@ -91,12 +91,10 @@ arsort( $scores );
 
 ## Querying terms by URI
 
-`htax_term_uri` — a term collection query parameter, registered by TermConnect (not a filter):
-
-TermConnect also registers [`htax_term_uri`](https://hypertaxonomy.org/termconnect/developer-reference/rest-api.html#query-filter-htax_term_uri) as a REST query param on term collection endpoints for TermConnect-enabled taxonomies. It is not a HyperTaxonomy-defined filter — it is a TermConnect-side REST feature that allows querying terms by their stored external link identifier:
+HyperTaxonomy has no lookup of its own. On sites where TermConnect is installed, its [`tconn/v1/terms-by-uri`](https://hypertaxonomy.org/termconnect/developer-reference/rest-api.html#term-lookup-by-identifier-tconnv1terms-by-uri) route returns the terms that have any of the given identifiers, from every taxonomy shown in the REST API:
 
 ```
-GET /wp-json/wp/v2/tags?htax_term_uri=https://www.wikidata.org/wiki/Q28865&_fields=id
+GET /wp-json/tconn/v1/terms-by-uri?uri[]=https://www.wikidata.org/wiki/Q28865
 ```
 
-HyperTaxonomy does not define or handle this param. It is provided by TermConnect on any site where TermConnect is installed, enabling automatic cross-site term resolution by shared knowledge-base identifier without manual slug configuration.
+It requires the `X-TermConnect` request header. TermConnect uses it to find a term's counterparts on peer sites by shared identifier, without matching slugs.

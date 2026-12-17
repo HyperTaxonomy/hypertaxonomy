@@ -36,7 +36,6 @@ The main configuration hub. A **General** subtab controls which taxonomies Hyper
 | Group Assignment | [Term Groups](term-groups.html) membership for this taxonomy (required for [Tag Groups / PublishPress Tag Groups import](export-import-migration.html)). Turning it off keeps the taxonomy's existing group memberships but ignores them: its terms drop out of group archives, group filters and group counts, and its [group inclusions and container groups](term-relationships.html#group-inclusions) stop applying. Turning it back on restores them; the search index catches up in the background. |
 | Term Relationships | [Inclusion/container relationships](term-relationships.html), group-based relationships, and [custom relationship types](term-relationships.html#custom-relationship-types). When disabled, no archive expansion occurs for that taxonomy. |
 | Archive Customization | Per-term archive description display, sticky posts, posts per page, and sort order (see [Per-Term Settings](per-term-settings.html)). |
-| Share list of locations | When the [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin is active, HyperTaxonomy includes each term's locations from that plugin in this taxonomy's REST responses (`htax_locations`), for peer sites and other API clients. Proximity search and cross-site matching by location work without it. This row only appears when As the Crow Flies is active. |
 
 ## Display Tab
 

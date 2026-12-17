@@ -23,7 +23,7 @@ Locations of a hidden term are left out for viewers who can't see it: As the Cro
 
 ## Detection
 
-The integration class checks `class_exists( 'ATCF_Distance' )` on `plugins_loaded`. Hooks that depend on As the Crow Flies are registered only while it is active. The `[htax_distance_field]` shortcode is registered unconditionally so the tag is recognized in page content at all times; if the plugin is inactive when the shortcode renders, site administrators see a notice and other users see nothing.
+The integration class checks `class_exists( 'ATCF_Distance' )` on `plugins_loaded`. Hooks that depend on As the Crow Flies are registered only while it is active. The `[htax_distance_field]` shortcode is registered unconditionally so the tag is recognized in page content at all times; if the plugin is inactive when the shortcode renders, site administrators see a notice and other users see nothing. A submitted distance field is dropped from the query, at any level of field groups, when As the Crow Flies is inactive or its `taxonomy` has no locations enabled; the rest of the form's conditions apply as usual.
 
 ## [htax_distance_field] Shortcode
 
@@ -46,7 +46,7 @@ The `expand` attribute (`all` / `none` / comma-separated `container,hierarchy,re
 
 ## Location Data in REST Responses (`htax_locations`)
 
-When **Share list of locations** is enabled for a taxonomy in [Settings&nbsp;→ HyperTaxonomy&nbsp;→ Features](../user-guide/plugin-settings.html#features-tab), term REST responses for that taxonomy include an `htax_locations` field. It is available on both individual term responses and peer collection responses (when `htax_locations` is requested in `_fields`). The field is computed by `ATCF_REST_API::format_term_locations( int $term_id )`, which is owned by As the Crow Flies and caches results per term ID for the lifetime of the request.
+While As the Crow Flies' [**Share location data**](https://hypertaxonomy.org/as-the-crow-flies/user-guide/locations-settings.html#advanced) setting is on, term REST responses include an `htax_locations` field for terms with locations. It is available on both individual term responses and peer collection responses (when `htax_locations` is requested in `_fields`). The field is computed by `ATCF_REST_API::format_term_locations( int $term_id )`, which is owned by As the Crow Flies and caches results per term ID for the lifetime of the request.
 
 ```json
 "htax_locations": [
@@ -74,7 +74,7 @@ Fields within each entry are sparse — only keys with non-empty values are incl
 
 ## PowerSearch Proximity Operator (near:)
 
-When As the Crow Flies is active, `htax_parse_search_query()` recognizes proximity operators in PowerSearch queries and in the search widget's text field:
+`htax_parse_search_query()` recognizes proximity operators in PowerSearch queries and in the search widget's text field:
 
 | Syntax | Reference point |
 |---|---|
@@ -89,7 +89,7 @@ Location-enabled taxonomies are the public taxonomies enabled in As the Crow Fli
 
 A post passes `near:` when at least one of its terms in a location-enabled taxonomy has a location in range; posts whose location is unknown (no such terms, or none with a location) do not pass.
 
-Multiple positive `near:` clauses are unioned regardless of the search's AND/OR mode; unresolvable clauses are ignored. `-near:` clauses always remove in-range posts. When As the Crow Flies is inactive, unrecognized `near:` text passes through to FULLTEXT unchanged.
+Multiple positive `near:` clauses are unioned regardless of the search's AND/OR mode; unresolvable clauses are ignored. `-near:` clauses always remove in-range posts. When As the Crow Flies is inactive, `near:` clauses are ignored, and so is a `near:taxonomy:slug` whose taxonomy has no locations enabled, without a notice; they never reach FULLTEXT.
 
 **Location-only searches** — a PowerSearch query with no search words, only `near:` tokens, returns every indexed, published post with a location in range (a `near:` whose location is unknown is ignored, as in any search, leaving every post). Relevance is the distance score from the `htax_search_proximity_relevance` filter, so the default order (`relevance:desc,date:desc`) is nearest first, then newest first among equal distances. A configured `orderby` (shortcode/block attribute, form setting, or `htax_orderby`) replaces that default as for any search. Text score thresholds (`min_score` etc.) don't apply.
 
@@ -183,6 +183,10 @@ Cross-site matching of peer/FOAF terms by physical location works through **shar
 As the Crow Flies exposes a **normalized address** per location (country + postal code + normalized address line + secondary key, such as `unit 200` for a suite) via `ATCF_Locations::get_normalized_addresses()`. HyperTaxonomy's As the Crow Flies integration bridges this into TermConnect by contributing a **normalized-address URI** — e.g. `urn:atcf:place:US:62704:123%20main%20street`, or `urn:atcf:place:US:62704:123%20main%20street:unit%20200` when there is a suite — to the term's `_tconn_uris` index through TermConnect's `tconn_index_extra_uris` filter. Different suites of one building therefore get different URIs and don't match, while one suite gets the same URI however it was written (“Suite 200” or “#200”, at the end of line 1 or on line 2).
 
 Because the URI is derived from the normalized address rather than the term slug or label, the same place matches across sites even when the terms have different slugs and labels. As the Crow Flies itself stays unaware of TermConnect; HyperTaxonomy — which integrates with both — does the bridging.
+
+A normalized-address URI lets anyone who knows an address ask a site whether it has a term there, so As the Crow Flies gives the addresses only while its [**Share location data**](https://hypertaxonomy.org/as-the-crow-flies/user-guide/locations-settings.html#advanced) setting is on, the same setting that puts `htax_locations` in REST responses, and only for taxonomies it is enabled for. When that setting changes (`atcf_location_sharing_changed`), or As the Crow Flies is activated or deactivated, all terms with locations are refreshed in the background (cron event `htax_refresh_term_locations`, 200 terms per run): their URI indexes are rebuilt, and `htax_term_locations_changed` fires for each, so plugins caching published locations, such as WP-SKOS, clear them. When the taxonomies As the Crow Flies is enabled for change, the terms with locations in the taxonomies turned on or off are refreshed the same way.
+
+TermConnect looks up shared URIs across all of a peer's taxonomies, so a tag on one site can match a Location term on another. Terms at the same address are related but not necessarily the same thing (a building, an organization in it, an event held there), so HyperTaxonomy counts an address match at half the weight of a slug or Wikidata match in peer post ranking, through TermConnect's `tconn_identifier_match_weight` filter.
 
 ## JavaScript Event
 

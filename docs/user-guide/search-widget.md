@@ -234,7 +234,7 @@ Toggles the form between collapsed and expanded states. Fields with `show_when="
 
 ### [htax_distance_field] — Location-Based Distance Filter
 
-Adds a distance filter to a search widget form that lets visitors narrow results by proximity (postal code or geolocation). Requires the [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin to be active. If it isn't active, site administrators see an admin notice in place of the field; the shortcode renders nothing for other users.
+Adds a distance filter to a search widget form that lets visitors narrow results by proximity (postal code or geolocation). Requires the [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) plugin to be active. If it isn't active, site administrators see an admin notice in place of the field; the shortcode renders nothing for other users. A distance field submitted while As the Crow Flies is inactive, or whose `taxonomy` has no locations enabled, is left out of the search; the form's other fields still apply.
 
 Must be placed inside `[htax_search_form]`, at the top level or inside an [`[htax_field_group]`](#htax_field_group), where it takes part in the group's AND/OR logic like any other field.
 
@@ -242,7 +242,7 @@ Must be placed inside `[htax_search_form]`, at the top level or inside an [`[hta
 |-----------|-------------|---------|
 | `name` | Field name submitted with the form | `htax_distance` |
 | `radius` | Comma-separated radius values for the dropdown (in the selected unit) | `5,10,25,50` |
-| `unit` | Distance unit: `miles` or `km` | `miles` |
+| `unit` | Distance unit: `miles` or `km` | As the Crow Flies' **Default units** |
 | `country` | ISO country code for postal centroid lookup | `US` |
 | `taxonomy` | Taxonomy slug to limit which terms are searched for matching locations | — |
 | `filterby` | Alias for `taxonomy` | — |

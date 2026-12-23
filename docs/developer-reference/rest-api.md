@@ -35,7 +35,7 @@ The following fields are available. All can be requested via `_fields`; availabi
 | `htax_includes` | ✓ | ✓ | Gated by Term Inclusion Relationships setting; hidden terms left out for everyone |
 | `htax_synonyms` | ✓ | ✓ | Gated by Term Inclusion Relationships setting; hidden terms left out for everyone |
 | `htax_locations` | ✓ | ✓ | Requires As the Crow Flies, with [**Share location data**](https://hypertaxonomy.org/as-the-crow-flies/user-guide/locations-settings.html#advanced) on |
-| `htax_relationships` | ✓ | ✓ | Storage-only custom types only; disabled if either Term Inclusion Relationships or Custom Term Relationships and Relationship Types setting is off; hidden terms left out for everyone |
+| `htax_relationships` | ✓ | ✓ | Storage-only custom types only; gated by Custom Term Relationships and Relationship Types setting; hidden terms left out for everyone |
 
 Collection endpoints (`GET /wp/v2/{taxonomy}?slug=…`) without the `X-HyperTaxonomy` header get none of these fields, and neither do individual requests sent with `_locale=user`, as the block editor sends them (the editor reads HyperTaxonomy data from its own endpoint).
 
@@ -114,7 +114,7 @@ Two read-only endpoints under the `htax/v1` namespace expose relationship type d
 
 **`GET /wp-json/htax/v1/relationship-types`**
 
-Returns locally-owned relationship type definitions. Remote-delegated and private types are always excluded. **Inclusion-based custom types** (`core_type = "includes"`) are excluded by default — they travel via `htax_includes` in the peer collection response. Pass `include_inclusion_based=1` to include them when the full type vocabulary is needed. Each entry includes a `namespace` field:
+Returns locally-owned relationship type definitions. Remote-delegated and private types are always excluded. **Inclusion-based custom types** (`core_type = "includes"`) are excluded by default — they travel via `htax_includes` in the peer collection response. Pass `include_inclusion_based=1` to include them when the full type vocabulary is needed; it is ignored while the **Term Inclusion Relationships** setting is off. Each entry includes a `namespace` field:
 
 | Field | Description |
 |-------|-------------|
@@ -132,7 +132,7 @@ Built-in types and locally created or promoted types are included. A remote-dele
 
 **`GET /wp-json/htax/v1/term/{id}/relationships`**
 
-Returns effective (group-expanded) outbound custom relationships for a term. Built-in and private types are always excluded. Inclusion-based custom types are excluded by default — they already appear in `htax_includes` in the peer collection response. Pass `include_inclusion_based=1` to include them as named entries alongside storage-only types. Returns an empty array if the term has no matching relationships, or a 404 if the term ID does not exist or its taxonomy is not publicly viewable (unless the caller can manage that taxonomy's terms). Related terms in taxonomies that are not publicly viewable are left out.
+Returns effective (group-expanded) outbound custom relationships for a term. Built-in and private types are always excluded. Inclusion-based custom types are excluded by default — they already appear in `htax_includes` in the peer collection response. Pass `include_inclusion_based=1` to include them as named entries alongside storage-only types; it is ignored while **Term Inclusion Relationships** is off, so inclusion data never bypasses that setting. Returns an empty array if the term has no matching relationships, or a 404 if the term ID does not exist or its taxonomy is not publicly viewable (unless the caller can manage that taxonomy's terms). Related terms in taxonomies that are not publicly viewable are left out.
 
 Each entry:
 

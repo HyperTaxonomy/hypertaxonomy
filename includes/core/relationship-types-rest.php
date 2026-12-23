@@ -10,12 +10,14 @@
  *   namespace. Private types and remote-delegated types are always excluded.
  *   Inclusion-based custom types (core_type = 'includes') are excluded by default
  *   because they travel via htax_includes in the peer collection response rather
- *   than as named types. Pass include_inclusion_based=1 to include them.
+ *   than as named types. Pass include_inclusion_based=1 to include them (ignored
+ *   while the Term Inclusion Relationships setting is off, like htax_includes).
  *
  * GET /wp-json/htax/v1/term/{id}/relationships
  *   Returns effective (group-expanded) outbound relationships for a term, scoped
  *   to non-core, non-private custom types. Inclusion-based types are excluded by
- *   default (same reason as above). Pass include_inclusion_based=1 to include them.
+ *   default (same reason as above). Pass include_inclusion_based=1 to include them
+ *   (also ignored while Term Inclusion Relationships is off).
  *
  * Both endpoints are public (no authentication required) since they expose the
  * same semantic information available on term archives.
@@ -88,7 +90,7 @@ function htax_register_relationship_type_rest_routes(): void {
 function htax_rest_get_relationship_types( WP_REST_Request $request ): WP_REST_Response {
 	$local_namespace         = home_url();
 	$htax_namespace          = 'https://hypertaxonomy.org';
-	$include_inclusion_based = (bool) $request->get_param( 'include_inclusion_based' );
+	$include_inclusion_based = (bool) $request->get_param( 'include_inclusion_based' ) && htax_rest_shares_inclusion_data();
 	$all_types               = htax_get_registered_relationship_types( true ); // skip private
 	$response_types          = array();
 
@@ -153,5 +155,6 @@ function htax_rest_get_term_relationships( WP_REST_Request $request ) {
 		return new WP_Error( 'htax_not_found', __( 'Term not found.', 'hypertaxonomy' ), array( 'status' => 404 ) );
 	}
 
-	return new WP_REST_Response( htax_rest_build_relationships_data( $term, (bool) $request->get_param( 'include_inclusion_based' ) ), 200 );
+	$include_inclusion_based = (bool) $request->get_param( 'include_inclusion_based' ) && htax_rest_shares_inclusion_data();
+	return new WP_REST_Response( htax_rest_build_relationships_data( $term, $include_inclusion_based ), 200 );
 }

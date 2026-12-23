@@ -131,7 +131,7 @@ Upload a custom icon image for any term to display alongside it in shortcodes, s
 4. Select or upload an image (see size rules below)
 5. Save the term
 
-**Locking icons:** Uncheck **Icon Uploads** for the taxonomy in **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Icons** to stop users changing icons on the term edit screen. Icons already set keep showing everywhere; the edit screen shows the current icon without the Upload, Replace and Remove buttons.
+**Locking icons:** Uncheck **Icon Uploads** for the taxonomy in **Settings&nbsp;→ HyperTaxonomy&nbsp;→ Icons** to stop users changing icons on the term edit screen and with the **Remove Icon** bulk action. Icons already set keep showing everywhere; the edit screen shows the current icon without the Upload, Replace and Remove buttons, and the term list doesn't offer **Remove Icon**.
 
 **Image size rules:**
 - **Exact dimensions** — accepted immediately.
@@ -150,7 +150,7 @@ Upload a custom icon image for any term to display alongside it in shortcodes, s
 
 **Changing dimensions:** Changing icon dimensions in Settings clears the taxonomy's icon assignments rather than stretching or re-cropping images. The image files stay in the media library, so you can assign them again. SVG icons scale to any size, so they stay assigned.
 
-**Bulk actions:** Select multiple terms on the term list screen and choose **Remove Icon** to clear icons from all selected terms at once.
+**Bulk actions:** Select multiple terms on the term list screen and choose **Remove Icon** to clear icons from all selected terms at once. The action is offered to users with the `manage_term_icons` capability, while **Icon Uploads** is on for the taxonomy.
 
 ---
 

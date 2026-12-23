@@ -4,7 +4,7 @@ Contributors: eugenevv
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -277,6 +277,10 @@ For the complete developer API — PHP functions, actions, filters, REST endpoin
 12. Settings → Search tab (Categories subtab), showing relevance weight configuration
 
 == Changelog ==
+
+= 1.0.4 =
+* The REST settings under Advanced no longer depend on each other: "Custom Term Relationships and Relationship Types" alone controls the htax_relationships field, and with "Term Inclusion Relationships" off, the relationship routes no longer return inclusion-based relationship types.
+* The Remove Icon bulk action now follows the taxonomy's Icon Uploads setting, and is offered only to users who can manage term icons.
 
 = 1.0.3 =
 * Locations from As the Crow Flies now follow its own "Share location data" setting, which replaces HyperTaxonomy's per-taxonomy "Share list of locations" feature. When that setting changes, the taxonomies As the Crow Flies is enabled for change, or As the Crow Flies is activated or deactivated, terms' location data is refreshed in the background.

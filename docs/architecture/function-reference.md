@@ -779,6 +779,7 @@ The hook callbacks share `htax_add_group_filter( array $vars, $groups ): array`,
 
 **Field builders:**
 - `htax_rest_build_icon_data( WP_Term $term )` - Build `htax_icon` REST field value (null when no icon set)
+- `htax_rest_shares_inclusion_data(): bool` - Whether the Term Inclusion Relationships setting shares inclusion data over REST (`htax_includes`, `htax_synonyms`, relationship term meta keys, `include_inclusion_based` on the relationship routes).
 - `htax_rest_build_relationships_data( WP_Term $term, bool $include_inclusion_based = false ): array` - A term's effective outbound custom relationships (`relationship_type`, `target_term_id`, `target_slug`, `target_taxonomy`), leaving out built-in and private types, inclusion-based types unless asked for, hidden related terms and terms of taxonomies that are not publicly viewable. Builds both the `htax_relationships` field and the `GET htax/v1/term/{id}/relationships` response
 - `ATCF_REST_API::format_term_locations( int $term_id )` - **Owned by As the Crow Flies.** Returns `htax_locations` REST field value for a term: Schema.org Place array, or null when no locations. Caches per term_id for request lifetime. HyperTaxonomy calls this with a `method_exists` guard; it uses `ATCF_Locations::get_by_term_id()` internally so no taxonomy parameter is needed.
 
@@ -790,7 +791,7 @@ The hook callbacks share `htax_add_group_filter( array $vars, $groups ): array`,
 
 **Relationship type endpoints (includes/core/relationship-types-rest.php):**
 
-**`_fields` awareness.** All fields HyperTaxonomy adds are gated by `htax_rest_field_requested( ?WP_REST_Request $request, string $field ): bool`. Returns `false` if: (a) the field is globally disabled by the Term Inclusion Relationships setting (`htax_includes`, `htax_synonyms`), OR (b) a `_fields` parameter was supplied and does not include this field. Returns `true` when `_fields` is absent. Callers should specify `_fields` to avoid unused computation; TermConnect does this in all outbound requests.
+**`_fields` awareness.** All fields HyperTaxonomy adds are gated by `htax_rest_field_requested( ?WP_REST_Request $request, string $field ): bool`. Returns `false` if: (a) the field is turned off by its setting (`htax_includes`, `htax_synonyms`: Term Inclusion Relationships; `htax_relationships`: Custom Term Relationships and Relationship Types), OR (b) a `_fields` parameter was supplied and does not include this field. Returns `true` when `_fields` is absent. Callers should specify `_fields` to avoid unused computation; TermConnect does this in all outbound requests.
 
 **All term fields are available on peer collection responses.** Every field listed in the build-helpers above is available on both individual and peer collection responses when requested in `_fields`. `htax_synonyms` and `htax_includes` are gated by the Term Inclusion Relationships setting. `htax_relationships` is off when either that setting or Custom Term Relationships and Relationship Types is off. `htax_locations` is empty unless As the Crow Flies shares location data.
 

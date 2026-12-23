@@ -60,6 +60,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ==============================================================================
 
 /**
+ * Whether the Term Inclusion Relationships setting shares inclusion data over REST: the
+ * htax_includes and htax_synonyms fields, the relationship term meta keys, and
+ * inclusion-based custom relationship types on the htax/v1 relationship routes.
+ *
+ * @since 1.0.4
+ * @return bool
+ */
+function htax_rest_shares_inclusion_data(): bool {
+	return ! empty( htax_get_setting( 'rest_include_relationship_data' ) );
+}
+
+/**
  * Return true if the given field is among the requested _fields, or if _fields
  * is absent (no restriction, so every field is computed, as in WordPress core).
  *
@@ -69,17 +81,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool
  */
 function htax_rest_field_requested( ?WP_REST_Request $request, string $field ): bool {
-	// Some fields are globally disabled by admin settings regardless of _fields.
+	// Some fields are turned off by a setting regardless of _fields, each by exactly one:
+	// inclusion data by Term Inclusion Relationships, custom relationships by Custom Term
+	// Relationships and Relationship Types.
 	static $globally_disabled = null;
 	if ( null === $globally_disabled ) {
 		$globally_disabled = array();
-		$rel_data_off      = empty( htax_get_setting( 'rest_include_relationship_data' ) );
-		$peer_sync_off     = empty( htax_get_setting( 'rest_peer_sync_enabled' ) );
-		if ( $rel_data_off ) {
+		if ( ! htax_rest_shares_inclusion_data() ) {
 			$globally_disabled[] = 'htax_includes';
 			$globally_disabled[] = 'htax_synonyms';
 		}
-		if ( $rel_data_off || $peer_sync_off ) {
+		if ( empty( htax_get_setting( 'rest_peer_sync_enabled' ) ) ) {
 			$globally_disabled[] = 'htax_relationships';
 		}
 	}

@@ -34,7 +34,8 @@ function htax_add_bulk_actions( $bulk_actions ) {
 		$bulk_actions['htax_make_hidden']  = __( 'Make Hidden', 'hypertaxonomy' );
 	}
 
-	if ( htax_taxonomy_has_feature( $taxonomy, 'icons' ) ) {
+	// Only where icons can be changed (Icon Uploads), and only for users allowed to change them.
+	if ( HyperTaxonomy_Term_Icons::uploads_allowed( $taxonomy ) && current_user_can( 'manage_term_icons' ) ) {
 		$bulk_actions['htax_remove_icon'] = __( 'Remove Icon', 'hypertaxonomy' );
 	}
 
@@ -111,7 +112,7 @@ function htax_handle_bulk_actions( $redirect_to, $action, $term_ids ) {
 	foreach ( $term_ids as $term_id ) {
 		switch ( $action ) {
 			case 'htax_remove_icon':
-				if ( htax_taxonomy_has_feature( $taxonomy, 'icons' ) && current_user_can( 'manage_term_icons' )
+				if ( HyperTaxonomy_Term_Icons::uploads_allowed( $taxonomy ) && current_user_can( 'manage_term_icons' )
 					&& HyperTaxonomy_Term_Icons::remove_icon( (int) $term_id ) ) {
 					++$processed;
 				}

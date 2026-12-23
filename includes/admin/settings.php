@@ -993,7 +993,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 						<?php
 						printf(
 							/* translators: %s: taxonomy name, plural and lowercase */
-							esc_html__( 'Let users upload, replace and remove icons on the edit screens of %s. When this is off, icons already set still show.', 'hypertaxonomy' ),
+							esc_html__( 'Let users upload, replace and remove icons on the edit screens of %s, and remove them with the Remove Icon bulk action. When this is off, icons already set still show.', 'hypertaxonomy' ),
 							esc_html( mb_strtolower( $tax_obj->labels->name, 'UTF-8' ) )
 						);
 						?>
@@ -2467,7 +2467,7 @@ if ( function_exists( 'htax_the_archive_icon' ) ) {
 						<?php esc_html_e( 'Include term inclusion and synonym relationships in REST term responses', 'hypertaxonomy' ); ?>
 					</label>
 					<p class="description">
-						<?php esc_html_e( 'Exposes inclusion and synonym data for each term. Used by themes and headless clients that display related terms. Disable on sites with deep relationship graphs where REST performance is a concern, or to avoid exposing vocabulary structure publicly. htax_relationships requires Custom Term Relationships and Relationship Types to also be enabled.', 'hypertaxonomy' ); ?>
+						<?php esc_html_e( 'Exposes inclusion and synonym data for each term. Used by themes and headless clients that display related terms. Disable on sites with deep relationship graphs where REST performance is a concern, or to avoid exposing vocabulary structure publicly.', 'hypertaxonomy' ); ?>
 					</p>
 				</td>
 			</tr>

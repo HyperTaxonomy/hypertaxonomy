@@ -340,7 +340,7 @@ function htax_computed_term_meta_rest_schema( string $key ): array {
  */
 function htax_register_computed_term_meta(): void {
 	$in_rest      = htax_computed_term_meta_in_rest();
-	$rel_data_off = empty( htax_get_setting( 'rest_include_relationship_data' ) );
+	$rel_data_off = ! htax_rest_shares_inclusion_data();
 	$rel_keys     = htax_computed_term_meta_relationship_keys();
 
 	$descriptions = array(

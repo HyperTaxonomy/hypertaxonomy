@@ -24,19 +24,22 @@ For a detailed walk-through of the concepts behind HyperTaxonomy — why WordPre
 
 = Core Features =
 
-**Relationship Management**
+**🔗 Relationship Management**
+
 * **Term Groups** — Built-in group taxonomy for term organization and bulk inclusion
 * **Includes** — Tag and category archives can include posts with related terms
 * **Excludes** — Override inclusion for select terms without changing group composition
 * **Synonyms** — Two terms that include each other, directly or through groups, show each other's posts in their archives
 * **Relationship Types** — Define additional relationship types to express semantic connections between terms
 
-**Term Management**
+**🏷️ Term Management**
+
 * **Redirects** — Seamlessly redirect terms with 301 status and automatic chain resolution to preferred terms
 * **Merge Terms** — Permanently consolidate duplicate or outdated terms, transferring all posts and relationships to the target term with optional 301 redirect stubs
 * **Taxonomy Conversion** — Move terms between taxonomies; the original term optionally stays as a 301 redirect stub in the old taxonomy, keeping old archive URLs working and the conversion reversible
 
-**Archive Enhancements**
+**📌 Archive Enhancements**
+
 * **Rich Archive Descriptions** — Display HTML-formatted descriptions below archive titles
 * **Term-Specific Sticky Posts** — Pin posts to the top of any term archive
 * **Custom Archive Pagination** — Override the global posts-per-page setting per individual term
@@ -45,7 +48,8 @@ For a detailed walk-through of the concepts behind HyperTaxonomy — why WordPre
 * **Term Icons** — Upload custom icons with configurable dimensions for visual term identification
 * **Third-Party Query Expansion** — Automatically expands single-term taxonomy queries from FacetWP, WooCommerce layered nav, page builders, and other plugins to include HyperTaxonomy inclusions; adjusts term counts to match.
 
-**Search Enhancements**
+**🔍 Search Enhancements**
+
 * **Search Index** — Denormalized index covering configured post types (default: posts and pages); powers the search widget and PowerSearch with inclusion-aware results and relevance scoring
 * **PowerSearch** — Full-text search shortcode with field operators (`title:`, `tags:`, `content:`, custom taxonomy slugs), required/optional/excluded term modifiers, AND/OR match modes, and per-field score thresholds; proximity operators (`near:`, `-near:`) when [As the Crow Flies](https://wordpress.org/plugins/as-the-crow-flies/) is active — `near:me` uses the visitor's browser location, with CDN, IP and site-default fallbacks, and says so when it can't locate the visitor
 * **Shareable, paginated results pages** — search forms without an AJAX results container redirect to a results link that pages through the full result set and works with Back, Refresh, bookmarks, sharing and page caching
@@ -54,7 +58,8 @@ For a detailed walk-through of the concepts behind HyperTaxonomy — why WordPre
 * **Smart Ranking** — Relevance score for primary result ordering, date published for secondary (default sort order)
 * **Custom Sort Order** — Control result ordering by any combination of relevance, date, modified, title, author, or number of comments — ascending or descending
 
-**Advanced Search Widget**
+**💊 Advanced Search Widget**
+
 * **Custom Search Builder** — Create complex search forms with nested conditions
 * **Dynamic Field Types** — `text`, `pills` (taxonomy term selectors with autocomplete), `checklist`, and `hidden` fields; conditional controllers with `radio`, `checkbox`, and `dropdown` modes
 * **Conditional Display Logic** — Show/hide fields, update their values and the range of allowed values — based on user actions
@@ -67,11 +72,13 @@ For a detailed walk-through of the concepts behind HyperTaxonomy — why WordPre
 
 Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order controls are available as shortcodes and as Gutenberg blocks with a live editor preview. The Advanced Search Widget is a composed system of nested shortcodes; it has no single block equivalent and must be built in markup or a text block. Shortcode syntax and parameters: [Search Widget](https://hypertaxonomy.org/hypertaxonomy/user-guide/search-widget.html), [PowerSearch](https://hypertaxonomy.org/hypertaxonomy/user-guide/powersearch.html), [Post Lists](https://hypertaxonomy.org/hypertaxonomy/user-guide/post-lists.html), [Term Lists & Clouds](https://hypertaxonomy.org/hypertaxonomy/user-guide/term-lists.html) and [Archive & Results Controls](https://hypertaxonomy.org/hypertaxonomy/user-guide/archive-controls.html).
 
-**Native Block Extensions**
+**🔽 Native Block Extensions**
+
 * **Query Loop — HT Term Group Filter** — Adds a Term Group filter panel to every core Query Loop block; select one or more groups to restrict results to posts with matching terms (OR logic, subgroup-inclusive, taxonomy auto-detected from post type)
 * **Latest Posts — HT Term Group Filter** — Same Term Group filter panel on every core Latest Posts block; filters the block's post list to terms from the selected groups
 
-**Admin Interface**
+**🖥️ Admin Interface**
+
 * **Term Inclusion Relationship Editor** — Intuitive interface with color-coded pill-based term selection
 * **Synonyms Page** — Terms → Synonyms lists every synonym pair, including pairs formed through group inclusions and container groups, explains how each pair formed, flags pairs whose archives differ, and links to a pre-filled Merge Terms page
 * **Enhanced Term Lists** — Term lists show icon, visibility status, and redirect status with filters; Redirect, Icon, Visibility, and Term Groups columns are sortable so you can instantly see all redirect terms or all hidden terms for a taxonomy
@@ -84,13 +91,15 @@ Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order co
 * **Concurrent Edit Locking** — Heartbeat-based lock with take-over flow prevents two admins from editing the same term or relationship type simultaneously (can be disabled in Advanced settings if it conflicts with another plugin); navigating away with unsaved changes triggers a browser confirmation prompt
 * **Tabbed Settings** — Control cache expiration, permitted AJAX request frequency, frontend styles, and more
 
-**Developer Tools**
+**🛠️ Developer Tools**
+
 * **PHP API, hooks & REST extensions** — Helper functions, actions/filters, an integration API for expansion-aware queries, and HyperTaxonomy-specific fields on the WordPress REST API. Relationships, groups, pinned posts, identifiers, locations and icons are also readable as term meta, for GraphQL plugins and page builders, and optionally in REST responses. Full reference in the [Developer Reference](https://hypertaxonomy.org/hypertaxonomy/developer-reference/).
 * **Debug Mode** — Add ?htax_debug=1 to any archive URL (admin only). Additional internal diagnostics in the output require `WP_DEBUG` to be enabled.
 
 = How It Works =
 
 **Relationship Types:**
+
 1. **Inclusion** — Term A includes Term B (equivalently: Term B specifies Term A as a container) → Posts with Term B appear in Term A's archive. The relationship can be defined from either direction and is stored as a single record.
 2. **Group Inclusion** — Term A includes Term Group G → Posts with any member term of G in A's taxonomy appear in Term A's archive
 3. **Container Groups** — Term B specifies Term Group H as one of its container groups → Every member of H in B's taxonomy includes Term B (reverse inclusion), so posts with Term B appear in each member's archive
@@ -102,12 +111,14 @@ Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order co
 **Non-transitive by design:** Inclusion relationships do not chain — if A includes B and B includes C, A does not automatically include C. Each inclusion is explicit and intentional. Use native category hierarchy where cascading inclusion is appropriate.
 
 **Taxonomy-Specific Constraints:**
+
 * **Term relationships controlled per taxonomy** — All relationship features (inclusion/container relationships, group-based relationships, custom relationship types) are enabled or disabled together per taxonomy in Settings → HyperTaxonomy → Features.
 * **Archive customization controlled per taxonomy** — Sticky posts, per-term posts-per-page, and per-term sort order are enabled or disabled together per taxonomy. When disabled, existing settings are preserved and restored on re-enable.
 * **Ancestor-descendant relationships are excluded** — For hierarchical taxonomies, HyperTaxonomy inclusion and container relationships are restricted to cross-branch terms. Ancestors and descendants are excluded from both the included set and the container set: descendants' posts already appear in a term's archive through the WordPress native hierarchy, and including an ancestor would result in an infinite loop. They are also disregarded in group inclusions and container groups.
 * **Category hierarchy expanded** — When a parent category is included (directly or via groups), all its subcategories are automatically included in searches and archives.
 
 **Redirect Behavior:**
+
 * **Archive redirect** — Visiting a redirect's archive URL (e.g., /tag/ml/) redirects to its target (e.g., /tag/machine-learning/). The redirect term has no archive of its own.
 * **Independent from relationships** — Redirect target can be any other term, in the same or another taxonomy. Inclusion and container relationships are independent of redirect status: the target's archive shows the redirecting term's posts only if the target includes that term.
 * **No redirect chains** — If Tag A redirects to Tag B, and Tag B is later updated to redirect to Tag C, Tag A automatically updates to redirect directly to Tag C.
@@ -117,28 +128,34 @@ Post lists, term lists, tag clouds, A–Z indexes, PowerSearch and sort-order co
 = Quick Start Examples =
 
 **Content Organization:**
+
 * "Fruits" includes "Apples", "Bananas" and "Grapes"; "Lunch Items" includes "Apples", "Pancakes" and "Yogurt"
 * A post tagged "Apples" appears in both archives, with no extra tags
 
 **Group-Based Inclusion:**
+
 * "Fruits" includes the "Berries" group, so posts with any berry tag appear in the Fruits archive
 * Add a "Store-Wide Sale" tag to the "Brands" container group, and its posts appear in every brand's archive
 * Parent groups automatically expand to their child groups
 
 **Exclusions (Fine-Grained Control):**
+
 * "JavaScript" includes the "Frameworks" group but excludes the "Legacy" term, for modern frameworks only
 * Exclusions always win: no inclusion, including from a container group, can override a direct exclusion
 
 **Bidirectional Inclusion (Synonyms):**
+
 * Add "Tangerine" and "Clementine" to each other's included terms, and a post with either tag appears in both archives
 * Both terms show each other in the Included Tags section, marked with ⇆
 * Synonyms share posts, not relationships: if Tangerine also includes Mandarin, only the Tangerine archive shows Mandarin posts
 
 **Content Consolidation:**
+
 * Redirect an outdated term to its replacement (/tag/old-tag/ → /tag/new-tag/) with a 301, preserving SEO value
 * Redirecting terms appear in italics by default
 
 **Content Prioritization:**
+
 * Pin announcements to the top of page 1 of any term's archive
 
 == Installation ==
